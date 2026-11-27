@@ -98,7 +98,7 @@ Open a full-screen detail view on phones. Lead with the cover at a useful size a
 
 Place **Your note** and **Journal** in visibly separate sections: the note is one editable, enduring thought; journal items are dated entries appended over time. A journal composer should use “Add journal entry” and display the date for each saved item. Put Edit and Remove in a quiet overflow/action area; confirm destructive removal and say that the associated note, lists, and journal are removed too.
 
-Use the native adaptation of `stitch_rocket_media_shelf/delete_item_confirmation_dialog/code.html` for title and list deletion: centered dark card over an 85% black scrim, Lucide trash icon, Permanent badge, real item preview, and stacked 48 dp Delete/Cancel buttons. Title deletion explicitly includes its note, journal, and memberships; list deletion explicitly preserves all library titles and their personal data. Cancel, backdrop, and Android Back dismiss without changes; block duplicate submission and dismissal during the actual database operation, and keep failures visible with retry. Keep the card scrollable for small screens and large text. No sample artwork, fake delay, or remote fonts.
+For title and list deletion, use a centered dark card over an 85% black scrim, with a Lucide trash icon, Permanent badge, real item preview, and stacked 48 dp Delete/Cancel buttons. Title deletion explicitly includes its note, journal, and memberships; list deletion explicitly preserves all library titles and their personal data. Cancel, backdrop, and Android Back dismiss without changes; block duplicate submission and dismissal during the actual database operation, and keep failures visible with retry. Keep the card scrollable for small screens and large text. No sample artwork, fake delay, or remote fonts.
 
 ### Add and edit
 
@@ -116,7 +116,7 @@ The Lists destination lets a user create and remove named collections. Each list
 
 ### Context actions
 
-Touch and hold a media card/table row or a list card to open a bottom action sheet, inspired by the two Stitch context-sheet references but limited to Rocket's actions. Use the existing dark surface, restrained dusk accents, Lucide icons, readable metadata, and 48 dp actions. Tapping anywhere outside the sheet, Android Back, or Close dismisses it without navigating; keep the underlying view, filters, layout, and scroll position mounted.
+Touch and hold a media card/table row or a list card to open a bottom action sheet. Use the existing dark surface, restrained dusk accents, Lucide icons, readable metadata, and 48 dp actions. Tapping anywhere outside the sheet, Android Back, or Close dismisses it without navigating; keep the underlying view, filters, layout, and scroll position mounted.
 
 Open context actions after a 200 ms hold. Animate sheet presentation with a short 140 ms ease-out fade and 24 dp rise, starting when the native modal is shown. Fade the scrim alongside the sheet; do not replay on status/membership updates. While pressed, media cards/rows and list cards show a subtle dusk wash and slight compression, without outlines or layout changes. Honor system reduced motion: show the sheet immediately and retain static press highlighting without compression. Press feedback clears on release/cancellation and must not interfere with reorder mode.
 
@@ -124,7 +124,7 @@ Media sheets show the real cover, title, creator/year/duration and brief synopsi
 
 ## States and interaction
 
-**Backup & Restore:** Settings opens the local JSON backup flow. Follow the Stitch backup cards, export sheet, snapshot preview, and centered replacement dialog. Warn that JSON is unencrypted, includes notes and journals, and excludes provider credentials and image files. Show real validation and counts, not sample values or a checksum claim. Restore replaces rather than merges; offer a recovery backup first when there is existing data. Show only the actual operation state: indeterminate progress, success after commit, or a failure with a way to retry or select another file.
+**Backup & Restore:** Settings opens the local JSON backup flow. Use backup cards, an export sheet, a snapshot preview, and a centered replacement dialog. Warn that JSON is unencrypted, includes notes and journals, and excludes provider credentials and image files. Show real validation and counts, not sample values or a checksum claim. Restore replaces rather than merges; offer a recovery backup first when there is existing data. Show only the actual operation state: indeterminate progress, success after commit, or a failure with a way to retry or select another file.
 
 - **Empty library:** Explain that the personal archive starts by adding a title. Show one direct “Add your first title” action. Avoid fake sample titles that could be mistaken for saved data.
 - **No filter results:** Say “No titles in this view” and offer a clear way to reset filters/search.

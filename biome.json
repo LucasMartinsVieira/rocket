@@ -6,13 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!!**/dist",
-      "!!**/.expo",
-      "!!**/stitch_rocket_media_shelf",
-      "!!**/*.md"
-    ]
+    "includes": ["**", "!!**/dist", "!!**/.expo", "!!**/*.md"]
   },
   "formatter": {
     "enabled": true,
