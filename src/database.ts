@@ -65,6 +65,11 @@ async function migrateDatabase(db: SQLite.SQLiteDatabase) {
       body TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS discovery_cache (
+      path TEXT PRIMARY KEY NOT NULL,
+      response TEXT NOT NULL,
+      fetched_at INTEGER NOT NULL
+    );
   `);
   const listColumns = await db.getAllAsync<{ name: string }>(
     "PRAGMA table_info(custom_lists)",

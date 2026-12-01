@@ -43,6 +43,7 @@ import { styles } from "./styles";
 
 export function EntryDetailsModal({
   detailEntry,
+  backLabel = "Back to library",
   onClose,
   onEdit,
   journal,
@@ -57,6 +58,7 @@ export function EntryDetailsModal({
   onRemove,
 }: {
   detailEntry: MediaEntry | null;
+  backLabel?: string;
   onClose: () => void;
   onEdit: (entry: MediaEntry) => void;
   journal: JournalEntry[];
@@ -93,7 +95,7 @@ export function EntryDetailsModal({
               style={actionStyles.closeButton}
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Back to library"
+              accessibilityLabel={backLabel}
             >
               <Icon name="chevronLeft" size={24} color={palette.ink} />
             </Pressable>

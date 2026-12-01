@@ -13,13 +13,56 @@ const row = (value: unknown): Row =>
     : {};
 const text = (value: unknown) =>
   typeof value === "string" ? value.trim() : "";
-const names = (value: unknown) =>
+const names = (value: unknown) => nameList(value).join(", ");
+const nameList = (value: unknown): string[] =>
   Array.isArray(value)
-    ? value
-        .map((item) => text(row(item).name))
-        .filter(Boolean)
-        .join(", ")
-    : "";
+    ? [...new Set(value.map((item) => text(row(item).name)).filter(Boolean))]
+    : [];
+
+export const ANIME_SEASONS = ["winter", "spring", "summer", "fall"] as const;
+export type AnimeSeason = (typeof ANIME_SEASONS)[number];
+export type SeasonSelection = { year: number; season: AnimeSeason };
+export type AnimeSeasonYear = { year: number; seasons: AnimeSeason[] };
+export type SeasonalAnime = CatalogResult & {
+  format: string;
+  japaneseTitle: string;
+  season: AnimeSeason | null;
+  score: number | null;
+  genres: string[];
+  themes: string[];
+};
+
+function isAnimeSeason(value: unknown): value is AnimeSeason {
+  return ANIME_SEASONS.some((season) => season === value);
+}
+
+export function readSeasonArchive(response: Record<string, unknown>) {
+  if (!Array.isArray(response.data))
+    throw new Error("Tenrai returned an invalid season archive.");
+  const years = new Map<number, Set<AnimeSeason>>();
+  for (const item of response.data) {
+    const { year, seasons } = row(item);
+    if (
+      typeof year !== "number" ||
+      !Number.isInteger(year) ||
+      year < 1000 ||
+      year > 2999 ||
+      !Array.isArray(seasons)
+    )
+      continue;
+    const known = years.get(year) ?? new Set<AnimeSeason>();
+    for (const season of seasons.filter(isAnimeSeason)) known.add(season);
+    if (known.size) years.set(year, known);
+  }
+  if (response.data.length && !years.size)
+    throw new Error("Tenrai returned an invalid season archive.");
+  return [...years]
+    .sort(([a], [b]) => b - a)
+    .map(([year, seasons]) => ({
+      year,
+      seasons: ANIME_SEASONS.filter((season) => seasons.has(season)),
+    }));
+}
 
 // Anime and Manga share one client so all requests count toward the same limits.
 export class TenraiClient {
@@ -159,6 +202,34 @@ export class TenraiAdapter implements CatalogAdapter {
       signal,
     );
     return this.normalize(data.data);
+  }
+
+  readSeasonPage(response: Row, page: number) {
+    if (!Array.isArray(response.data))
+      throw new Error("Tenrai returned an invalid seasonal lineup.");
+    const results = response.data.map((item): SeasonalAnime => {
+      const anime = row(item);
+      const score = anime.score;
+      return {
+        ...this.normalize(anime),
+        format: text(anime.type),
+        japaneseTitle: text(anime.title_japanese),
+        season: isAnimeSeason(anime.season) ? anime.season : null,
+        score:
+          typeof score === "number" && score > 0 && score <= 10 ? score : null,
+        genres: nameList(anime.genres),
+        themes: nameList(anime.themes),
+      };
+    });
+    return {
+      results,
+      nextPage:
+        row(response.pagination).has_next_page === true &&
+        results.length > 0 &&
+        page < 20000
+          ? page + 1
+          : null,
+    };
   }
 
   private normalize(value: unknown): CatalogResult {

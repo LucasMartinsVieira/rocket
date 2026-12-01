@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { styles } from "./App.styles";
 import { restoredLibrary } from "./src/backup";
+import type { CatalogResult } from "./src/catalog";
 import {
   ContextActionSheet,
   type ContextTarget,
@@ -21,6 +22,7 @@ import { BottomTab, isUsableImageUrl } from "./src/components/MediaUI";
 import { actionStyles } from "./src/components/shared/actions.styles";
 import { layoutStyles } from "./src/components/shared/layout.styles";
 import {
+  CREATOR_ROLE,
   type CustomList,
   changeDraftType,
   type EntryDraft,
@@ -39,6 +41,7 @@ import { listRepository } from "./src/repositories/listRepository";
 import { BackupRestoreScreen } from "./src/screens/BackupRestoreScreen";
 import { CreateListScreen } from "./src/screens/CreateListScreen";
 import { CreditsScreen } from "./src/screens/CreditsScreen";
+import { DiscoveryScreen } from "./src/screens/DiscoveryScreen";
 import { EntryDetailsModal, EntryFormModal } from "./src/screens/EntryModals";
 import { LibraryScreen, LibrarySkeleton } from "./src/screens/LibraryScreen";
 import { ListsScreen } from "./src/screens/ListsScreen";
@@ -48,7 +51,13 @@ import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { palette } from "./src/theme";
 
 type Layout = "covers" | "table";
-type MainTab = "library" | "lists";
+type MainTab = "library" | "discovery" | "lists";
+
+const tabTitles: Record<MainTab, string> = {
+  library: "Library",
+  discovery: "Discovery",
+  lists: "Lists",
+};
 
 // Temporary: keep the loading skeleton visible during development testing.
 const DEV_LIBRARY_SKELETON_MIN_MS = 1000;
@@ -61,6 +70,7 @@ function AppBody() {
     Record<string, string[]>
   >({});
   const [tab, setTab] = useState<MainTab>("library");
+  const [discoveryNested, setDiscoveryNested] = useState(false);
   const [creatingList, setCreatingList] = useState(false);
   const [viewingListId, setViewingListId] = useState<string | null>(null);
   const [deletingList, setDeletingList] = useState<CustomList | null>(null);
@@ -251,6 +261,22 @@ function AppBody() {
     setEditorVisible(true);
   };
 
+  const openCatalogDraft = (result: CatalogResult) => {
+    openEditor();
+    setDraft({
+      ...emptyDraft(),
+      type: result.type,
+      creatorRole: CREATOR_ROLE[result.type],
+      title: result.title,
+      creator: result.creator,
+      summary: result.summary,
+      coverUri: result.coverUri,
+      releaseYear: result.releaseYear,
+      duration: result.duration ?? null,
+      sourceUrl: result.sourceUrl,
+    });
+  };
+
   const openDetails = async (entry: MediaEntry) => {
     setDetailEntry(entry);
     setJournalDraft("");
@@ -391,14 +417,12 @@ function AppBody() {
             <LibrarySkeleton wide={wide} width={width} />
             <View style={[styles.floatingAdd, styles.skeletonAdd]} />
             <View style={styles.bottomBar}>
-              <View style={styles.skeletonTab}>
-                <View style={styles.skeletonTabIcon} />
-                <View style={styles.skeletonTabLabel} />
-              </View>
-              <View style={styles.skeletonTab}>
-                <View style={styles.skeletonTabIcon} />
-                <View style={styles.skeletonTabLabel} />
-              </View>
+              {Object.keys(tabTitles).map((name) => (
+                <View key={name} style={styles.skeletonTab}>
+                  <View style={styles.skeletonTabIcon} />
+                  <View style={styles.skeletonTabLabel} />
+                </View>
+              ))}
             </View>
           </View>
         </View>
@@ -458,10 +482,15 @@ function AppBody() {
     );
   }
 
+  const showMainChrome = tab !== "discovery" || !discoveryNested;
   return (
     <SafeAreaView style={layoutStyles.screen} edges={["top", "bottom"]}>
       <StatusBar style="light" />
-      <View style={styles.topBar}>
+      <View
+        style={
+          showMainChrome || settingsPage ? styles.topBar : { display: "none" }
+        }
+      >
         <View>
           {settingsPage ? (
             <View style={styles.createListTopRow}>
@@ -476,7 +505,7 @@ function AppBody() {
                 accessibilityLabel={
                   settingsPage !== "settings"
                     ? "Back to settings"
-                    : "Back to library"
+                    : `Back to ${tabTitles[tab].toLowerCase()}`
                 }
               >
                 <Icon name="chevronLeft" size={22} color={palette.ink} />
@@ -517,9 +546,7 @@ function AppBody() {
                   <Text style={styles.screenTitle}>New list</Text>
                 </View>
               ) : (
-                <Text style={styles.screenTitle}>
-                  {tab === "lists" ? "Lists" : "Library"}
-                </Text>
+                <Text style={styles.screenTitle}>{tabTitles[tab]}</Text>
               )}
             </>
           )}
@@ -544,6 +571,13 @@ function AppBody() {
           onOpenProviderIntegrations={() => setSettingsPage("providers")}
           onOpenCredits={() => setSettingsPage("credits")}
           onOpenBackup={() => setSettingsPage("backup")}
+        />
+      ) : tab === "discovery" ? (
+        <DiscoveryScreen
+          entries={entries}
+          onAdd={openCatalogDraft}
+          onOpenSaved={(entry) => void openDetails(entry)}
+          onNested={setDiscoveryNested}
         />
       ) : tab === "library" ? (
         <>
@@ -648,13 +682,19 @@ function AppBody() {
           }
         />
       )}
-      {!creatingList && !viewingList && !settingsPage ? (
+      {!creatingList && !viewingList && !settingsPage && showMainChrome ? (
         <View style={styles.bottomBar}>
           <BottomTab
             label="LIBRARY"
             icon="library"
             active={tab === "library"}
             onPress={() => setTab("library")}
+          />
+          <BottomTab
+            label="DISCOVERY"
+            icon="telescope"
+            active={tab === "discovery"}
+            onPress={() => setTab("discovery")}
           />
           <BottomTab
             label="LISTS"
@@ -667,6 +707,7 @@ function AppBody() {
 
       <EntryDetailsModal
         detailEntry={detailEntry}
+        backLabel={tab === "discovery" ? "Back to Discovery" : undefined}
         onClose={() => setDetailEntry(null)}
         onEdit={openEditor}
         journal={journal}

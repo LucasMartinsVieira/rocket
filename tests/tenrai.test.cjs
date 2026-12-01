@@ -34,6 +34,8 @@ function adapter(replies) {
     anime: new exports.TenraiAdapter("anime", client),
     manga: new exports.TenraiAdapter("manga", client),
     calls,
+    client,
+    exports,
   };
 }
 const anime = {
@@ -54,6 +56,112 @@ const manga = {
 const page = (entry, next = false) => ({
   data: [entry],
   pagination: { has_next_page: next, items: { total: next ? 25 : 1 } },
+});
+
+test("Discovery loads seasonal pages and the archive and falls back to the matching cached page", async () => {
+  const seasonal = {
+    ...anime,
+    type: "TV",
+    season: "fall",
+    score: 8.72,
+    genres: [{ name: "Fantasy" }, { name: "Fantasy" }],
+    themes: [{ name: "School" }],
+  };
+  const api = adapter([
+    page(seasonal, true),
+    page({ ...seasonal, mal_id: 2, score: null }),
+    {
+      data: [
+        { year: 1998, seasons: ["fall", "summer"] },
+        { year: 2026, seasons: ["fall"] },
+      ],
+    },
+    { status: 503 },
+  ]);
+  const storage = new Map();
+  const discovery = {};
+  const dependencies = {
+    "./providers/registry": {
+      tenrai: api.client,
+      catalogAdapters: { "tenrai-anime": api.anime },
+    },
+    "./providers/tenrai": api.exports,
+    "./repositories/discoveryCache": {
+      readDiscoveryCache: async (path) => storage.get(path),
+      writeDiscoveryCache: async (path, response, fetchedAt) =>
+        storage.set(path, { response, fetchedAt }),
+    },
+  };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync(path.join(__dirname, "../src/discovery.ts"), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+    ).outputText,
+    {
+      exports: discovery,
+      URLSearchParams,
+      require: (name) => dependencies[name],
+    },
+  );
+  const signal = new AbortController().signal;
+  for (const [season, expected] of [
+    ["winter", ["winter 2026", "spring 2026", "summer 2026", "fall 2025"]],
+    ["spring", ["winter 2026", "spring 2026", "summer 2026", "fall 2026"]],
+    ["summer", ["winter 2027", "spring 2026", "summer 2026", "fall 2026"]],
+    ["fall", ["winter 2027", "spring 2027", "summer 2026", "fall 2026"]],
+  ]) {
+    assert.deepEqual(
+      Array.from(
+        discovery.nearbyAnimeSeasons({ year: 2026, season }),
+        (choice) => `${choice.season} ${choice.year}`,
+      ),
+      expected,
+    );
+  }
+  const first = await discovery.getSeasonLineup(null, 1, signal);
+  assert.equal(first.cached, false);
+  assert.equal(first.data.nextPage, 2);
+  assert.equal(api.calls[0].url.pathname, "/v1/seasons/now");
+  assert.equal(api.calls[0].url.searchParams.get("sfw"), "true");
+  const [title] = first.data.results;
+  assert.equal(title.score, 8.72);
+  assert.equal(title.sourceUrl, "https://myanimelist.net/anime/1");
+  assert.deepEqual(Array.from(title.genres), ["Fantasy"]);
+  assert.deepEqual(Array.from(title.themes), ["School"]);
+  assert.equal("rating" in title, false);
+
+  const selection = { year: 1998, season: "fall" };
+  const second = await discovery.getSeasonLineup(
+    selection,
+    first.data.nextPage,
+    signal,
+  );
+  assert.equal(api.calls[1].url.pathname, "/v1/seasons/1998/fall");
+  assert.equal(api.calls[1].url.searchParams.get("page"), "2");
+  assert.equal(second.data.results[0].score, null);
+  assert.equal(second.data.nextPage, null);
+
+  const archive = await discovery.getSeasonArchive(signal);
+  assert.equal(api.calls[2].url.pathname, "/v1/seasons");
+  assert.deepEqual(
+    Array.from(archive.data, (item) => item.year),
+    [2026, 1998],
+  );
+  assert.deepEqual(Array.from(archive.data[1].seasons), ["summer", "fall"]);
+  assert.equal(
+    discovery.currentAnimeSeason(Date.parse("2026-12-31T15:00:00Z")).season,
+    "winter",
+  );
+
+  // A cold client has no in-memory response but can still read the saved page.
+  dependencies["./providers/registry"].tenrai = new api.exports.TenraiClient();
+  const offline = await discovery.getSeasonLineup(null, 1, signal);
+  assert.equal(offline.cached, true);
+  assert.equal(offline.fetchedAt, first.fetchedAt);
+  assert.equal(offline.data.results[0].id, title.id);
+  await assert.rejects(
+    discovery.getSeasonLineup({ year: 2001, season: "fall" }, 1, signal),
+  );
 });
 
 test("anime search normalizes studios, image, year without status or progress", async () => {

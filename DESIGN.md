@@ -1,6 +1,6 @@
 # Rocket UI Design Brief
 
-> For the AI implementing Rocket’s interface: treat this file as the product and visual source of truth. Build a focused, polished Android media library using the existing Expo, React Native, SQLite, and model code. Keep the app usable offline. User-requested additions include personal 1–5-star ratings, total duration metadata, and selectable list icons. Discovery, social features, sync, and consumption-progress tracking remain out of scope.
+> Treat this file as the product and visual source of truth. Build a focused, polished Android media library using the existing Expo, React Native, SQLite, and model code. Keep the app usable offline. Social features, sync, and consumption-progress tracking remain out of scope.
 
 ## Personal metadata and list icons
 
@@ -57,9 +57,9 @@ Define spacing, text sizes, weights, and radii with `SPACING`, `FONT_SIZES`, `FO
 
 ## App structure and navigation
 
-The first version has two top-level destinations: **Library** and **Lists**. Use a bottom navigation bar on phones with clear text labels and simple icons. The selected destination uses white text and a small dusk indicator; inactive items use Quiet. Keep the bar dark and separated by a single Seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
+The top-level destinations are **Library**, **Discovery**, and **Lists**. Use a bottom navigation bar on phones with clear text labels and simple icons. The selected destination uses white text and a small dusk indicator; inactive items use Quiet. Keep the bar dark and separated by a single Seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
 
-On wider devices, retain the same navigation vocabulary and use the extra space for a two-column detail layout or a wider table. Do not invent extra destinations for settings, discovery, sync, or providers.
+On wider devices, retain the same navigation vocabulary and use the extra space for a two-column detail layout or a wider table.
 
 ## Screen layouts
 
@@ -91,6 +91,12 @@ Use a two-column poster grid on a phone. Each item contains a large cover, title
 ### Library: table view
 
 Provide a clearly labeled toggle between **Covers** and **Table**; persist the user’s choice for the session or locally. The table is a compact, aligned list, not a spreadsheet squeezed onto a phone. On narrow screens show cover thumbnail, title, type/year, and status in a readable row. On tablets, align separate Title, Type, Year, and Status columns. Keep row height at least 64 dp and separators subtle. Do not make the table horizontally scroll by default.
+
+### Discovery
+
+Start with a single horizontal **This season’s anime** shelf with Tenrai attribution. **See all** opens a paginated poster grid with year-labeled shortcuts for the previous, current, and next two broadcast seasons. **Archive** groups available seasons through next year, showing five years at first and five more per tap. Back preserves the scroll position of the shelf, lineup, and archive. Use the last cached lineup when a request fails and label cached content with its retrieval date.
+
+Anime previews show the poster, synopsis, studio, season, episode count, and separate Genres and Themes when available. Label the provider score **MyAnimeList score** and keep it out of the library’s personal rating. **Add to library** opens the existing form for review; it never saves automatically. Recognize saved titles by their source identity. No airing calendar, viewing progress, or personalized feed.
 
 ### Entry details
 
@@ -141,7 +147,7 @@ Use direct, calm copy: “Save,” “Add title,” “Add journal entry,” “
 
 Use the existing `MediaEntry`, `CustomList`, and `JournalEntry` concepts and the SQLite database. A media entry has title, alternate titles, cover URI, summary, creator/role, release year, one status, note, and list membership. Status options are **Planned**, **In Progress**, **Completed**, **Paused**, **Dropped**, and **Revisiting**. Revisiting covers rewatching, rereading, or replaying; do not split it into progress modes. Journal entries are date-stamped and separate from the note.
 
-Catalog providers are OMDb for movies and TV shows using the same key, keyless Open Library for books and ISBN lookup, Tenrai for anime and manga, and IGDB for games using personal Twitch developer credentials. TV shows are saved as one entry per series, not per season or episode. Settings → Credits permanently links to IGDB. Optional lookup never blocks manual entry. Cross-device sync, user-account login, sync indicators, and discovery remain future work.
+Catalog providers are OMDb for movies and TV shows using the same key, keyless Open Library for books and ISBN lookup, Tenrai for anime and manga, and IGDB for games using personal Twitch developer credentials. TV shows are saved as one entry per series, not per season or episode. Settings → Credits permanently links to IGDB. Optional lookup never blocks manual entry. Cross-device sync, user-account login, and sync indicators remain future work.
 
 ## Layout sketches to preserve
 

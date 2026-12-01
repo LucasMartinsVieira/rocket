@@ -7,7 +7,7 @@ import { IgdbAdapter } from "./igdb";
 import { OmdbAdapter } from "./omdb";
 import { TenraiAdapter, TenraiClient } from "./tenrai";
 
-const tenrai = new TenraiClient();
+export const tenrai = new TenraiClient();
 const readOmdbKey = () => getProviderCredential("omdb");
 
 // Keep adapter instances alive across screen mounts so stateful providers can reuse their sessions and queues.
