@@ -1,3 +1,4 @@
+import { type GameChart, gameReleaseCutoff } from "./providers/igdb";
 import { catalogAdapters, tenrai } from "./providers/registry";
 import {
   ANIME_SEASONS,
@@ -19,9 +20,24 @@ async function loadDiscovery<T>(
   path: string,
   parse: (response: Record<string, unknown>) => T,
   signal: AbortSignal,
+  request = (signal: AbortSignal) => tenrai.request(path, signal),
+  freshFor = 0,
 ): Promise<DiscoveryResponse<T>> {
+  const readCached = async () => {
+    const cached = await readDiscoveryCache(path).catch(() => null);
+    if (!cached) return null;
+    try {
+      return { data: parse(cached.response), fetchedAt: cached.fetchedAt };
+    } catch {
+      return null;
+    }
+  };
+  const fresh = freshFor > 0 ? await readCached() : null;
+  if (signal.aborted) throw new Error("Discovery request cancelled.");
+  if (fresh && Date.now() - fresh.fetchedAt < freshFor)
+    return { ...fresh, cached: false };
   try {
-    const response = await tenrai.request(path, signal);
+    const response = await request(signal);
     if (signal.aborted) throw new Error("Discovery request cancelled.");
     const data = parse(response);
     const fetchedAt = Date.now();
@@ -29,13 +45,9 @@ async function loadDiscovery<T>(
     return { data, fetchedAt, cached: false };
   } catch (error) {
     if (signal.aborted) throw error;
-    const cached = await readDiscoveryCache(path).catch(() => null);
+    const cached = fresh ?? (await readCached());
     if (!cached) throw error;
-    return {
-      data: parse(cached.response),
-      fetchedAt: cached.fetchedAt,
-      cached: true,
-    };
+    return { ...cached, cached: true };
   }
 }
 
@@ -58,6 +70,23 @@ export function getTopManga(
   chart: MangaChart = "top",
 ) {
   return loadTitlePage("top/manga", "tenrai-manga", page, signal, chart);
+}
+
+export function getPopularGames(
+  page: number,
+  signal: AbortSignal,
+  chart: GameChart = "visits",
+) {
+  const igdb = catalogAdapters.igdb;
+  const releaseCutoff = chart === "upcoming" ? gameReleaseCutoff() : undefined;
+  return loadDiscovery(
+    `igdb/${chart}/${page}`,
+    (response) => igdb.readPopularPage(response, releaseCutoff),
+    signal,
+    (requestSignal) =>
+      igdb.popularPage(page, requestSignal, chart, releaseCutoff),
+    30 * 60 * 1000,
+  );
 }
 
 function loadTitlePage(

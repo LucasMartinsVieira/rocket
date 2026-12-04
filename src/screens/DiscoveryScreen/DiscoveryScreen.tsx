@@ -12,6 +12,7 @@ import {
   Linking,
   Pressable,
   ScrollView,
+  SectionList,
   Text,
   useWindowDimensions,
   View,
@@ -23,6 +24,7 @@ import { actionStyles } from "../../components/shared/actions.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
 import {
   currentAnimeSeason,
+  getPopularGames,
   getSeasonArchive,
   getSeasonLineup,
   getTopManga,
@@ -30,14 +32,15 @@ import {
   nearbyAnimeSeasons,
 } from "../../discovery";
 import { formatDuration, type MediaEntry } from "../../model";
+import type { GameChart, GameRelease } from "../../providers/igdb";
 import type {
   AnimeSeason,
   SeasonSelection,
-  TenraiDiscoveryPage,
   TenraiDiscoveryTitle,
 } from "../../providers/tenrai";
 import { palette, SPACING } from "../../theme";
 import { styles } from "./styles";
+import { groupUpcomingReleases } from "./upcomingReleases";
 import { useDiscoveryRequest } from "./useDiscoveryRequest";
 
 const seasonNames = {
@@ -62,22 +65,48 @@ type Route =
     }
   | { kind: "archive" }
   | { kind: "manga" }
-  | { kind: "preview"; title: TenraiDiscoveryTitle };
-type OpenTitle = (title: TenraiDiscoveryTitle) => void;
+  | { kind: "games" }
+  | { kind: "preview"; title: DiscoveryTitle };
+type DiscoveryTitle = CatalogResult &
+  Partial<
+    Pick<
+      TenraiDiscoveryTitle,
+      "format" | "japaneseTitle" | "season" | "score" | "genres" | "themes"
+    >
+  > & { platforms?: readonly string[]; release?: GameRelease | null };
+type DiscoveryPage = { results: DiscoveryTitle[]; nextPage: number | null };
+type OpenTitle = (title: DiscoveryTitle) => void;
 
 const seasonLabel = ({ year, season }: SeasonSelection) =>
   `${seasonNames[season]} ${year}`;
 const loadCurrent = (signal: AbortSignal) => getSeasonLineup(null, 1, signal);
+const gamesAttribution: Record<GameChart, string> = {
+  visits: "Ranked by IGDB visits",
+  "want-to-play": "IGDB Want to Play",
+  upcoming: "First releases · Via IGDB",
+};
+const gameCharts = [
+  { id: "visits", label: "Most visited" },
+  { id: "want-to-play", label: "Want to play" },
+  { id: "upcoming", label: "Upcoming" },
+] as const satisfies readonly { id: GameChart; label: string }[];
 const mangaCharts = [
   { id: "top", label: "Top ranked" },
   { id: "bypopularity", label: "Most popular" },
   { id: "publishing", label: "Currently publishing" },
 ] as const satisfies readonly { id: MangaChart; label: string }[];
 const archivePageSize = 5;
-function malTitleId({
+function discoverySourceKey({
   type,
   sourceUrl,
 }: Pick<MediaEntry, "type" | "sourceUrl">) {
+  if (type === "Game") {
+    const slug =
+      /^https?:\/\/(?:www\.)?igdb\.com\/games\/([a-z0-9-]+)(?:\/?(?:[?#].*)?)$/i.exec(
+        sourceUrl,
+      )?.[1];
+    return slug ? `igdb:${slug.toLowerCase()}` : "";
+  }
   const match =
     /^https?:\/\/(?:www\.)?myanimelist\.net\/(anime|manga)\/([1-9]\d*)(?:[/?#]|$)/i.exec(
       sourceUrl,
@@ -154,29 +183,41 @@ function Notice({
   loading,
   cachedAt,
   retry,
+  onConfigureGames,
 }: {
-  error: boolean;
+  error: string | null;
   loading: boolean;
   cachedAt?: number;
   retry: () => void;
+  onConfigureGames?: () => void;
 }) {
   if (!error && cachedAt === undefined) return null;
   return (
-    <View style={styles.notice}>
-      <Text accessibilityLiveRegion="polite" style={styles.noticeText}>
-        {cachedAt === undefined
-          ? "Couldn’t load results. Check your connection and try again."
-          : `Showing cached results from ${new Date(cachedAt).toLocaleDateString()}.`}
-      </Text>
-      {loading ? (
-        <ActivityIndicator
-          color={palette.violetText}
-          accessibilityLabel="Refreshing"
+    <>
+      <View style={styles.notice}>
+        <Text accessibilityLiveRegion="polite" style={styles.noticeText}>
+          {cachedAt === undefined
+            ? (onConfigureGames && error) ||
+              "Couldn’t load results. Check your connection and try again."
+            : `Showing cached results from ${new Date(cachedAt).toLocaleDateString()}.`}
+        </Text>
+        {loading ? (
+          <ActivityIndicator
+            color={palette.violetText}
+            accessibilityLabel="Refreshing"
+          />
+        ) : (
+          <Action label="Retry" icon="refresh" onPress={retry} />
+        )}
+      </View>
+      {onConfigureGames && error && cachedAt === undefined ? (
+        <Action
+          label="Provider integrations"
+          icon="settingsAlt"
+          onPress={onConfigureGames}
         />
-      ) : (
-        <Action label="Retry" icon="refresh" onPress={retry} />
-      )}
-    </View>
+      ) : null}
+    </>
   );
 }
 
@@ -202,12 +243,14 @@ function RowGap() {
   return <View style={styles.rowGap} />;
 }
 
-function MangaChartPicker({
+function ChartPicker<Chart extends string>({
+  charts,
   value,
   onChange,
 }: {
-  value: MangaChart;
-  onChange: (chart: MangaChart) => void;
+  charts: readonly { id: Chart; label: string }[];
+  value: Chart;
+  onChange: (chart: Chart) => void;
 }) {
   return (
     <ScrollView
@@ -216,7 +259,7 @@ function MangaChartPicker({
       contentContainerStyle={styles.seasonRailContent}
       showsHorizontalScrollIndicator={false}
     >
-      {mangaCharts.map(({ id, label }) => (
+      {charts.map(({ id, label }) => (
         <Pressable
           key={id}
           accessibilityRole="button"
@@ -237,26 +280,29 @@ function TitleCard({
   saved,
   onOpen,
 }: {
-  title: TenraiDiscoveryTitle;
+  title: DiscoveryTitle;
   width: number;
   saved: boolean;
   onOpen: OpenTitle;
 }) {
-  const facts = [
-    title.creator || title.format,
-    formatDuration(title.type, title.duration ?? null),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const facts =
+    title.release?.label ??
+    [
+      title.creator || title.format,
+      formatDuration(title.type, title.duration ?? null),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   return (
     <Pressable
       onPress={() => onOpen(title)}
       accessibilityRole="button"
       accessibilityLabel={[
         `Preview ${title.title}`,
-        title.score === null
-          ? null
-          : `MyAnimeList score ${title.score.toFixed(2)} out of 10`,
+        title.release?.label,
+        typeof title.score === "number"
+          ? `MyAnimeList score ${title.score.toFixed(2)} out of 10`
+          : null,
         saved ? "in your library" : null,
       ]
         .filter(Boolean)
@@ -269,7 +315,7 @@ function TitleCard({
     >
       <View style={styles.poster}>
         <Cover uri={title.coverUri} type={title.type} title={title.title} />
-        {title.score !== null ? (
+        {typeof title.score === "number" ? (
           <View style={styles.scoreBadge} pointerEvents="none">
             <Icon name="star" size={12} color={palette.secondary} />
             <Text style={styles.scoreText}>{title.score.toFixed(2)}</Text>
@@ -293,23 +339,29 @@ function TitleGrid({
   route,
   mangaChart,
   onMangaChart,
+  gameChart,
+  onGameChart,
   nearby,
   active,
   saved,
   onSeason,
   onTitle,
   onArchive,
+  onConfigureGames,
   onBack,
 }: {
-  route: Extract<Route, { kind: "lineup" | "manga" }>;
+  route: Extract<Route, { kind: "lineup" | "manga" | "games" }>;
   mangaChart: MangaChart;
   onMangaChart: (chart: MangaChart) => void;
+  gameChart: GameChart;
+  onGameChart: (chart: GameChart) => void;
   nearby: SeasonSelection;
   active: boolean;
   saved: ReadonlyMap<string, MediaEntry>;
   onSeason: (selection: SeasonSelection) => void;
   onTitle: OpenTitle;
   onArchive: () => void;
+  onConfigureGames: () => void;
   onBack: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -318,26 +370,29 @@ function TitleGrid({
     (width - SPACING.lg * 2 - SPACING.md * (columns - 1)) / columns;
   const chart = route.kind === "manga" ? mangaChart : null;
   const manga = chart !== null;
+  const games = route.kind === "games";
+  const upcoming = games && gameChart === "upcoming";
   const lineup = route.kind === "lineup" ? route : null;
   const current = lineup?.current ?? false;
   const selectedYear = lineup?.selection.year ?? nearby.year;
   const selectedSeason = lineup?.selection.season ?? nearby.season;
   const load = useCallback(
-    (page: number, signal: AbortSignal) =>
-      chart
-        ? getTopManga(page, signal, chart)
-        : getSeasonLineup(
-            current ? null : { year: selectedYear, season: selectedSeason },
-            page,
-            signal,
-          ),
-    [chart, current, selectedYear, selectedSeason],
+    (page: number, signal: AbortSignal) => {
+      if (games) return getPopularGames(page, signal, gameChart);
+      if (chart) return getTopManga(page, signal, chart);
+      return getSeasonLineup(
+        current ? null : { year: selectedYear, season: selectedSeason },
+        page,
+        signal,
+      );
+    },
+    [games, gameChart, chart, current, selectedYear, selectedSeason],
   );
   const loadFirst = useCallback(
     (signal: AbortSignal) => load(1, signal),
     [load],
   );
-  const request = useDiscoveryRequest(loadFirst);
+  const request = useDiscoveryRequest<DiscoveryPage>(loadFirst);
   const selection =
     current && request.result
       ? currentAnimeSeason(request.result.fetchedAt)
@@ -346,7 +401,7 @@ function TitleGrid({
   const choices = lineup?.archiveSeasons
     ? lineup.archiveSeasons.map((choice) => ({ year, season: choice }))
     : nearbyAnimeSeasons(current ? selection : nearby);
-  const [more, setMore] = useState<TenraiDiscoveryTitle[]>([]);
+  const [more, setMore] = useState<DiscoveryTitle[]>([]);
   const [next, setNext] = useState<number | null>();
   const [moreError, setMoreError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -391,17 +446,76 @@ function TitleGrid({
     setCachedPageAt(undefined);
     request.retry();
   };
+  const pagination = {
+    onEndReached: () => {
+      if (!moreError) void loadMore();
+    },
+    onEndReachedThreshold: 0.5,
+    ListFooterComponent: loadingMore ? (
+      <Loading />
+    ) : moreError ? (
+      <View style={styles.section}>
+        <Text accessibilityLiveRegion="polite" style={styles.meta}>
+          Couldn’t load more titles.
+        </Text>
+        <Action
+          label="Retry loading more"
+          icon="refresh"
+          onPress={() => void loadMore()}
+        />
+      </View>
+    ) : nextPage ? (
+      <Action
+        label="Load more"
+        icon="chevronDown"
+        onPress={() => void loadMore()}
+      />
+    ) : undefined,
+  };
+  const renderCard = (title: DiscoveryTitle) => (
+    <TitleCard
+      key={title.id}
+      title={title}
+      width={cardWidth}
+      saved={saved.has(discoverySourceKey(title))}
+      onOpen={onTitle}
+    />
+  );
   return (
     <>
       <Header
-        title={manga ? "Top manga" : seasonLabel(selection)}
-        attribution={manga ? "MyAnimeList ranking · Via Tenrai" : undefined}
+        title={
+          upcoming
+            ? "Upcoming games"
+            : games
+              ? "Popular games"
+              : manga
+                ? "Top manga"
+                : seasonLabel(selection)
+        }
+        attribution={
+          games
+            ? gamesAttribution[gameChart]
+            : manga
+              ? "MyAnimeList ranking · Via Tenrai"
+              : undefined
+        }
         onBack={onBack}
-        onArchive={manga ? undefined : onArchive}
+        onArchive={lineup ? onArchive : undefined}
       />
-      {manga ? (
-        <MangaChartPicker value={chart} onChange={onMangaChart} />
-      ) : (
+      {games ? (
+        <ChartPicker
+          charts={gameCharts}
+          value={gameChart}
+          onChange={onGameChart}
+        />
+      ) : manga ? (
+        <ChartPicker
+          charts={mangaCharts}
+          value={chart}
+          onChange={onMangaChart}
+        />
+      ) : lineup ? (
         <ScrollView
           horizontal
           style={styles.seasonRail}
@@ -429,7 +543,7 @@ function TitleGrid({
             );
           })}
         </ScrollView>
-      )}
+      ) : null}
       <Notice
         error={request.error}
         loading={request.loading}
@@ -437,9 +551,45 @@ function TitleGrid({
           request.result?.cached ? request.result.fetchedAt : cachedPageAt
         }
         retry={retry}
+        onConfigureGames={games ? onConfigureGames : undefined}
       />
       {request.loading && !request.result ? (
         <Loading />
+      ) : upcoming ? (
+        <SectionList
+          style={layoutStyles.fill}
+          sections={groupUpcomingReleases(entries).map(
+            ({ title, entries: group }) => ({
+              key: title,
+              title,
+              data: Array.from(
+                { length: Math.ceil(group.length / columns) },
+                (_, index) =>
+                  group.slice(index * columns, (index + 1) * columns),
+              ),
+            }),
+          )}
+          keyExtractor={(row) => row.map((title) => title.id).join(":")}
+          contentContainerStyle={styles.grid}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => (
+            <Text
+              accessibilityRole="header"
+              style={[styles.heading, styles.releaseHeading]}
+            >
+              {section.title}
+            </Text>
+          )}
+          renderItem={({ item }) => (
+            <View style={styles.releaseRow}>{item.map(renderCard)}</View>
+          )}
+          ListEmptyComponent={
+            request.result ? (
+              <Empty text="No upcoming games with release dates found." />
+            ) : undefined
+          }
+          {...pagination}
+        />
       ) : (
         <FlatList
           key={columns}
@@ -450,49 +600,21 @@ function TitleGrid({
           columnWrapperStyle={styles.gridRow}
           ItemSeparatorComponent={RowGap}
           contentContainerStyle={styles.grid}
-          renderItem={({ item }) => (
-            <TitleCard
-              title={item}
-              width={cardWidth}
-              saved={saved.has(item.id)}
-              onOpen={onTitle}
-            />
-          )}
-          onEndReached={() => {
-            if (!moreError) void loadMore();
-          }}
-          onEndReachedThreshold={0.5}
+          renderItem={({ item }) => renderCard(item)}
           ListEmptyComponent={
             request.result ? (
               <Empty
                 text={
-                  manga ? "No manga found." : "No anime found for this season."
+                  games
+                    ? "No games found."
+                    : manga
+                      ? "No manga found."
+                      : "No anime found for this season."
                 }
               />
             ) : undefined
           }
-          ListFooterComponent={
-            loadingMore ? (
-              <Loading />
-            ) : moreError ? (
-              <View style={styles.section}>
-                <Text accessibilityLiveRegion="polite" style={styles.meta}>
-                  Couldn’t load more titles.
-                </Text>
-                <Action
-                  label="Retry loading more"
-                  icon="refresh"
-                  onPress={() => void loadMore()}
-                />
-              </View>
-            ) : nextPage ? (
-              <Action
-                label="Load more"
-                icon="chevronDown"
-                onPress={() => void loadMore()}
-              />
-            ) : undefined
-          }
+          {...pagination}
         />
       )}
     </>
@@ -590,7 +712,7 @@ function TitlePreview({
   onAdd,
   onOpenSaved,
 }: {
-  title: TenraiDiscoveryTitle;
+  title: DiscoveryTitle;
   saved: MediaEntry | undefined;
   onBack: () => void;
   onAdd: (result: CatalogResult) => void;
@@ -598,14 +720,18 @@ function TitlePreview({
 }) {
   const premiere = [
     title.season ? seasonNames[title.season] : null,
-    title.releaseYear,
+    title.release ? null : title.releaseYear,
   ]
     .filter(Boolean)
     .join(" ");
   const duration = formatDuration(title.type, title.duration ?? null);
   return (
     <>
-      <Header title={`${title.type} preview`} onBack={onBack} />
+      <Header
+        title={`${title.type} preview`}
+        attribution={title.type === "Game" ? "Via IGDB" : undefined}
+        onBack={onBack}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.previewHero}>
           <View style={[styles.poster, styles.previewPoster]}>
@@ -625,13 +751,23 @@ function TitlePreview({
             ) : null}
             {title.creator ? (
               <Text style={styles.meta}>
-                {title.type === "Manga" ? "Author" : "Studio"}: {title.creator}
+                {title.type === "Game"
+                  ? "Developer"
+                  : title.type === "Manga"
+                    ? "Author"
+                    : "Studio"}
+                : {title.creator}
               </Text>
             ) : null}
             {duration ? <Text style={styles.meta}>{duration}</Text> : null}
+            {title.release ? (
+              <Text style={styles.meta}>
+                Expected release: {title.release.label}
+              </Text>
+            ) : null}
           </View>
         </View>
-        {title.score !== null ? (
+        {typeof title.score === "number" ? (
           <View style={styles.scorePanel}>
             <Text style={styles.meta}>MyAnimeList score</Text>
             <Text style={styles.scoreValue}>{title.score.toFixed(2)} / 10</Text>
@@ -677,8 +813,9 @@ function TitlePreview({
         ) : null}
         {(
           [
-            ["Genres", title.genres],
-            ["Themes", title.themes],
+            ["Genres", title.genres ?? []],
+            ["Themes", title.themes ?? []],
+            ["Platforms", title.platforms ?? []],
           ] as const
         )
           .filter(([, labels]) => labels.length)
@@ -701,7 +838,9 @@ function TitlePreview({
           style={[actionStyles.quietAction, styles.source]}
           onPress={() => void Linking.openURL(title.sourceUrl)}
         >
-          <Text style={actionStyles.quietActionText}>View on MyAnimeList</Text>
+          <Text style={actionStyles.quietActionText}>
+            View on {title.type === "Game" ? "IGDB" : "MyAnimeList"}
+          </Text>
         </Pressable>
       </ScrollView>
     </>
@@ -718,16 +857,18 @@ function Shelf({
   onSeeAll,
   onTitle,
   children,
+  onConfigureGames,
 }: {
   heading: string;
   attribution: string;
   empty: string;
-  request: ReturnType<typeof useDiscoveryRequest<TenraiDiscoveryPage>>;
+  request: ReturnType<typeof useDiscoveryRequest<DiscoveryPage>>;
   cardWidth: number;
   saved: ReadonlyMap<string, MediaEntry>;
   onSeeAll: () => void;
   onTitle: OpenTitle;
   children?: ReactNode;
+  onConfigureGames?: () => void;
 }) {
   return (
     <View>
@@ -751,6 +892,7 @@ function Shelf({
         loading={request.loading}
         cachedAt={request.result?.cached ? request.result.fetchedAt : undefined}
         retry={request.retry}
+        onConfigureGames={onConfigureGames}
       />
       {request.loading && !request.result ? (
         <Loading />
@@ -766,7 +908,7 @@ function Shelf({
               key={title.id}
               title={title}
               width={cardWidth}
-              saved={saved.has(title.id)}
+              saved={saved.has(discoverySourceKey(title))}
               onOpen={onTitle}
             />
           ))}
@@ -783,26 +925,36 @@ export function DiscoveryScreen({
   onAdd,
   onOpenSaved,
   onNested,
+  onConfigureGames,
 }: {
   entries: MediaEntry[];
   onAdd: (result: CatalogResult) => void;
   onOpenSaved: (entry: MediaEntry) => void;
   onNested: (nested: boolean) => void;
+  onConfigureGames: () => void;
 }) {
   const { width } = useWindowDimensions();
   const [routes, setRoutes] = useState<Route[]>([]);
   const [mangaChart, setMangaChart] = useState<MangaChart>("top");
+  const [gameChart, setGameChart] = useState<GameChart>("visits");
   const request = useDiscoveryRequest(loadCurrent);
   const loadTopManga = useCallback(
     (signal: AbortSignal) => getTopManga(1, signal, mangaChart),
     [mangaChart],
   );
   const mangaRequest = useDiscoveryRequest(loadTopManga);
+  const loadGames = useCallback(
+    (signal: AbortSignal) => getPopularGames(1, signal, gameChart),
+    [gameChart],
+  );
+  const gamesRequest = useDiscoveryRequest(loadGames);
   const cardWidth = Math.min(154, width * 0.32);
   const selection = currentAnimeSeason(request.result?.fetchedAt);
-  const saved = new Map(entries.map((entry) => [malTitleId(entry), entry]));
+  const saved = new Map(
+    entries.map((entry) => [discoverySourceKey(entry), entry]),
+  );
   saved.delete("");
-  const openTitle = (title: TenraiDiscoveryTitle) =>
+  const openTitle = (title: DiscoveryTitle) =>
     setRoutes((previous) => [...previous, { kind: "preview", title }]);
   const goBack = useCallback(
     () => setRoutes((previous) => previous.slice(0, -1)),
@@ -856,7 +1008,30 @@ export function DiscoveryScreen({
             onTitle={openTitle}
             onSeeAll={() => setRoutes([{ kind: "manga" }])}
           >
-            <MangaChartPicker value={mangaChart} onChange={setMangaChart} />
+            <ChartPicker
+              charts={mangaCharts}
+              value={mangaChart}
+              onChange={setMangaChart}
+            />
+          </Shelf>
+          <Shelf
+            heading={
+              gameChart === "upcoming" ? "Upcoming games" : "Popular games"
+            }
+            attribution={gamesAttribution[gameChart]}
+            empty="No games found."
+            request={gamesRequest}
+            cardWidth={cardWidth}
+            saved={saved}
+            onTitle={openTitle}
+            onSeeAll={() => setRoutes([{ kind: "games" }])}
+            onConfigureGames={onConfigureGames}
+          >
+            <ChartPicker
+              charts={gameCharts}
+              value={gameChart}
+              onChange={setGameChart}
+            />
           </Shelf>
         </ScrollView>
       </View>
@@ -874,15 +1049,26 @@ export function DiscoveryScreen({
             accessibilityElementsHidden={!active}
             importantForAccessibility={active ? "auto" : "no-hide-descendants"}
           >
-            {route.kind === "lineup" || route.kind === "manga" ? (
+            {route.kind === "lineup" ||
+            route.kind === "manga" ||
+            route.kind === "games" ? (
               <TitleGrid
-                key={route.kind === "manga" ? mangaChart : undefined}
+                key={
+                  route.kind === "manga"
+                    ? mangaChart
+                    : route.kind === "games"
+                      ? gameChart
+                      : undefined
+                }
                 route={route}
                 mangaChart={mangaChart}
                 onMangaChart={setMangaChart}
+                gameChart={gameChart}
+                onGameChart={setGameChart}
                 nearby={selection}
                 active={active}
                 saved={saved}
+                onConfigureGames={onConfigureGames}
                 onBack={goBack}
                 onTitle={openTitle}
                 onSeason={(next) => {
@@ -923,7 +1109,7 @@ export function DiscoveryScreen({
             ) : (
               <TitlePreview
                 title={route.title}
-                saved={saved.get(route.title.id)}
+                saved={saved.get(discoverySourceKey(route.title))}
                 onBack={goBack}
                 onAdd={onAdd}
                 onOpenSaved={onOpenSaved}

@@ -74,6 +74,12 @@ export const styles = StyleSheet.create({
   grid: { padding: SPACING.lg },
   rowGap: { height: SPACING.lg },
   gridRow: { gap: SPACING.md },
+  releaseRow: {
+    flexDirection: "row",
+    gap: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+  releaseHeading: { marginBottom: SPACING.md },
   seasonRail: { flexGrow: 0, flexShrink: 0 },
   seasonRailContent: {
     gap: SPACING.xs,

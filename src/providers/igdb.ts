@@ -35,8 +35,86 @@ export function parseIgdbCredentials(value: string): Credentials {
 }
 
 const fields =
-  "fields name,slug,cover.image_id,first_release_date,involved_companies.developer,involved_companies.company.name,summary,storyline;";
+  "fields name,slug,cover.image_id,first_release_date,involved_companies.developer,involved_companies.company.name,summary,storyline";
 const pageSize = 10;
+const popularPageSize = 24;
+export type GameChart = "visits" | "want-to-play" | "upcoming";
+const popularityTypes: Record<Exclude<GameChart, "upcoming">, number> = {
+  visits: 1,
+  "want-to-play": 2,
+};
+
+export type GameRelease = {
+  timestamp: number;
+  precision: "day" | "month" | "window";
+  label: string;
+};
+
+const dayMs = 86_400_000;
+export function gameReleaseCutoff(now = Date.now()) {
+  return (Math.floor(now / dayMs) * dayMs) / 1000;
+}
+
+function readUpcomingRelease(game: Row, cutoff: number): GameRelease | null {
+  const timestamp = game.first_release_date;
+  if (
+    typeof timestamp !== "number" ||
+    !Number.isSafeInteger(timestamp) ||
+    timestamp <= cutoff
+  )
+    return null;
+  if (
+    /^(canceled|cancelled|rumored|rumoured)$/i.test(
+      text(row(game.game_status).status),
+    )
+  )
+    return null;
+  if (text(row(game.game_type).type).toLowerCase() === "port") return null;
+  const dates = Array.isArray(game.release_dates)
+    ? game.release_dates.map(row).filter((date) => date.date === timestamp)
+    : [];
+  const date = new Date(timestamp * 1000);
+  if (!Number.isFinite(date.getTime())) return null;
+  const formats = dates.map((release) =>
+    text(row(release.date_format).format)
+      .toUpperCase()
+      .replace(/[-\s/]/g, ""),
+  );
+  const day = formats.some(
+    (format) => format === "YYYYMMDD" || format === "YYYYMMMMDD",
+  );
+  if (day)
+    return {
+      timestamp,
+      precision: "day",
+      label: date.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+    };
+  const month = formats.some(
+    (format) => format === "YYYYMM" || format === "YYYYMMMM",
+  );
+  if (month)
+    return {
+      timestamp,
+      precision: "month",
+      label: date.toLocaleDateString(undefined, {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+    };
+  return {
+    timestamp,
+    precision: "window",
+    label:
+      dates.map((release) => text(release.human)).find(Boolean) ||
+      String(date.getUTCFullYear()),
+  };
+}
 
 export class IgdbAdapter implements CatalogAdapter {
   readonly id = "igdb";
@@ -70,7 +148,7 @@ export class IgdbAdapter implements CatalogAdapter {
     )
       throw new Error("Invalid IGDB page.");
     const data = await this.request(
-      `${fields} search ${JSON.stringify(query.trim())}; limit ${pageSize + 1}; offset ${offset};`,
+      `${fields}; search ${JSON.stringify(query.trim())}; limit ${pageSize + 1}; offset ${offset};`,
       signal,
     );
     return {
@@ -87,7 +165,7 @@ export class IgdbAdapter implements CatalogAdapter {
     if (result.adapterId !== this.id || !match)
       throw new Error("Invalid IGDB game ID.");
     const data = await this.request(
-      `${fields} where id = ${match[1]}; limit 1;`,
+      `${fields}; where id = ${match[1]}; limit 1;`,
       signal,
     );
     if (!data.length)
@@ -95,9 +173,103 @@ export class IgdbAdapter implements CatalogAdapter {
     return this.normalize(data[0]);
   }
 
+  async popularPage(
+    page: number,
+    signal?: AbortSignal,
+    chart: GameChart = "visits",
+    releaseCutoff = gameReleaseCutoff(),
+  ): Promise<Row> {
+    const offset = (page - 1) * popularPageSize;
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      !Number.isSafeInteger(offset)
+    )
+      throw new Error("Invalid IGDB page.");
+    if (chart === "upcoming") {
+      if (!Number.isSafeInteger(releaseCutoff) || releaseCutoff < 0)
+        throw new Error("Invalid IGDB release date.");
+      const games = await this.request(
+        `${fields},platforms.name,game_status.status,game_type.type,release_dates.date,release_dates.human,release_dates.date_format.format; where first_release_date > ${releaseCutoff}; sort first_release_date asc; limit ${popularPageSize + 1}; offset ${offset};`,
+        signal,
+      );
+      return {
+        games: games.slice(0, popularPageSize),
+        nextPage: games.length > popularPageSize ? page + 1 : null,
+      };
+    }
+    const revision = this.revision;
+    const rankings = await this.request(
+      `fields game_id,value; where popularity_type = ${popularityTypes[chart]}; sort value desc; limit ${popularPageSize + 1}; offset ${offset};`,
+      signal,
+      "popularity_primitives",
+    );
+    const ids = [
+      ...new Set(
+        rankings.slice(0, popularPageSize).map((item) => {
+          const id = row(item).game_id;
+          if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
+            throw new Error("IGDB returned an invalid ranked game ID.");
+          return id;
+        }),
+      ),
+    ];
+    if (revision !== this.revision)
+      throw new Error("IGDB credentials changed. Submit the lookup again.");
+    const games = ids.length
+      ? await this.request(
+          `${fields},platforms.name; where id = (${ids.join(",")}); limit ${ids.length};`,
+          signal,
+        )
+      : [];
+    const byId = new Map(games.map((game) => [row(game).id, game]));
+    return {
+      games: ids.flatMap((id) => (byId.has(id) ? [byId.get(id)] : [])),
+      nextPage: rankings.length > popularPageSize ? page + 1 : null,
+    };
+  }
+
+  readPopularPage({ games, nextPage }: Row, releaseCutoff?: number) {
+    if (!Array.isArray(games))
+      throw new Error("IGDB returned an invalid chart.");
+    return {
+      results: games.flatMap((game) => {
+        const data = row(game);
+        const { platforms } = data;
+        const release =
+          releaseCutoff === undefined
+            ? null
+            : readUpcomingRelease(data, releaseCutoff);
+        if (releaseCutoff !== undefined && !release) return [];
+        return [
+          {
+            ...this.normalize(game),
+            release,
+            platforms: Array.isArray(platforms)
+              ? [
+                  ...new Set(
+                    platforms
+                      .map((platform) => text(row(platform).name))
+                      .filter(Boolean),
+                  ),
+                ]
+              : [],
+          },
+        ];
+      }),
+      nextPage:
+        typeof nextPage === "number" &&
+        Number.isSafeInteger(nextPage) &&
+        nextPage > 1
+          ? nextPage
+          : null,
+    };
+  }
+
   private async request(
     body: string,
     signal?: AbortSignal,
+    endpoint: "games" | "popularity_primitives" = "games",
   ): Promise<unknown[]> {
     const startedRevision = this.revision;
     const check = () => {
@@ -161,7 +333,7 @@ export class IgdbAdapter implements CatalogAdapter {
         check();
         this.lastStarted = Date.now();
         const response = await this.http(
-          "https://api.igdb.com/v4/games",
+          `https://api.igdb.com/v4/${endpoint}`,
           {
             method: "POST",
             headers: {

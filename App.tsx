@@ -578,6 +578,7 @@ function AppBody() {
           onAdd={openCatalogDraft}
           onOpenSaved={(entry) => void openDetails(entry)}
           onNested={setDiscoveryNested}
+          onConfigureGames={() => setSettingsPage("providers")}
         />
       ) : tab === "library" ? (
         <>

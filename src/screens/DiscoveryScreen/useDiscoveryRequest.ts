@@ -7,9 +7,9 @@ export function useDiscoveryRequest<T>(
   const [state, setState] = useState<{
     load: typeof load;
     result: DiscoveryResponse<T> | null;
-    error: boolean;
+    error: string | null;
     loading: boolean;
-  }>({ load, result: null, error: false, loading: true });
+  }>({ load, result: null, error: null, loading: true });
   const [attempt, setAttempt] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A retry reloads the same request.
@@ -18,19 +18,20 @@ export function useDiscoveryRequest<T>(
     setState((previous) => ({
       load,
       result: previous.load === load ? previous.result : null,
-      error: false,
+      error: null,
       loading: true,
     }));
     void load(controller.signal)
       .then((response) => {
         if (!controller.signal.aborted)
-          setState({ load, result: response, error: false, loading: false });
+          setState({ load, result: response, error: null, loading: false });
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setState((previous) => ({
             ...previous,
-            error: true,
+            error:
+              cause instanceof Error ? cause.message : "Couldn’t load results.",
             loading: false,
           }));
       });
@@ -39,7 +40,7 @@ export function useDiscoveryRequest<T>(
 
   return {
     result: state.load === load ? state.result : null,
-    error: state.load === load && state.error,
+    error: state.load === load ? state.error : null,
     loading: state.load !== load || state.loading,
     retry: () => setAttempt((value) => value + 1),
   };

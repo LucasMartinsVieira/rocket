@@ -30,7 +30,11 @@ function adapter(replies, readKey = async () => credentials) {
       };
     },
   });
-  return { igdb: new exports.IgdbAdapter(readKey), calls };
+  return {
+    igdb: new exports.IgdbAdapter(readKey),
+    calls,
+    gameReleaseCutoff: exports.gameReleaseCutoff,
+  };
 }
 const resultFor = (id, adapterId = "igdb") => ({ id, adapterId });
 const credentials = JSON.stringify({
@@ -101,6 +105,233 @@ test("search safely quotes user input and uses pagination lookahead", async () =
   assert.ok(api.calls[2].options.body.includes("limit 11; offset 10;"));
   assert.equal(second.results.length, 2);
   assert.equal(second.nextCursor, undefined);
+});
+
+test("Popular games batches ranked IDs and keeps their order when details arrive out of order", async () => {
+  const ranking = Array.from({ length: 25 }, (_, index) => ({
+    game_id: index + 123,
+    value: 25 - index,
+  }));
+  const api = adapter([
+    auth,
+    { data: ranking },
+    {
+      data: [
+        { ...game, id: 125 },
+        {
+          ...game,
+          platforms: [
+            { name: "PC" },
+            { name: "PlayStation 5" },
+            { name: "PC" },
+          ],
+        },
+        { ...game, id: 124 },
+      ],
+    },
+    { data: [{ game_id: 147, value: 1 }] },
+    { data: [{ ...game, id: 147 }] },
+  ]);
+  const controller = new AbortController();
+  const response = await api.igdb.popularPage(1, controller.signal);
+  const first = api.igdb.readPopularPage(response);
+  assert.equal(api.calls[1].url.pathname, "/v4/popularity_primitives");
+  assert.match(
+    api.calls[1].options.body,
+    /where popularity_type = 1; sort value desc; limit 25; offset 0;/,
+  );
+  assert.equal(api.calls[2].url.pathname, "/v4/games");
+  assert.match(api.calls[2].options.body, /platforms\.name/);
+  assert.ok(
+    api.calls[2].options.body.includes(
+      `where id = (${ranking
+        .slice(0, 24)
+        .map(({ game_id }) => game_id)
+        .join(",")}); limit 24;`,
+    ),
+  );
+  assert.deepEqual(
+    Array.from(first.results, (item) => item.id),
+    ["igdb:123", "igdb:124", "igdb:125"],
+  );
+  assert.equal(first.results[0].creator, "Developer");
+  assert.deepEqual(Array.from(first.results[0].platforms), [
+    "PC",
+    "PlayStation 5",
+  ]);
+  assert.equal(first.results[1].platforms.length, 0);
+  assert.equal("rating" in first.results[0], false);
+  assert.equal(first.nextPage, 2);
+
+  const second = api.igdb.readPopularPage(
+    await api.igdb.popularPage(first.nextPage),
+  );
+  assert.match(api.calls[3].options.body, /offset 24;/);
+  assert.equal(second.results[0].id, "igdb:147");
+  assert.equal(second.nextPage, null);
+  assert.equal(
+    api.calls.filter(({ url }) => url.hostname === "id.twitch.tv").length,
+    1,
+  );
+});
+
+test("Popular games does not send malformed ranking IDs to the games endpoint", async () => {
+  const api = adapter([auth, { data: [{ game_id: "123); limit 500;" }] }]);
+  await assert.rejects(api.igdb.popularPage(1), /invalid ranked game ID/);
+  assert.equal(api.calls.length, 2);
+});
+
+test("Upcoming games requests first releases and preserves date precision", async () => {
+  const timestamp = (value) => Date.parse(`${value}T00:00:00Z`) / 1000;
+  const cutoff = timestamp("2026-12-04");
+  const release = (id, date, format, human) => ({
+    ...game,
+    id,
+    first_release_date: timestamp(date),
+    release_dates: [{ date: timestamp(date), date_format: { format }, human }],
+  });
+  const soon = release(1, "2026-12-08", "YYYYMMDD");
+  const later = release(2, "2026-12-21", "YYYYMMMMDD");
+  const month = release(3, "2027-02-01", "YYYYMM");
+  const window = release(4, "2027-04-01", "YYYYQ2", "Q2 2027");
+  const alreadyReleased = {
+    ...release(5, "2025-12-01", "YYYYMMDD"),
+    release_dates: soon.release_dates,
+  };
+  const cancelled = { ...later, id: 6, game_status: { status: "Cancelled" } };
+  const api = adapter([
+    auth,
+    {
+      data: [
+        soon,
+        later,
+        month,
+        window,
+        alreadyReleased,
+        cancelled,
+        { ...later, id: 7, game_type: { type: "Port" } },
+        { ...game, first_release_date: null },
+      ],
+    },
+  ]);
+  const response = await api.igdb.popularPage(1, undefined, "upcoming", cutoff);
+  const upcoming = api.igdb.readPopularPage(response, cutoff);
+  assert.equal(api.calls.length, 2);
+  assert.equal(api.calls[1].url.pathname, "/v4/games");
+  assert.match(api.calls[1].options.body, /release_dates\.date_format\.format/);
+  assert.ok(
+    api.calls[1].options.body.includes(
+      `where first_release_date > ${cutoff}; sort first_release_date asc; limit 25; offset 0;`,
+    ),
+  );
+  assert.deepEqual(
+    Array.from(upcoming.results, ({ id, release }) => [id, release.precision]),
+    [
+      ["igdb:1", "day"],
+      ["igdb:2", "day"],
+      ["igdb:3", "month"],
+      ["igdb:4", "window"],
+    ],
+  );
+  assert.equal(upcoming.results[3].release.label, "Q2 2027");
+  assert.equal(upcoming.nextPage, null);
+  const cachedLater = api.igdb.readPopularPage(
+    response,
+    timestamp("2026-12-09"),
+  );
+  assert.equal(cachedLater.results[0].id, "igdb:2");
+
+  const grouping = {};
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync(
+        path.join(
+          __dirname,
+          "../src/screens/DiscoveryScreen/upcomingReleases.ts",
+        ),
+        "utf8",
+      ),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+    ).outputText,
+    {
+      exports: grouping,
+      require: () => ({ gameReleaseCutoff: api.gameReleaseCutoff }),
+    },
+  );
+  assert.deepEqual(
+    Array.from(
+      grouping.groupUpcomingReleases(upcoming.results, cutoff),
+      ({ title, entries }) => [title, entries[0].id],
+    ),
+    [
+      ["Next 7 days", "igdb:1"],
+      ["Later this month", "igdb:2"],
+      [
+        new Date(month.first_release_date * 1000).toLocaleDateString(
+          undefined,
+          { month: "long", year: "numeric", timeZone: "UTC" },
+        ),
+        "igdb:3",
+      ],
+      ["Release windows", "igdb:4"],
+    ],
+  );
+});
+
+test("Discovery fetches, caches, and falls back to each game chart independently", async () => {
+  const api = adapter([
+    auth,
+    { data: [{ game_id: 123 }] },
+    { data: [game] },
+    { data: [{ game_id: 456 }] },
+    { data: [{ ...game, id: 456 }] },
+    { status: 503 },
+    { status: 503 },
+  ]);
+  const cache = new Map();
+  const discovery = {};
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync(path.join(__dirname, "../src/discovery.ts"), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+    ).outputText,
+    {
+      exports: discovery,
+      require: (name) =>
+        ({
+          "./providers/registry": { catalogAdapters: { igdb: api.igdb } },
+          "./providers/igdb": { gameReleaseCutoff: api.gameReleaseCutoff },
+          "./providers/tenrai": {},
+          "./repositories/discoveryCache": {
+            readDiscoveryCache: async (key) => cache.get(key),
+            writeDiscoveryCache: async (key, response, fetchedAt) =>
+              cache.set(key, { response, fetchedAt }),
+          },
+        })[name],
+    },
+  );
+  const signal = new AbortController().signal;
+  await discovery.getPopularGames(1, signal);
+  const fresh = await discovery.getPopularGames(1, signal);
+  assert.equal(fresh.data.results[0].id, "igdb:123");
+  assert.equal(fresh.cached, false);
+  assert.equal(api.calls.length, 3);
+  const wanted = await discovery.getPopularGames(1, signal, "want-to-play");
+  assert.equal(wanted.data.results[0].id, "igdb:456");
+  assert.match(api.calls[3].options.body, /where popularity_type = 2;/);
+  cache.get("igdb/visits/1").fetchedAt -= 60 * 60 * 1000;
+  cache.get("igdb/want-to-play/1").fetchedAt -= 60 * 60 * 1000;
+  const cached = await discovery.getPopularGames(1, signal);
+  assert.equal(cached.cached, true);
+  assert.equal(cached.data.results[0].id, "igdb:123");
+  const cachedWanted = await discovery.getPopularGames(
+    1,
+    signal,
+    "want-to-play",
+  );
+  assert.equal(cachedWanted.cached, true);
+  assert.equal(cachedWanted.data.results[0].id, "igdb:456");
+  assert.equal(api.calls.length, 7);
 });
 test("cached token is reused and cleared when credentials are removed", async () => {
   const api = adapter([

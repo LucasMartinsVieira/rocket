@@ -29,6 +29,12 @@ Tap a poster to preview the anime, including its genres, themes, and MyAnimeList
 
 **Top manga** offers three MyAnimeList charts via Tenrai: **Top ranked**, **Most popular**, and **Currently publishing**. The last ranks ongoing manga; it is not a list of the latest chapters. **See all** opens the selected chart. Previews show the author and chapter count when available.
 
+## Browse popular games in Discovery
+
+**Popular games** offers two IGDB charts: **Most visited** ranks game page visits, and **Want to play** ranks additions to IGDB users’ Want to Play lists. Both use the same personal Twitch credentials as game lookup. **See all** opens the selected chart, and previews show the developer, release year, platforms, and synopsis when available. The Games shelf links to **Provider Integrations** if it can’t load.
+
+Choose **Upcoming** to browse future first releases by date. **See all** groups dated games by release window, and the preview shows the date or estimate from IGDB. Games without a release date and later platform launches for games already released are not part of this calendar.
+
 Saved provider credentials are stored separately from your library and aren't included in [backups](backup-and-restore.md). Don't include credentials in screenshots, bug reports, or support requests.
 
 Rocket’s source code license does not cover catalog results or artwork. See [licenses and data sources](licenses-and-data.md) for the provider terms.
