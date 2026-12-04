@@ -94,9 +94,9 @@ Provide a clearly labeled toggle between **Covers** and **Table**; persist the u
 
 ### Discovery
 
-Start with a single horizontal **This season’s anime** shelf with Tenrai attribution. **See all** opens a paginated poster grid with year-labeled shortcuts for the previous, current, and next two broadcast seasons. **Archive** groups available seasons through next year, showing five years at first and five more per tap. Back preserves the scroll position of the shelf, lineup, and archive. Use the last cached lineup when a request fails and label cached content with its retrieval date.
+Show horizontal **This season’s anime** and **Top manga** shelves with Tenrai attribution. **See all** opens a paginated poster grid for either shelf. The Anime grid has year-labeled shortcuts for the previous, current, and next two broadcast seasons. Its **Archive** groups available seasons through next year, showing five years at first and five more per tap. On the manga shelf and its grid, choose between MyAnimeList’s **Top ranked**, **Most popular**, and **Currently publishing** charts. Back preserves the scroll position of the shelves, grids, and archive when the selected chart is unchanged. If a request fails, use cached results for the selected chart when available and label them with the retrieval date.
 
-Anime previews show the poster, synopsis, studio, season, episode count, and separate Genres and Themes when available. Label the provider score **MyAnimeList score** and keep it out of the library’s personal rating. **Add to library** opens the existing form for review; it never saves automatically. Recognize saved titles by their source identity. No airing calendar, viewing progress, or personalized feed.
+Previews show the poster, synopsis, and separate Genres and Themes when available. Show studio, season, and episode count for anime; show author and chapter count for manga. Label the provider score **MyAnimeList score** and keep it out of the library’s personal rating. **Add to library** opens the existing form for review; it never saves automatically. Recognize saved titles by their source identity. No airing calendar, viewing progress, or personalized feed.
 
 ### Entry details
 

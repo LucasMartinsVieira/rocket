@@ -23,13 +23,17 @@ export const ANIME_SEASONS = ["winter", "spring", "summer", "fall"] as const;
 export type AnimeSeason = (typeof ANIME_SEASONS)[number];
 export type SeasonSelection = { year: number; season: AnimeSeason };
 export type AnimeSeasonYear = { year: number; seasons: AnimeSeason[] };
-export type SeasonalAnime = CatalogResult & {
+export type TenraiDiscoveryTitle = CatalogResult & {
   format: string;
   japaneseTitle: string;
   season: AnimeSeason | null;
   score: number | null;
   genres: string[];
   themes: string[];
+};
+export type TenraiDiscoveryPage = {
+  results: TenraiDiscoveryTitle[];
+  nextPage: number | null;
 };
 
 function isAnimeSeason(value: unknown): value is AnimeSeason {
@@ -204,21 +208,21 @@ export class TenraiAdapter implements CatalogAdapter {
     return this.normalize(data.data);
   }
 
-  readSeasonPage(response: Row, page: number) {
+  readDiscoveryPage(response: Row, page: number): TenraiDiscoveryPage {
     if (!Array.isArray(response.data))
-      throw new Error("Tenrai returned an invalid seasonal lineup.");
-    const results = response.data.map((item): SeasonalAnime => {
-      const anime = row(item);
-      const score = anime.score;
+      throw new Error("Tenrai returned an invalid Discovery page.");
+    const results = response.data.map((item): TenraiDiscoveryTitle => {
+      const title = row(item);
+      const { score, season } = title;
       return {
-        ...this.normalize(anime),
-        format: text(anime.type),
-        japaneseTitle: text(anime.title_japanese),
-        season: isAnimeSeason(anime.season) ? anime.season : null,
+        ...this.normalize(title),
+        format: text(title.type),
+        japaneseTitle: text(title.title_japanese),
+        season: this.kind === "anime" && isAnimeSeason(season) ? season : null,
         score:
           typeof score === "number" && score > 0 && score <= 10 ? score : null,
-        genres: nameList(anime.genres),
-        themes: nameList(anime.themes),
+        genres: nameList(title.genres),
+        themes: nameList(title.themes),
       };
     });
     return {

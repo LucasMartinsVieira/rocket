@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -19,13 +25,16 @@ import {
   currentAnimeSeason,
   getSeasonArchive,
   getSeasonLineup,
+  getTopManga,
+  type MangaChart,
   nearbyAnimeSeasons,
 } from "../../discovery";
-import type { MediaEntry } from "../../model";
+import { formatDuration, type MediaEntry } from "../../model";
 import type {
   AnimeSeason,
-  SeasonalAnime,
   SeasonSelection,
+  TenraiDiscoveryPage,
+  TenraiDiscoveryTitle,
 } from "../../providers/tenrai";
 import { palette, SPACING } from "../../theme";
 import { styles } from "./styles";
@@ -52,24 +61,40 @@ type Route =
       archiveSeasons?: readonly AnimeSeason[];
     }
   | { kind: "archive" }
-  | { kind: "preview"; anime: SeasonalAnime };
-type OpenAnime = (anime: SeasonalAnime) => void;
+  | { kind: "manga" }
+  | { kind: "preview"; title: TenraiDiscoveryTitle };
+type OpenTitle = (title: TenraiDiscoveryTitle) => void;
 
 const seasonLabel = ({ year, season }: SeasonSelection) =>
   `${seasonNames[season]} ${year}`;
 const loadCurrent = (signal: AbortSignal) => getSeasonLineup(null, 1, signal);
+const mangaCharts = [
+  { id: "top", label: "Top ranked" },
+  { id: "bypopularity", label: "Most popular" },
+  { id: "publishing", label: "Currently publishing" },
+] as const satisfies readonly { id: MangaChart; label: string }[];
 const archivePageSize = 5;
-const malAnimeId = (url: string) =>
-  /^https?:\/\/(?:www\.)?myanimelist\.net\/anime\/([1-9]\d*)(?:[/?#]|$)/i.exec(
-    url,
-  )?.[1] ?? "";
+function malTitleId({
+  type,
+  sourceUrl,
+}: Pick<MediaEntry, "type" | "sourceUrl">) {
+  const match =
+    /^https?:\/\/(?:www\.)?myanimelist\.net\/(anime|manga)\/([1-9]\d*)(?:[/?#]|$)/i.exec(
+      sourceUrl,
+    );
+  return match && match[1].toLowerCase() === type.toLowerCase()
+    ? `tenrai:${type.toLowerCase()}:${match[2]}`
+    : "";
+}
 
 function Action({
   label,
+  accessibilityLabel,
   icon,
   onPress,
 }: {
   label: string;
+  accessibilityLabel?: string;
   icon: IconName;
   onPress: () => void;
 }) {
@@ -77,6 +102,7 @@ function Action({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         actionStyles.quietAction,
         styles.action,
@@ -91,10 +117,12 @@ function Action({
 
 function Header({
   title,
+  attribution = "Via Tenrai",
   onBack,
   onArchive,
 }: {
   title: string;
+  attribution?: string;
   onBack: () => void;
   onArchive?: () => void;
 }) {
@@ -112,7 +140,7 @@ function Header({
         <Text accessibilityRole="header" style={styles.heading}>
           {title}
         </Text>
-        <Text style={styles.meta}>Via Tenrai</Text>
+        <Text style={styles.meta}>{attribution}</Text>
       </View>
       {onArchive ? (
         <Action label="Archive" icon="history" onPress={onArchive} />
@@ -137,7 +165,7 @@ function Notice({
     <View style={styles.notice}>
       <Text accessibilityLiveRegion="polite" style={styles.noticeText}>
         {cachedAt === undefined
-          ? "Couldn’t reach the lineup. Check your connection and try again."
+          ? "Couldn’t load results. Check your connection and try again."
           : `Showing cached results from ${new Date(cachedAt).toLocaleDateString()}.`}
       </Text>
       {loading ? (
@@ -157,7 +185,7 @@ function Loading() {
     <ActivityIndicator
       style={styles.loading}
       color={palette.violetText}
-      accessibilityLabel="Loading anime discovery"
+      accessibilityLabel="Loading Discovery titles"
     />
   );
 }
@@ -174,32 +202,61 @@ function RowGap() {
   return <View style={styles.rowGap} />;
 }
 
-function AnimeCard({
-  anime,
+function MangaChartPicker({
+  value,
+  onChange,
+}: {
+  value: MangaChart;
+  onChange: (chart: MangaChart) => void;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      style={styles.seasonRail}
+      contentContainerStyle={styles.seasonRailContent}
+      showsHorizontalScrollIndicator={false}
+    >
+      {mangaCharts.map(({ id, label }) => (
+        <Pressable
+          key={id}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === id }}
+          onPress={() => onChange(id)}
+          style={[styles.seasonChip, value === id && styles.selected]}
+        >
+          <Text style={styles.meta}>{label}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+function TitleCard({
+  title,
   width,
   saved,
   onOpen,
 }: {
-  anime: SeasonalAnime;
+  title: TenraiDiscoveryTitle;
   width: number;
   saved: boolean;
-  onOpen: OpenAnime;
+  onOpen: OpenTitle;
 }) {
   const facts = [
-    anime.creator || anime.format,
-    anime.duration ? `${anime.duration} eps` : null,
+    title.creator || title.format,
+    formatDuration(title.type, title.duration ?? null),
   ]
     .filter(Boolean)
     .join(" · ");
   return (
     <Pressable
-      onPress={() => onOpen(anime)}
+      onPress={() => onOpen(title)}
       accessibilityRole="button"
       accessibilityLabel={[
-        `Preview ${anime.title}`,
-        anime.score === null
+        `Preview ${title.title}`,
+        title.score === null
           ? null
-          : `MyAnimeList score ${anime.score.toFixed(2)} out of 10`,
+          : `MyAnimeList score ${title.score.toFixed(2)} out of 10`,
         saved ? "in your library" : null,
       ]
         .filter(Boolean)
@@ -211,16 +268,16 @@ function AnimeCard({
       ]}
     >
       <View style={styles.poster}>
-        <Cover uri={anime.coverUri} type="Anime" title={anime.title} />
-        {anime.score !== null ? (
+        <Cover uri={title.coverUri} type={title.type} title={title.title} />
+        {title.score !== null ? (
           <View style={styles.scoreBadge} pointerEvents="none">
             <Icon name="star" size={12} color={palette.secondary} />
-            <Text style={styles.scoreText}>{anime.score.toFixed(2)}</Text>
+            <Text style={styles.scoreText}>{title.score.toFixed(2)}</Text>
           </View>
         ) : null}
       </View>
       <Text style={styles.title} numberOfLines={2}>
-        {anime.title}
+        {title.title}
       </Text>
       {facts ? (
         <Text style={styles.meta} numberOfLines={1}>
@@ -232,22 +289,26 @@ function AnimeCard({
   );
 }
 
-function SeasonLineup({
+function TitleGrid({
   route,
+  mangaChart,
+  onMangaChart,
   nearby,
   active,
   saved,
   onSeason,
-  onAnime,
+  onTitle,
   onArchive,
   onBack,
 }: {
-  route: Extract<Route, { kind: "lineup" }>;
+  route: Extract<Route, { kind: "lineup" | "manga" }>;
+  mangaChart: MangaChart;
+  onMangaChart: (chart: MangaChart) => void;
   nearby: SeasonSelection;
   active: boolean;
   saved: ReadonlyMap<string, MediaEntry>;
   onSeason: (selection: SeasonSelection) => void;
-  onAnime: OpenAnime;
+  onTitle: OpenTitle;
   onArchive: () => void;
   onBack: () => void;
 }) {
@@ -255,27 +316,37 @@ function SeasonLineup({
   const columns = width >= 720 ? 4 : 2;
   const cardWidth =
     (width - SPACING.lg * 2 - SPACING.md * (columns - 1)) / columns;
-  const { current } = route;
-  const { year: selectedYear, season: selectedSeason } = route.selection;
+  const chart = route.kind === "manga" ? mangaChart : null;
+  const manga = chart !== null;
+  const lineup = route.kind === "lineup" ? route : null;
+  const current = lineup?.current ?? false;
+  const selectedYear = lineup?.selection.year ?? nearby.year;
+  const selectedSeason = lineup?.selection.season ?? nearby.season;
   const load = useCallback(
-    (signal: AbortSignal) =>
-      getSeasonLineup(
-        current ? null : { year: selectedYear, season: selectedSeason },
-        1,
-        signal,
-      ),
-    [current, selectedYear, selectedSeason],
+    (page: number, signal: AbortSignal) =>
+      chart
+        ? getTopManga(page, signal, chart)
+        : getSeasonLineup(
+            current ? null : { year: selectedYear, season: selectedSeason },
+            page,
+            signal,
+          ),
+    [chart, current, selectedYear, selectedSeason],
   );
-  const request = useDiscoveryRequest(load);
+  const loadFirst = useCallback(
+    (signal: AbortSignal) => load(1, signal),
+    [load],
+  );
+  const request = useDiscoveryRequest(loadFirst);
   const selection =
     current && request.result
       ? currentAnimeSeason(request.result.fetchedAt)
-      : route.selection;
+      : { year: selectedYear, season: selectedSeason };
   const { year, season } = selection;
-  const choices = route.archiveSeasons
-    ? route.archiveSeasons.map((choice) => ({ year, season: choice }))
+  const choices = lineup?.archiveSeasons
+    ? lineup.archiveSeasons.map((choice) => ({ year, season: choice }))
     : nearbyAnimeSeasons(current ? selection : nearby);
-  const [more, setMore] = useState<SeasonalAnime[]>([]);
+  const [more, setMore] = useState<TenraiDiscoveryTitle[]>([]);
   const [next, setNext] = useState<number | null>();
   const [moreError, setMoreError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -285,9 +356,9 @@ function SeasonLineup({
   const nextPage = next === undefined ? request.result?.data.nextPage : next;
   const entries = [
     ...new Map(
-      [...(request.result?.data.results ?? []), ...more].map((anime) => [
-        anime.id,
-        anime,
+      [...(request.result?.data.results ?? []), ...more].map((title) => [
+        title.id,
+        title,
       ]),
     ).values(),
   ];
@@ -298,11 +369,7 @@ function SeasonLineup({
     setLoadingMore(true);
     setMoreError(false);
     try {
-      const page = await getSeasonLineup(
-        current ? null : { year, season },
-        nextPage,
-        controller.signal,
-      );
+      const page = await load(nextPage, controller.signal);
       if (controller.signal.aborted) return;
       setMore((existing) => [...existing, ...page.data.results]);
       setNext(page.data.nextPage);
@@ -327,37 +394,42 @@ function SeasonLineup({
   return (
     <>
       <Header
-        title={seasonLabel(selection)}
+        title={manga ? "Top manga" : seasonLabel(selection)}
+        attribution={manga ? "MyAnimeList ranking · Via Tenrai" : undefined}
         onBack={onBack}
-        onArchive={onArchive}
+        onArchive={manga ? undefined : onArchive}
       />
-      <ScrollView
-        horizontal
-        style={styles.seasonRail}
-        contentContainerStyle={styles.seasonRailContent}
-        showsHorizontalScrollIndicator={false}
-      >
-        {choices.map((choice) => {
-          const label = seasonLabel(choice);
-          const selected = choice.year === year && choice.season === season;
-          return (
-            <Pressable
-              key={label}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ selected, disabled: request.loading }}
-              disabled={request.loading}
-              onPress={() => {
-                if (!selected && !request.loading) onSeason(choice);
-              }}
-              style={[styles.seasonChip, selected && styles.selected]}
-            >
-              <Text style={styles.meta}>{seasonNames[choice.season]}</Text>
-              <Text style={styles.seasonYear}>{choice.year}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      {manga ? (
+        <MangaChartPicker value={chart} onChange={onMangaChart} />
+      ) : (
+        <ScrollView
+          horizontal
+          style={styles.seasonRail}
+          contentContainerStyle={styles.seasonRailContent}
+          showsHorizontalScrollIndicator={false}
+        >
+          {choices.map((choice) => {
+            const label = seasonLabel(choice);
+            const selected = choice.year === year && choice.season === season;
+            return (
+              <Pressable
+                key={label}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected, disabled: request.loading }}
+                disabled={request.loading}
+                onPress={() => {
+                  if (!selected && !request.loading) onSeason(choice);
+                }}
+                style={[styles.seasonChip, selected && styles.selected]}
+              >
+                <Text style={styles.meta}>{seasonNames[choice.season]}</Text>
+                <Text style={styles.seasonYear}>{choice.year}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
       <Notice
         error={request.error}
         loading={request.loading}
@@ -374,16 +446,16 @@ function SeasonLineup({
           style={layoutStyles.fill}
           data={entries}
           numColumns={columns}
-          keyExtractor={(anime) => anime.id}
+          keyExtractor={(title) => title.id}
           columnWrapperStyle={styles.gridRow}
           ItemSeparatorComponent={RowGap}
           contentContainerStyle={styles.grid}
           renderItem={({ item }) => (
-            <AnimeCard
-              anime={item}
+            <TitleCard
+              title={item}
               width={cardWidth}
-              saved={saved.has(malAnimeId(item.sourceUrl))}
-              onOpen={onAnime}
+              saved={saved.has(item.id)}
+              onOpen={onTitle}
             />
           )}
           onEndReached={() => {
@@ -392,7 +464,11 @@ function SeasonLineup({
           onEndReachedThreshold={0.5}
           ListEmptyComponent={
             request.result ? (
-              <Empty text="No anime found for this season." />
+              <Empty
+                text={
+                  manga ? "No manga found." : "No anime found for this season."
+                }
+              />
             ) : undefined
           }
           ListFooterComponent={
@@ -507,59 +583,58 @@ function SeasonArchive({
   );
 }
 
-function AnimePreview({
-  anime,
+function TitlePreview({
+  title,
   saved,
   onBack,
   onAdd,
   onOpenSaved,
 }: {
-  anime: SeasonalAnime;
+  title: TenraiDiscoveryTitle;
   saved: MediaEntry | undefined;
   onBack: () => void;
   onAdd: (result: CatalogResult) => void;
   onOpenSaved: (entry: MediaEntry) => void;
 }) {
   const premiere = [
-    anime.season ? seasonNames[anime.season] : null,
-    anime.releaseYear,
+    title.season ? seasonNames[title.season] : null,
+    title.releaseYear,
   ]
     .filter(Boolean)
     .join(" ");
+  const duration = formatDuration(title.type, title.duration ?? null);
   return (
     <>
-      <Header title="Anime preview" onBack={onBack} />
+      <Header title={`${title.type} preview`} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.previewHero}>
           <View style={[styles.poster, styles.previewPoster]}>
-            <Cover type="Anime" title={anime.title} uri={anime.coverUri} />
+            <Cover type={title.type} title={title.title} uri={title.coverUri} />
           </View>
           <View style={styles.previewCopy}>
             <Text style={styles.previewTitle} accessibilityRole="header">
-              {anime.title}
+              {title.title}
             </Text>
-            {anime.japaneseTitle && anime.japaneseTitle !== anime.title ? (
-              <Text style={styles.meta}>{anime.japaneseTitle}</Text>
+            {title.japaneseTitle && title.japaneseTitle !== title.title ? (
+              <Text style={styles.meta}>{title.japaneseTitle}</Text>
             ) : null}
-            {premiere || anime.format ? (
+            {premiere || title.format ? (
               <Text style={styles.meta}>
-                {[premiere, anime.format].filter(Boolean).join(" · ")}
+                {[premiere, title.format].filter(Boolean).join(" · ")}
               </Text>
             ) : null}
-            {anime.creator ? (
-              <Text style={styles.meta}>Studio: {anime.creator}</Text>
-            ) : null}
-            {anime.duration ? (
+            {title.creator ? (
               <Text style={styles.meta}>
-                {anime.duration} {anime.duration === 1 ? "episode" : "episodes"}
+                {title.type === "Manga" ? "Author" : "Studio"}: {title.creator}
               </Text>
             ) : null}
+            {duration ? <Text style={styles.meta}>{duration}</Text> : null}
           </View>
         </View>
-        {anime.score !== null ? (
+        {title.score !== null ? (
           <View style={styles.scorePanel}>
             <Text style={styles.meta}>MyAnimeList score</Text>
-            <Text style={styles.scoreValue}>{anime.score.toFixed(2)} / 10</Text>
+            <Text style={styles.scoreValue}>{title.score.toFixed(2)} / 10</Text>
             <Text style={styles.meta}>Community score</Text>
           </View>
         ) : null}
@@ -567,7 +642,7 @@ function AnimePreview({
           {saved ? <Text style={styles.saved}>In your library</Text> : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => (saved ? onOpenSaved(saved) : onAdd(anime))}
+            onPress={() => (saved ? onOpenSaved(saved) : onAdd(title))}
             style={({ pressed }) => [
               actionStyles.primaryButton,
               styles.previewAction,
@@ -592,18 +667,18 @@ function AnimePreview({
             </Text>
           ) : null}
         </View>
-        {anime.summary ? (
+        {title.summary ? (
           <View style={styles.section}>
             <Text style={styles.heading} accessibilityRole="header">
               Synopsis
             </Text>
-            <Text style={styles.body}>{anime.summary}</Text>
+            <Text style={styles.body}>{title.summary}</Text>
           </View>
         ) : null}
         {(
           [
-            ["Genres", anime.genres],
-            ["Themes", anime.themes],
+            ["Genres", title.genres],
+            ["Themes", title.themes],
           ] as const
         )
           .filter(([, labels]) => labels.length)
@@ -624,12 +699,82 @@ function AnimePreview({
         <Pressable
           accessibilityRole="link"
           style={[actionStyles.quietAction, styles.source]}
-          onPress={() => void Linking.openURL(anime.sourceUrl)}
+          onPress={() => void Linking.openURL(title.sourceUrl)}
         >
           <Text style={actionStyles.quietActionText}>View on MyAnimeList</Text>
         </Pressable>
       </ScrollView>
     </>
+  );
+}
+
+function Shelf({
+  heading,
+  attribution,
+  empty,
+  request,
+  cardWidth,
+  saved,
+  onSeeAll,
+  onTitle,
+  children,
+}: {
+  heading: string;
+  attribution: string;
+  empty: string;
+  request: ReturnType<typeof useDiscoveryRequest<TenraiDiscoveryPage>>;
+  cardWidth: number;
+  saved: ReadonlyMap<string, MediaEntry>;
+  onSeeAll: () => void;
+  onTitle: OpenTitle;
+  children?: ReactNode;
+}) {
+  return (
+    <View>
+      <View style={styles.shelfHeader}>
+        <View style={styles.headerCopy}>
+          <Text style={styles.heading} accessibilityRole="header">
+            {heading}
+          </Text>
+          <Text style={styles.meta}>{attribution}</Text>
+        </View>
+        <Action
+          label="See all"
+          accessibilityLabel={`See all: ${heading}`}
+          icon="chevronRight"
+          onPress={onSeeAll}
+        />
+      </View>
+      {children}
+      <Notice
+        error={request.error}
+        loading={request.loading}
+        cachedAt={request.result?.cached ? request.result.fetchedAt : undefined}
+        retry={request.retry}
+      />
+      {request.loading && !request.result ? (
+        <Loading />
+      ) : request.result?.data.results.length ? (
+        <ScrollView
+          horizontal
+          contentContainerStyle={styles.shelf}
+          showsHorizontalScrollIndicator={false}
+          style={styles.seasonRail}
+        >
+          {request.result.data.results.slice(0, 8).map((title) => (
+            <TitleCard
+              key={title.id}
+              title={title}
+              width={cardWidth}
+              saved={saved.has(title.id)}
+              onOpen={onTitle}
+            />
+          ))}
+        </ScrollView>
+      ) : request.result ? (
+        <Empty text={empty} />
+      ) : null}
+    </View>
   );
 }
 
@@ -646,16 +791,19 @@ export function DiscoveryScreen({
 }) {
   const { width } = useWindowDimensions();
   const [routes, setRoutes] = useState<Route[]>([]);
+  const [mangaChart, setMangaChart] = useState<MangaChart>("top");
   const request = useDiscoveryRequest(loadCurrent);
-  const selection = currentAnimeSeason(request.result?.fetchedAt);
-  const saved = new Map(
-    entries
-      .filter((entry) => entry.type === "Anime")
-      .map((entry) => [malAnimeId(entry.sourceUrl), entry]),
+  const loadTopManga = useCallback(
+    (signal: AbortSignal) => getTopManga(1, signal, mangaChart),
+    [mangaChart],
   );
+  const mangaRequest = useDiscoveryRequest(loadTopManga);
+  const cardWidth = Math.min(154, width * 0.32);
+  const selection = currentAnimeSeason(request.result?.fetchedAt);
+  const saved = new Map(entries.map((entry) => [malTitleId(entry), entry]));
   saved.delete("");
-  const openAnime = (anime: SeasonalAnime) =>
-    setRoutes((previous) => [...previous, { kind: "preview", anime }]);
+  const openTitle = (title: TenraiDiscoveryTitle) =>
+    setRoutes((previous) => [...previous, { kind: "preview", title }]);
   const goBack = useCallback(
     () => setRoutes((previous) => previous.slice(0, -1)),
     [],
@@ -685,53 +833,32 @@ export function DiscoveryScreen({
         accessibilityElementsHidden={canGoBack}
         importantForAccessibility={canGoBack ? "no-hide-descendants" : "auto"}
       >
-        <View style={styles.shelfHeader}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.heading} accessibilityRole="header">
-              This season’s anime
-            </Text>
-            <Text style={styles.meta}>
-              {seasonLabel(selection)} · Via Tenrai
-            </Text>
-          </View>
-          <Action
-            label="See all"
-            icon="chevronRight"
-            onPress={() =>
+        <ScrollView contentContainerStyle={styles.overview}>
+          <Shelf
+            heading="This season’s anime"
+            attribution={`${seasonLabel(selection)} · Via Tenrai`}
+            empty="No anime found for this season."
+            request={request}
+            cardWidth={cardWidth}
+            saved={saved}
+            onTitle={openTitle}
+            onSeeAll={() =>
               setRoutes([{ kind: "lineup", selection, current: true }])
             }
           />
-        </View>
-        <Notice
-          error={request.error}
-          loading={request.loading}
-          cachedAt={
-            request.result?.cached ? request.result.fetchedAt : undefined
-          }
-          retry={request.retry}
-        />
-        {request.loading && !request.result ? (
-          <Loading />
-        ) : request.result?.data.results.length ? (
-          <ScrollView
-            horizontal
-            contentContainerStyle={styles.shelf}
-            showsHorizontalScrollIndicator={false}
-            style={styles.seasonRail}
+          <Shelf
+            heading="Top manga"
+            attribution="MyAnimeList ranking · Via Tenrai"
+            empty="No manga found."
+            request={mangaRequest}
+            cardWidth={cardWidth}
+            saved={saved}
+            onTitle={openTitle}
+            onSeeAll={() => setRoutes([{ kind: "manga" }])}
           >
-            {request.result.data.results.slice(0, 8).map((anime) => (
-              <AnimeCard
-                key={anime.id}
-                anime={anime}
-                width={Math.min(154, width * 0.32)}
-                saved={saved.has(malAnimeId(anime.sourceUrl))}
-                onOpen={openAnime}
-              />
-            ))}
-          </ScrollView>
-        ) : request.result ? (
-          <Empty text="No anime found for this season." />
-        ) : null}
+            <MangaChartPicker value={mangaChart} onChange={setMangaChart} />
+          </Shelf>
+        </ScrollView>
       </View>
       {routes.map((route, depth) => {
         const active = depth === routes.length - 1;
@@ -747,15 +874,19 @@ export function DiscoveryScreen({
             accessibilityElementsHidden={!active}
             importantForAccessibility={active ? "auto" : "no-hide-descendants"}
           >
-            {route.kind === "lineup" ? (
-              <SeasonLineup
+            {route.kind === "lineup" || route.kind === "manga" ? (
+              <TitleGrid
+                key={route.kind === "manga" ? mangaChart : undefined}
                 route={route}
+                mangaChart={mangaChart}
+                onMangaChart={setMangaChart}
                 nearby={selection}
                 active={active}
                 saved={saved}
                 onBack={goBack}
-                onAnime={openAnime}
-                onSeason={(next) =>
+                onTitle={openTitle}
+                onSeason={(next) => {
+                  if (route.kind !== "lineup") return;
                   setRoutes((previous) => [
                     ...previous.slice(0, -1),
                     {
@@ -766,8 +897,8 @@ export function DiscoveryScreen({
                         next.year === selection.year &&
                         next.season === selection.season,
                     },
-                  ])
-                }
+                  ]);
+                }}
                 onArchive={() => {
                   if (routes[depth - 1]?.kind === "archive") goBack();
                   else
@@ -790,9 +921,9 @@ export function DiscoveryScreen({
                 }
               />
             ) : (
-              <AnimePreview
-                anime={route.anime}
-                saved={saved.get(malAnimeId(route.anime.sourceUrl))}
+              <TitlePreview
+                title={route.title}
+                saved={saved.get(route.title.id)}
                 onBack={goBack}
                 onAdd={onAdd}
                 onOpenSaved={onOpenSaved}

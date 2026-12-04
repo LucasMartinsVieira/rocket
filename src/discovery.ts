@@ -47,15 +47,37 @@ export function getSeasonLineup(
   const path = selection
     ? `seasons/${selection.year}/${selection.season}`
     : "seasons/now";
+  return loadTitlePage(path, "tenrai-anime", page, signal);
+}
+
+export type MangaChart = "top" | "bypopularity" | "publishing";
+
+export function getTopManga(
+  page: number,
+  signal: AbortSignal,
+  chart: MangaChart = "top",
+) {
+  return loadTitlePage("top/manga", "tenrai-manga", page, signal, chart);
+}
+
+function loadTitlePage(
+  path: string,
+  adapter: "tenrai-anime" | "tenrai-manga",
+  page: number,
+  signal: AbortSignal,
+  chart?: MangaChart,
+) {
   const params = new URLSearchParams({
     sfw: "true",
     page: String(page),
     limit: "24",
   });
+  if (adapter === "tenrai-manga")
+    params.set("type_exclude", "novel,lightnovel");
+  if (chart && chart !== "top") params.set("filter", chart);
   return loadDiscovery(
     `${path}?${params}`,
-    (response) =>
-      catalogAdapters["tenrai-anime"].readSeasonPage(response, page),
+    (response) => catalogAdapters[adapter].readDiscoveryPage(response, page),
     signal,
   );
 }

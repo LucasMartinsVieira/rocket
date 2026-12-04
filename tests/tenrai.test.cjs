@@ -58,6 +58,41 @@ const page = (entry, next = false) => ({
   pagination: { has_next_page: next, items: { total: next ? 25 : 1 } },
 });
 
+function loadDiscovery(api) {
+  const storage = new Map();
+  const discovery = {};
+  const dependencies = {
+    "./providers/registry": {
+      tenrai: api.client,
+      catalogAdapters: { "tenrai-anime": api.anime, "tenrai-manga": api.manga },
+    },
+    "./providers/tenrai": api.exports,
+    "./repositories/discoveryCache": {
+      readDiscoveryCache: async (path) => storage.get(path),
+      writeDiscoveryCache: async (path, response, fetchedAt) =>
+        storage.set(path, { response, fetchedAt }),
+    },
+  };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync(path.join(__dirname, "../src/discovery.ts"), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+    ).outputText,
+    {
+      exports: discovery,
+      URLSearchParams,
+      require: (name) => dependencies[name],
+    },
+  );
+  return {
+    discovery,
+    clearMemoryCache: () => {
+      dependencies["./providers/registry"].tenrai =
+        new api.exports.TenraiClient();
+    },
+  };
+}
+
 test("Discovery loads seasonal pages and the archive and falls back to the matching cached page", async () => {
   const seasonal = {
     ...anime,
@@ -78,31 +113,7 @@ test("Discovery loads seasonal pages and the archive and falls back to the match
     },
     { status: 503 },
   ]);
-  const storage = new Map();
-  const discovery = {};
-  const dependencies = {
-    "./providers/registry": {
-      tenrai: api.client,
-      catalogAdapters: { "tenrai-anime": api.anime },
-    },
-    "./providers/tenrai": api.exports,
-    "./repositories/discoveryCache": {
-      readDiscoveryCache: async (path) => storage.get(path),
-      writeDiscoveryCache: async (path, response, fetchedAt) =>
-        storage.set(path, { response, fetchedAt }),
-    },
-  };
-  vm.runInNewContext(
-    ts.transpileModule(
-      fs.readFileSync(path.join(__dirname, "../src/discovery.ts"), "utf8"),
-      { compilerOptions: { module: ts.ModuleKind.CommonJS } },
-    ).outputText,
-    {
-      exports: discovery,
-      URLSearchParams,
-      require: (name) => dependencies[name],
-    },
-  );
+  const { discovery, clearMemoryCache } = loadDiscovery(api);
   const signal = new AbortController().signal;
   for (const [season, expected] of [
     ["winter", ["winter 2026", "spring 2026", "summer 2026", "fall 2025"]],
@@ -154,7 +165,7 @@ test("Discovery loads seasonal pages and the archive and falls back to the match
   );
 
   // A cold client has no in-memory response but can still read the saved page.
-  dependencies["./providers/registry"].tenrai = new api.exports.TenraiClient();
+  clearMemoryCache();
   const offline = await discovery.getSeasonLineup(null, 1, signal);
   assert.equal(offline.cached, true);
   assert.equal(offline.fetchedAt, first.fetchedAt);
@@ -162,6 +173,96 @@ test("Discovery loads seasonal pages and the archive and falls back to the match
   await assert.rejects(
     discovery.getSeasonLineup({ year: 2001, season: "fall" }, 1, signal),
   );
+});
+
+test("Top manga preserves the provider's ranking, pages, and caches separately from seasonal anime", async () => {
+  const api = adapter([
+    {
+      ...page(manga, true),
+      data: [
+        { ...manga, mal_id: 42, score: 9.24, chapters: 120 },
+        { ...manga, score: 8.94, chapters: null },
+      ],
+    },
+    page({ ...manga, mal_id: 8 }),
+    { status: 503 },
+    { status: 503 },
+  ]);
+  const { discovery, clearMemoryCache } = loadDiscovery(api);
+  const signal = new AbortController().signal;
+
+  const first = await discovery.getTopManga(1, signal);
+  const query = api.calls[0].url;
+  assert.equal(query.pathname, "/v1/top/manga");
+  assert.equal(query.searchParams.get("sfw"), "true");
+  assert.equal(query.searchParams.get("page"), "1");
+  assert.equal(query.searchParams.get("limit"), "24");
+  assert.equal(query.searchParams.get("type_exclude"), "novel,lightnovel");
+  assert.equal(query.searchParams.has("filter"), false);
+  assert.deepEqual(
+    Array.from(first.data.results, (item) => item.id),
+    ["tenrai:manga:42", "tenrai:manga:1"],
+  );
+  const [top, second] = first.data.results;
+  assert.equal(top.type, "Manga");
+  assert.equal(top.score, 9.24);
+  assert.equal("rating" in top, false);
+  assert.equal(top.creator, "Author");
+  assert.equal(top.duration, 120);
+  assert.equal(top.season, null);
+  assert.equal(second.duration, null);
+  assert.equal(first.data.nextPage, 2);
+
+  const next = await discovery.getTopManga(first.data.nextPage, signal);
+  assert.equal(api.calls[1].url.searchParams.get("page"), "2");
+  assert.equal(next.data.nextPage, null);
+
+  clearMemoryCache();
+  const offline = await discovery.getTopManga(1, signal);
+  assert.equal(offline.cached, true);
+  assert.equal(offline.data.results[0].id, top.id);
+  await assert.rejects(discovery.getSeasonLineup(null, 1, signal));
+});
+
+test("manga chart filters keep their pagination and cached results separate", async () => {
+  const api = adapter([
+    page({ ...manga, mal_id: 11 }, true),
+    page({ ...manga, mal_id: 22 }),
+    page({ ...manga, mal_id: 33 }),
+    { status: 503 },
+    { status: 503 },
+  ]);
+  const { discovery, clearMemoryCache } = loadDiscovery(api);
+  const signal = new AbortController().signal;
+  const popular = await discovery.getTopManga(1, signal, "bypopularity");
+  const publishing = await discovery.getTopManga(1, signal, "publishing");
+  const next = await discovery.getTopManga(
+    popular.data.nextPage,
+    signal,
+    "bypopularity",
+  );
+  assert.deepEqual(
+    api.calls.map(({ url }) => [
+      url.pathname,
+      url.searchParams.get("filter"),
+      url.searchParams.get("page"),
+    ]),
+    [
+      ["/v1/top/manga", "bypopularity", "1"],
+      ["/v1/top/manga", "publishing", "1"],
+      ["/v1/top/manga", "bypopularity", "2"],
+    ],
+  );
+  assert.equal(next.data.results[0].id, "tenrai:manga:33");
+  clearMemoryCache();
+  for (const [chart, firstPage] of [
+    ["bypopularity", popular],
+    ["publishing", publishing],
+  ]) {
+    const cached = await discovery.getTopManga(1, signal, chart);
+    assert.equal(cached.cached, true);
+    assert.equal(cached.data.results[0].id, firstPage.data.results[0].id);
+  }
 });
 
 test("anime search normalizes studios, image, year without status or progress", async () => {

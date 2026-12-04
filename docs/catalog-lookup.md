@@ -21,11 +21,13 @@ Add optional credentials in **Settings → Provider Integrations**.
 
 Catalog lookup is optional and requires internet access. If a provider is unavailable or doesn't have a match, enter the title manually. Catalogs do not supply your rating, status, note, or personal dates. Use a result's **Source** link or **Settings → Credits** to see where its metadata comes from.
 
-## Browse anime in Discovery
+## Browse anime and manga in Discovery
 
 Open **Discovery → See all** to browse the current anime season or switch to a nearby one. **Archive** groups available seasons by year, including next year when Tenrai lists it. Tap **Load more years** to reveal five more years. Tenrai supplies the lineups and MyAnimeList metadata. Cached lineups can still be browsed when Tenrai is unavailable; cover art may need a connection.
 
 Tap a poster to preview the anime, including its genres, themes, and MyAnimeList community score when available. **Add to library** fills the existing form for review. The title only enters your library when you tap **Save**; the community score is never imported as your personal rating.
+
+**Top manga** offers three MyAnimeList charts via Tenrai: **Top ranked**, **Most popular**, and **Currently publishing**. The last ranks ongoing manga; it is not a list of the latest chapters. **See all** opens the selected chart. Previews show the author and chapter count when available.
 
 Saved provider credentials are stored separately from your library and aren't included in [backups](backup-and-restore.md). Don't include credentials in screenshots, bug reports, or support requests.
 

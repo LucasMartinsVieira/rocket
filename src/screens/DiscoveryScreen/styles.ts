@@ -8,6 +8,7 @@ import {
 } from "../../theme";
 
 export const styles = StyleSheet.create({
+  overview: { gap: SPACING.lg, paddingBottom: SPACING.lg },
   layer: { ...StyleSheet.absoluteFill, backgroundColor: palette.background },
   content: { padding: SPACING.lg, gap: SPACING.lg },
   header: {
