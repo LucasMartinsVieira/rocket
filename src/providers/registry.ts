@@ -4,16 +4,16 @@ import {
 } from "../providerCredentials";
 import { BooksAdapter } from "./books";
 import { IgdbAdapter } from "./igdb";
-import { OmdbAdapter } from "./omdb";
 import { TenraiAdapter, TenraiClient } from "./tenrai";
+import { TmdbAdapter } from "./tmdb";
 
 export const tenrai = new TenraiClient();
-const readOmdbKey = () => getProviderCredential("omdb");
+const readTmdbToken = () => getProviderCredential("tmdb");
 
 // Keep adapter instances alive across screen mounts so stateful providers can reuse their sessions and queues.
 export const catalogAdapters = {
-  omdb: new OmdbAdapter(readOmdbKey),
-  "omdb-series": new OmdbAdapter(readOmdbKey, "series"),
+  "tmdb-movie": new TmdbAdapter(readTmdbToken, "movie"),
+  "tmdb-tv": new TmdbAdapter(readTmdbToken, "tv"),
   books: new BooksAdapter(),
   "tenrai-anime": new TenraiAdapter("anime", tenrai),
   "tenrai-manga": new TenraiAdapter("manga", tenrai),

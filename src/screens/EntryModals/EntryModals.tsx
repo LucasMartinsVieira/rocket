@@ -428,6 +428,7 @@ export function EntryDetailsModal({
 
 export function EntryFormModal({
   visible,
+  entries,
   onClose,
   onSave,
   onDelete,
@@ -440,6 +441,7 @@ export function EntryFormModal({
   formError,
 }: {
   visible: boolean;
+  entries: MediaEntry[];
   onClose: () => void;
   onSave: () => void;
   onDelete: () => Promise<void>;
@@ -781,6 +783,8 @@ export function EntryFormModal({
           </ScrollView>
           <LookupImportScreen
             visible={lookupVisible}
+            entries={entries}
+            editingEntryId={draft.id}
             onClose={() => setLookupVisible(false)}
             onImport={(result) => {
               const fill = () => {

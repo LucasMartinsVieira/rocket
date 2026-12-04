@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { CatalogResult } from "../../catalog";
+import { type CatalogResult, matchesTmdbEntry } from "../../catalog";
 import {
   type CatalogFilter,
   type CatalogSearchSession,
@@ -27,14 +27,14 @@ import { actionStyles } from "../../components/shared/actions.styles";
 import { formStyles } from "../../components/shared/form.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
 import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
-import { formatDuration } from "../../model";
+import { formatDuration, type MediaEntry } from "../../model";
 import { palette } from "../../theme";
 import { styles } from "./styles";
 
 const filters = [
   { id: "all", label: "All Providers", color: "#D2BBFF" },
-  { id: "omdb", label: "Movies (OMDb)", color: "#FFB68E" },
-  { id: "omdb-series", label: "TV Shows (OMDb)", color: "#FFB68E" },
+  { id: "tmdb-movie", label: "Movies (TMDB)", color: "#FFB68E" },
+  { id: "tmdb-tv", label: "TV Shows (TMDB)", color: "#FFB68E" },
   { id: "books", label: "Books (Open Library)", color: "#C5C6C8" },
   { id: "tenrai-anime", label: "Anime (Tenrai)", color: "#D2BBFF" },
   { id: "tenrai-manga", label: "Manga (Tenrai)", color: "#D2BBFF" },
@@ -47,11 +47,19 @@ const filters = [
 
 type Props = {
   visible: boolean;
+  entries: readonly MediaEntry[];
+  editingEntryId?: string;
   onClose: () => void;
   onImport: (result: CatalogResult) => void;
 };
 
-export function LookupImportScreen({ visible, onClose, onImport }: Props) {
+export function LookupImportScreen({
+  visible,
+  entries,
+  editingEntryId,
+  onClose,
+  onImport,
+}: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const [queryAttempted, setQueryAttempted] = useState(false);
@@ -61,6 +69,12 @@ export function LookupImportScreen({ visible, onClose, onImport }: Props) {
   const [error, setError] = useState("");
   const requestRef = useRef<AbortController | null>(null);
   const results = session?.results ?? [];
+  const alreadySaved =
+    selected &&
+    entries.some(
+      (entry) =>
+        entry.id !== editingEntryId && matchesTmdbEntry(selected, entry),
+    );
   const seasonCount =
     selected?.type === "TV Show"
       ? formatDuration(selected.type, selected.duration ?? null)
@@ -296,6 +310,14 @@ export function LookupImportScreen({ visible, onClose, onImport }: Props) {
                   </Text>
                   {selected?.id === result.id ? (
                     <>
+                      {alreadySaved ? (
+                        <Text
+                          accessibilityLiveRegion="polite"
+                          style={styles.lookupResultCount}
+                        >
+                          Already in your library
+                        </Text>
+                      ) : null}
                       {selected.creator ? (
                         <Text style={styles.lookupIntroCopy}>
                           {selected.creator}
@@ -360,18 +382,23 @@ export function LookupImportScreen({ visible, onClose, onImport }: Props) {
                   accessibilityLiveRegion="polite"
                 >
                   Search anime and manga through Tenrai, books through Open
-                  Library, movies and TV shows with your OMDb key, or games with
-                  your personal IGDB/Twitch credentials. Manual entry is always
-                  available.
+                  Library, movies and TV shows with your TMDB token, or games
+                  with your personal IGDB/Twitch credentials. Manual entry is
+                  always available.
                 </Text>
               </View>
             ) : null}
             <Pressable
-              onPress={() => void Linking.openURL("https://www.omdbapi.com/")}
+              onPress={() =>
+                void Linking.openURL("https://www.themoviedb.org/").catch(
+                  () => undefined,
+                )
+              }
               accessibilityRole="link"
+              style={actionStyles.quietAction}
             >
               <Text style={styles.lookupManualText}>
-                Movie and TV data from OMDb · CC BY-NC 4.0
+                Movie and TV data from TMDB
               </Text>
             </Pressable>
           </ScrollView>

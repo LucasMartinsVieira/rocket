@@ -28,21 +28,35 @@ function loadCatalogSearch(catalogAdapters) {
   return exports;
 }
 
+const catalog = {};
+vm.runInNewContext(
+  ts.transpileModule(
+    fs.readFileSync(path.join(__dirname, "../src/catalog.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+  ).outputText,
+  { exports: catalog },
+);
+
 test("registered movie and game adapters page independently and route previews after a provider failure", async () => {
   const first = {
-    id: "tt123",
-    adapterId: "omdb",
+    id: "tmdb-movie:123",
+    adapterId: "tmdb-movie",
     title: "First movie",
     type: "Movie",
-    provider: "OMDb API",
+    provider: "TMDB",
     releaseYear: 2024,
-    sourceUrl: "https://www.imdb.com/title/tt123/",
+    sourceUrl: "https://www.themoviedb.org/movie/123",
   };
-  const second = { ...first, id: "tt456", title: "Second movie" };
+  const second = {
+    ...first,
+    id: "tmdb-movie:456",
+    title: "Second movie",
+    sourceUrl: "https://www.themoviedb.org/movie/456",
+  };
   const series = {
     ...first,
-    id: "tt789",
-    adapterId: "omdb-series",
+    id: "tmdb-tv:123",
+    adapterId: "tmdb-tv",
     title: "First show",
     type: "TV Show",
     duration: 3,
@@ -102,10 +116,18 @@ test("registered movie and game adapters page independently and route previews a
     "LookupImportScreen",
     {
       visible: true,
+      entries: [
+        {
+          id: "old-movie",
+          type: "Movie",
+          sourceUrl: "https://www.imdb.com/title/tt1234567/",
+        },
+      ],
       onClose() {},
       onImport: (result) => imported.push(result),
     },
     {
+      "../../catalog": catalog,
       "react-native": {
         ActivityIndicator: "ActivityIndicator",
         KeyboardAvoidingView: "KeyboardAvoidingView",
@@ -160,8 +182,8 @@ test("registered movie and game adapters page independently and route previews a
             summary: "Game synopsis",
           }),
         },
-        omdb: {
-          id: "omdb",
+        "tmdb-movie": {
+          id: "tmdb-movie",
           search: async ({ cursor, signal }) => {
             assert.ok(signal instanceof AbortSignal);
             assert.equal(keyboardDismissals, 1);
@@ -172,11 +194,15 @@ test("registered movie and game adapters page independently and route previews a
           },
           details: async (result) => {
             previewed = result;
-            return { ...result, summary: "Movie synopsis" };
+            return {
+              ...result,
+              summary: "Movie synopsis",
+              imdbId: "tt1234567",
+            };
           },
         },
-        "omdb-series": {
-          id: "omdb-series",
+        "tmdb-tv": {
+          id: "tmdb-tv",
           search: async () => ({ results: [series] }),
           details: async (result) => ({
             ...result,
@@ -226,6 +252,7 @@ test("registered movie and game adapters page independently and route previews a
   tree = ui.render();
   assert.equal(previewed, second);
   assert.match(text(tree), /Movie synopsis/);
+  assert.match(text(tree), /Already in your library/);
   assert.equal(imported.length, 0);
   byLabel(tree, "Fill Add Title form").props.onPress();
   assert.equal(imported[0].id, second.id);
@@ -256,7 +283,7 @@ test("registered movie and game adapters page independently and route previews a
   assert.ok(byLabel(tree, "Preview First book"));
   assert.equal(byLabel(tree, "Preview First movie"), undefined);
   assert.deepEqual(cursors, [undefined, "opaque-next-page"]);
-  button(tree, "TV Shows (OMDb)").props.onPress();
+  button(tree, "TV Shows (TMDB)").props.onPress();
   byLabel(ui.render(), "Media query").props.onSubmitEditing();
   await settle();
   tree = ui.render();

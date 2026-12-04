@@ -732,6 +732,7 @@ function AppBody() {
       />
       <EntryFormModal
         visible={editorVisible}
+        entries={entries}
         onClose={() => setEditorVisible(false)}
         onSave={() => void saveCurrentEntry()}
         onDelete={deleteCurrentEntry}

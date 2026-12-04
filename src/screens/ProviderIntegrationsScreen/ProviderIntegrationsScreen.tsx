@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -27,11 +28,11 @@ import { styles } from "./styles";
 
 const PROVIDERS = [
   {
-    id: "omdb",
-    name: "OMDb API",
+    id: "tmdb",
+    name: "TMDB",
     platform: "Movies & TV Shows",
     keyless: false,
-    label: "Secret API key",
+    label: "API Read Access Token",
     icon: <Icon name="clapperboard" size={21} color="#D2BBFF" />,
     color: "#D2BBFF",
   },
@@ -415,7 +416,7 @@ export function ProviderIntegrationsScreen() {
               </Pressable>
             </View>
             <Text style={styles.providerUsageNote}>
-              {provider.id === "omdb"
+              {provider.id === "tmdb"
                 ? "Used for movie and TV show lookup when you submit a query. Not yet verified."
                 : "Personal Twitch credentials authenticate with Twitch for IGDB lookup. Saving does not verify credentials. Access tokens stay in memory."}
             </Text>
@@ -455,10 +456,21 @@ export function ProviderIntegrationsScreen() {
         <Text style={providerCardStyles.vaultTitle}>Provider credentials</Text>
         <Text style={providerCardStyles.vaultDescription}>
           Save personal API keys on this device. They stay private in the system
-          secure store. Movie and TV lookup sends its key directly to OMDb. IGDB
-          uses your personal Twitch credentials. Open Library and Tenrai need no
-          key.
+          secure store. Movie and TV lookup sends its token directly to TMDB.
+          IGDB uses your personal Twitch credentials. Open Library and Tenrai
+          need no key.
         </Text>
+        <Pressable
+          accessibilityRole="link"
+          style={actionStyles.quietAction}
+          onPress={() =>
+            void Linking.openURL(
+              "https://www.themoviedb.org/settings/api",
+            ).catch(() => undefined)
+          }
+        >
+          <Text style={actionStyles.quietActionText}>Get a TMDB token</Text>
+        </Pressable>
       </View>
 
       {!available && !loading ? (
