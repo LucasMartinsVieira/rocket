@@ -1,7 +1,7 @@
 import type { CatalogAdapter, CatalogResult, CatalogSearch } from "../catalog";
 
 type Row = Record<string, unknown>;
-type Kind = "movie" | "tv";
+export type TmdbMediaKind = "movie" | "tv";
 const row = (value: unknown): Row =>
   value && typeof value === "object" && !Array.isArray(value)
     ? (value as Row)
@@ -19,25 +19,20 @@ export class TmdbAdapter implements CatalogAdapter {
 
   constructor(
     private readonly readToken: () => Promise<string | null>,
-    private readonly kind: Kind,
+    private readonly kind: TmdbMediaKind,
   ) {
     this.id = kind === "movie" ? "tmdb-movie" : "tmdb-tv";
   }
 
-  trendingMoviesPage(page: number, signal: AbortSignal) {
-    if (
-      this.kind !== "movie" ||
-      !Number.isInteger(page) ||
-      page < 1 ||
-      page > 500
-    )
-      throw new Error("Invalid TMDB movies page.");
-    return this.request(`trending/movie/week?page=${page}`, signal);
+  trendingPage(page: number, signal: AbortSignal) {
+    if (!Number.isInteger(page) || page < 1 || page > 500)
+      throw new Error("Invalid TMDB trending page.");
+    return this.request(`trending/${this.kind}/week?page=${page}`, signal);
   }
 
-  readTrendingMoviesPage(response: Row, page: number) {
+  readTrendingPage(response: Row, page: number) {
     if (!Array.isArray(response.results) || response.page !== page)
-      throw new Error("TMDB returned an invalid trending movies page.");
+      throw new Error("TMDB returned an invalid trending page.");
     const lastPage = positiveInteger(response.total_pages);
     return {
       results: this.readResults(response.results),

@@ -104,7 +104,7 @@ Previews show the poster, synopsis, and separate Genres and Themes when availabl
 
 The Games shelf also offers **Upcoming** for future first releases. Put expected release dates below posters. In **See all**, group dated games into **Next 7 days**, **Later this month**, and later months, with quarter and year estimates under **Release windows**. Preserve the date precision supplied by IGDB. Undated titles and platform launches for already released games are outside the first calendar.
 
-**Trending movies** shows TMDB’s weekly ranking and uses the same token as movie lookup. **See all** opens a paginated poster grid in TMDB order. Fetch movie details on preview for the director, runtime, and IMDb ID when available. Recognize saved TMDB movies by their source identity and earlier imports by IMDb ID when available. Keep the source link in the preview, and use cached chart results for no more than seven days.
+**Trending movies** and **Trending TV shows** show TMDB’s weekly rankings and share the lookup token. **See all** opens a paginated poster grid in TMDB order. Fetch details on preview for the director and runtime of a movie, the creator and season count of a TV series, and the IMDb ID when available. Recognize saved TMDB titles by their source identity and earlier imports by IMDb ID when available. Keep the source link in the preview, and use cached chart results for no more than seven days.
 
 ### Entry details
 

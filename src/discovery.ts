@@ -5,6 +5,7 @@ import {
   readSeasonArchive,
   type SeasonSelection,
 } from "./providers/tenrai";
+import type { TmdbMediaKind } from "./providers/tmdb";
 import {
   readDiscoveryCache,
   tmdbDiscoveryMaxAge,
@@ -54,13 +55,17 @@ async function loadDiscovery<T>(
   }
 }
 
-export function getTrendingMovies(page: number, signal: AbortSignal) {
-  const tmdb = catalogAdapters["tmdb-movie"];
+export function getTmdbTrending(
+  kind: TmdbMediaKind,
+  page: number,
+  signal: AbortSignal,
+) {
+  const tmdb = catalogAdapters[`tmdb-${kind}`];
   return loadDiscovery(
-    `tmdb/trending/movie/week/${page}`,
-    (response) => tmdb.readTrendingMoviesPage(response, page),
+    `tmdb/trending/${kind}/week/${page}`,
+    (response) => tmdb.readTrendingPage(response, page),
     signal,
-    (requestSignal) => tmdb.trendingMoviesPage(page, requestSignal),
+    (requestSignal) => tmdb.trendingPage(page, requestSignal),
     30 * 60 * 1000,
     tmdbDiscoveryMaxAge,
   );

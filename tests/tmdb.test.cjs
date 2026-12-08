@@ -37,7 +37,7 @@ const movie = {
 };
 const series = { id: 123, name: "Series", first_air_date: "2020-04-01" };
 
-test("Discovery preserves TMDB weekly movie order, paginates, and expires offline results", async () => {
+test("Discovery preserves TMDB weekly order and caches movies and TV separately", async () => {
   const { tmdb, calls } = adapter([
     {
       data: {
@@ -54,6 +54,14 @@ test("Discovery preserves TMDB weekly movie order, paginates, and expires offlin
     { status: 503 },
     { status: 503 },
   ]);
+  const tv = adapter(
+    [
+      { data: { page: 1, total_pages: 2, results: [series] } },
+      { data: { page: 2, total_pages: 2, results: [{ ...series, id: 456 }] } },
+      { status: 503 },
+    ],
+    { kind: "tv" },
+  );
   const cache = new Map();
   const discovery = {};
   const maxAge = 7 * 24 * 60 * 60 * 1000;
@@ -66,7 +74,9 @@ test("Discovery preserves TMDB weekly movie order, paginates, and expires offlin
       exports: discovery,
       require: (name) =>
         ({
-          "./providers/registry": { catalogAdapters: { "tmdb-movie": tmdb } },
+          "./providers/registry": {
+            catalogAdapters: { "tmdb-movie": tmdb, "tmdb-tv": tv.tmdb },
+          },
           "./providers/igdb": {},
           "./providers/tenrai": {},
           "./repositories/discoveryCache": {
@@ -79,7 +89,7 @@ test("Discovery preserves TMDB weekly movie order, paginates, and expires offlin
     },
   );
   const signal = new AbortController().signal;
-  const first = await discovery.getTrendingMovies(1, signal);
+  const first = await discovery.getTmdbTrending("movie", 1, signal);
   assert.deepEqual(
     Array.from(first.data.results, (item) => item.id),
     ["tmdb-movie:987", "tmdb-movie:123"],
@@ -87,21 +97,37 @@ test("Discovery preserves TMDB weekly movie order, paginates, and expires offlin
   assert.equal(first.data.nextPage, 2);
   assert.equal(calls[0].url.pathname, "/3/trending/movie/week");
   assert.equal(calls[0].options.headers.Authorization, "Bearer test-token");
-  const second = await discovery.getTrendingMovies(2, signal);
+  const second = await discovery.getTmdbTrending("movie", 2, signal);
   assert.equal(second.data.results[0].id, "tmdb-movie:321");
   assert.equal(second.data.nextPage, null);
   assert.equal(calls[1].url.searchParams.get("page"), "2");
-  await discovery.getTrendingMovies(1, signal);
+  await discovery.getTmdbTrending("movie", 1, signal);
   assert.equal(calls.length, 2);
+
+  const firstTv = await discovery.getTmdbTrending("tv", 1, signal);
+  assert.equal(firstTv.data.results[0].id, "tmdb-tv:123");
+  assert.equal(firstTv.data.results[0].type, "TV Show");
+  assert.equal(firstTv.data.results[0].releaseYear, 2020);
+  assert.equal(firstTv.data.nextPage, 2);
+  assert.equal(tv.calls[0].url.pathname, "/3/trending/tv/week");
+  assert.equal(tv.calls[0].options.headers.Authorization, "Bearer test-token");
+  const secondTv = await discovery.getTmdbTrending("tv", 2, signal);
+  assert.equal(tv.calls[1].url.searchParams.get("page"), "2");
+  assert.equal(secondTv.data.results[0].id, "tmdb-tv:456");
+  assert.equal(secondTv.data.nextPage, null);
+  cache.get("tmdb/trending/tv/week/1").fetchedAt -= 60 * 60 * 1000;
+  const fallbackTv = await discovery.getTmdbTrending("tv", 1, signal);
+  assert.equal(fallbackTv.cached, true);
+  assert.equal(fallbackTv.data.results[0].id, "tmdb-tv:123");
 
   const stored = cache.get("tmdb/trending/movie/week/1");
   stored.fetchedAt -= 60 * 60 * 1000;
-  const fallback = await discovery.getTrendingMovies(1, signal);
+  const fallback = await discovery.getTmdbTrending("movie", 1, signal);
   assert.equal(fallback.cached, true);
   assert.equal(fallback.data.results[0].id, "tmdb-movie:987");
   stored.fetchedAt -= maxAge;
   await assert.rejects(
-    discovery.getTrendingMovies(1, signal),
+    discovery.getTmdbTrending("movie", 1, signal),
     /TMDB is unavailable/,
   );
 });

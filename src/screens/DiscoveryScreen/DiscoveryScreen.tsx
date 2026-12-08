@@ -28,8 +28,8 @@ import {
   getPopularGames,
   getSeasonArchive,
   getSeasonLineup,
+  getTmdbTrending,
   getTopManga,
-  getTrendingMovies,
   type MangaChart,
   nearbyAnimeSeasons,
 } from "../../discovery";
@@ -69,6 +69,7 @@ type Route =
   | { kind: "manga" }
   | { kind: "games" }
   | { kind: "movies" }
+  | { kind: "tv" }
   | { kind: "preview"; title: DiscoveryTitle };
 type DiscoveryTitle = CatalogResult &
   Partial<
@@ -83,10 +84,21 @@ type OpenTitle = (title: DiscoveryTitle) => void;
 const seasonLabel = ({ year, season }: SeasonSelection) =>
   `${seasonNames[season]} ${year}`;
 const loadCurrent = (signal: AbortSignal) => getSeasonLineup(null, 1, signal);
-const loadMovies = (signal: AbortSignal) => getTrendingMovies(1, signal);
-const moviesHeading = "Trending movies";
-const moviesAttribution = "This week · Via TMDB";
-const moviesEmpty = "No trending movies found.";
+const loadMovies = (signal: AbortSignal) => getTmdbTrending("movie", 1, signal);
+const loadTv = (signal: AbortSignal) => getTmdbTrending("tv", 1, signal);
+const tmdbCharts = {
+  movies: {
+    kind: "movie",
+    heading: "Trending movies",
+    empty: "No trending movies found.",
+  },
+  tv: {
+    kind: "tv",
+    heading: "Trending TV shows",
+    empty: "No trending TV shows found.",
+  },
+} as const;
+const tmdbAttribution = "This week · Via TMDB";
 const gamesAttribution: Record<GameChart, string> = {
   visits: "Ranked by IGDB visits",
   "want-to-play": "IGDB Want to Play",
@@ -107,12 +119,15 @@ function discoverySourceKey({
   type,
   sourceUrl,
 }: Pick<MediaEntry, "type" | "sourceUrl">) {
-  if (type === "Movie") {
-    const id =
-      /^https?:\/\/(?:www\.)?themoviedb\.org\/movie\/([1-9]\d*)(?:[-/?#]|$)/i.exec(
+  if (type === "Movie" || type === "TV Show") {
+    const kind = type === "Movie" ? "movie" : "tv";
+    const match =
+      /^https?:\/\/(?:www\.)?themoviedb\.org\/(movie|tv)\/([1-9]\d*)(?:[-/?#]|$)/i.exec(
         sourceUrl,
-      )?.[1];
-    return id ? `tmdb-movie:${id}` : "";
+      );
+    return match && match[1].toLowerCase() === kind
+      ? `tmdb-${kind}:${match[2]}`
+      : "";
   }
   if (type === "Game") {
     const slug =
@@ -364,7 +379,10 @@ function TitleGrid({
   onConfigure,
   onBack,
 }: {
-  route: Extract<Route, { kind: "lineup" | "manga" | "games" | "movies" }>;
+  route: Extract<
+    Route,
+    { kind: "lineup" | "manga" | "games" | "movies" | "tv" }
+  >;
   mangaChart: MangaChart;
   onMangaChart: (chart: MangaChart) => void;
   gameChart: GameChart;
@@ -385,7 +403,10 @@ function TitleGrid({
   const chart = route.kind === "manga" ? mangaChart : null;
   const manga = chart !== null;
   const games = route.kind === "games";
-  const movies = route.kind === "movies";
+  const tmdbChart =
+    route.kind === "movies" || route.kind === "tv"
+      ? tmdbCharts[route.kind]
+      : null;
   const upcoming = games && gameChart === "upcoming";
   const lineup = route.kind === "lineup" ? route : null;
   const current = lineup?.current ?? false;
@@ -394,7 +415,7 @@ function TitleGrid({
   const load = useCallback(
     (page: number, signal: AbortSignal) => {
       if (games) return getPopularGames(page, signal, gameChart);
-      if (movies) return getTrendingMovies(page, signal);
+      if (tmdbChart) return getTmdbTrending(tmdbChart.kind, page, signal);
       if (chart) return getTopManga(page, signal, chart);
       return getSeasonLineup(
         current ? null : { year: selectedYear, season: selectedSeason },
@@ -402,7 +423,7 @@ function TitleGrid({
         signal,
       );
     },
-    [games, movies, gameChart, chart, current, selectedYear, selectedSeason],
+    [games, tmdbChart, gameChart, chart, current, selectedYear, selectedSeason],
   );
   const loadFirst = useCallback(
     (signal: AbortSignal) => load(1, signal),
@@ -507,17 +528,15 @@ function TitleGrid({
               ? "Popular games"
               : manga
                 ? "Top manga"
-                : movies
-                  ? moviesHeading
-                  : seasonLabel(selection)
+                : (tmdbChart?.heading ?? seasonLabel(selection))
         }
         attribution={
           games
             ? gamesAttribution[gameChart]
             : manga
               ? "MyAnimeList ranking · Via Tenrai"
-              : movies
-                ? moviesAttribution
+              : tmdbChart
+                ? tmdbAttribution
                 : undefined
         }
         onBack={onBack}
@@ -571,7 +590,7 @@ function TitleGrid({
           request.result?.cached ? request.result.fetchedAt : cachedPageAt
         }
         retry={retry}
-        onConfigure={games || movies ? onConfigure : undefined}
+        onConfigure={games || tmdbChart ? onConfigure : undefined}
       />
       {request.loading && !request.result ? (
         <Loading />
@@ -629,9 +648,7 @@ function TitleGrid({
                     ? "No games found."
                     : manga
                       ? "No manga found."
-                      : movies
-                        ? moviesEmpty
-                        : "No anime found for this season."
+                      : (tmdbChart?.empty ?? "No anime found for this season.")
                 }
               />
             ) : undefined
@@ -735,7 +752,7 @@ type PreviewProps = {
   onOpenSaved: (entry: MediaEntry) => void;
 };
 
-function MoviePreview({
+function TmdbPreview({
   entries,
   onConfigure,
   ...props
@@ -789,17 +806,13 @@ function TitlePreview({
     .filter(Boolean)
     .join(" ");
   const duration = formatDuration(title.type, title.duration ?? null);
+  const tmdb = title.type === "Movie" || title.type === "TV Show";
+  const source = tmdb ? "TMDB" : title.type === "Game" ? "IGDB" : "MyAnimeList";
   return (
     <>
       <Header
         title={`${title.type} preview`}
-        attribution={
-          title.type === "Game"
-            ? "Via IGDB"
-            : title.type === "Movie"
-              ? "Via TMDB"
-              : undefined
-        }
+        attribution={source === "MyAnimeList" ? undefined : `Via ${source}`}
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.content}>
@@ -827,7 +840,9 @@ function TitlePreview({
                     ? "Author"
                     : title.type === "Movie"
                       ? "Director"
-                      : "Studio"}
+                      : title.type === "TV Show"
+                        ? "Creator"
+                        : "Studio"}
                 : {title.creator}
               </Text>
             ) : null}
@@ -914,14 +929,7 @@ function TitlePreview({
           style={[actionStyles.quietAction, styles.source]}
           onPress={() => void Linking.openURL(title.sourceUrl)}
         >
-          <Text style={actionStyles.quietActionText}>
-            View on{" "}
-            {title.type === "Game"
-              ? "IGDB"
-              : title.type === "Movie"
-                ? "TMDB"
-                : "MyAnimeList"}
-          </Text>
+          <Text style={actionStyles.quietActionText}>View on {source}</Text>
         </Pressable>
       </ScrollView>
     </>
@@ -1030,6 +1038,7 @@ export function DiscoveryScreen({
   );
   const gamesRequest = useDiscoveryRequest(loadGames);
   const moviesRequest = useDiscoveryRequest(loadMovies);
+  const tvRequest = useDiscoveryRequest(loadTv);
   const cardWidth = Math.min(154, width * 0.32);
   const selection = currentAnimeSeason(request.result?.fetchedAt);
   const saved = new Map(
@@ -1069,9 +1078,9 @@ export function DiscoveryScreen({
       >
         <ScrollView contentContainerStyle={styles.overview}>
           <Shelf
-            heading={moviesHeading}
-            attribution={moviesAttribution}
-            empty={moviesEmpty}
+            heading={tmdbCharts.movies.heading}
+            attribution={tmdbAttribution}
+            empty={tmdbCharts.movies.empty}
             request={moviesRequest}
             cardWidth={cardWidth}
             saved={saved}
@@ -1107,6 +1116,17 @@ export function DiscoveryScreen({
               onChange={setMangaChart}
             />
           </Shelf>
+          <Shelf
+            heading={tmdbCharts.tv.heading}
+            attribution={tmdbAttribution}
+            empty={tmdbCharts.tv.empty}
+            request={tvRequest}
+            cardWidth={cardWidth}
+            saved={saved}
+            onTitle={openTitle}
+            onSeeAll={() => setRoutes([{ kind: "tv" }])}
+            onConfigure={onConfigure}
+          />
           <Shelf
             heading={
               gameChart === "upcoming" ? "Upcoming games" : "Popular games"
@@ -1145,7 +1165,8 @@ export function DiscoveryScreen({
             {route.kind === "lineup" ||
             route.kind === "manga" ||
             route.kind === "games" ||
-            route.kind === "movies" ? (
+            route.kind === "movies" ||
+            route.kind === "tv" ? (
               <TitleGrid
                 key={
                   route.kind === "manga"
@@ -1200,8 +1221,9 @@ export function DiscoveryScreen({
                   ])
                 }
               />
-            ) : route.title.type === "Movie" ? (
-              <MoviePreview
+            ) : route.title.type === "Movie" ||
+              route.title.type === "TV Show" ? (
+              <TmdbPreview
                 title={route.title}
                 entries={entries}
                 saved={saved.get(discoverySourceKey(route.title))}
