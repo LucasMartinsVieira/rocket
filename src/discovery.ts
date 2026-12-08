@@ -7,6 +7,7 @@ import {
 } from "./providers/tenrai";
 import {
   readDiscoveryCache,
+  tmdbDiscoveryMaxAge,
   writeDiscoveryCache,
 } from "./repositories/discoveryCache";
 
@@ -22,10 +23,12 @@ async function loadDiscovery<T>(
   signal: AbortSignal,
   request = (signal: AbortSignal) => tenrai.request(path, signal),
   freshFor = 0,
+  expiresAfter = Infinity,
 ): Promise<DiscoveryResponse<T>> {
+  const expired = (fetchedAt: number) => Date.now() - fetchedAt >= expiresAfter;
   const readCached = async () => {
     const cached = await readDiscoveryCache(path).catch(() => null);
-    if (!cached) return null;
+    if (!cached || expired(cached.fetchedAt)) return null;
     try {
       return { data: parse(cached.response), fetchedAt: cached.fetchedAt };
     } catch {
@@ -46,9 +49,21 @@ async function loadDiscovery<T>(
   } catch (error) {
     if (signal.aborted) throw error;
     const cached = fresh ?? (await readCached());
-    if (!cached) throw error;
+    if (signal.aborted || !cached || expired(cached.fetchedAt)) throw error;
     return { ...cached, cached: true };
   }
+}
+
+export function getTrendingMovies(page: number, signal: AbortSignal) {
+  const tmdb = catalogAdapters["tmdb-movie"];
+  return loadDiscovery(
+    `tmdb/trending/movie/week/${page}`,
+    (response) => tmdb.readTrendingMoviesPage(response, page),
+    signal,
+    (requestSignal) => tmdb.trendingMoviesPage(page, requestSignal),
+    30 * 60 * 1000,
+    tmdbDiscoveryMaxAge,
+  );
 }
 
 export function getSeasonLineup(

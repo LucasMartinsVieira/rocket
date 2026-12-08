@@ -37,6 +37,10 @@ Tap a poster to preview the anime, including its genres, themes, and MyAnimeList
 
 Choose **Upcoming** to browse future first releases by date. **See all** groups dated games by release window, and the preview shows the date or estimate from IGDB. Games without a release date and later platform launches for games already released are not part of this calendar.
 
+## Browse trending movies in Discovery
+
+**Trending movies** shows TMDB’s weekly ranking using the same API Read Access Token as lookup. **See all** opens the paginated chart. Tap a movie to preview its synopsis, director, and runtime when available, then open its existing library entry or review a new draft before saving. Saved TMDB imports are recognized by their movie ID; earlier OMDb imports can be recognized in the preview when TMDB supplies a matching IMDb ID. If TMDB is unavailable, cached chart pages can be used for up to seven days.
+
 Saved provider credentials are stored separately from your library and aren't included in [backups](backup-and-restore.md). Don't include credentials in screenshots, bug reports, or support requests.
 
 Rocket’s source code license does not cover catalog results or artwork. See [licenses and data sources](licenses-and-data.md) for the provider terms.

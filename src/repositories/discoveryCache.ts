@@ -1,7 +1,16 @@
 import { getDatabase } from "../database";
 
+export const tmdbDiscoveryMaxAge = 7 * 24 * 60 * 60 * 1000;
+
 export async function readDiscoveryCache(path: string) {
   const db = await getDatabase();
+  if (path.startsWith("tmdb/")) {
+    // Weekly charts stop being useful after seven days.
+    await db.runAsync(
+      "DELETE FROM discovery_cache WHERE path GLOB 'tmdb/*' AND fetched_at <= ?",
+      Date.now() - tmdbDiscoveryMaxAge,
+    );
+  }
   const cached = await db.getFirstAsync<{
     response: string;
     fetchedAt: number;

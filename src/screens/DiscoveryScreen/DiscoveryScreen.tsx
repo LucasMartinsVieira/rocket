@@ -17,7 +17,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import type { CatalogResult } from "../../catalog";
+import { type CatalogResult, matchesTmdbEntry } from "../../catalog";
+import { getCatalogDetails } from "../../catalogSearch";
 import { Icon, type IconName } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { actionStyles } from "../../components/shared/actions.styles";
@@ -28,6 +29,7 @@ import {
   getSeasonArchive,
   getSeasonLineup,
   getTopManga,
+  getTrendingMovies,
   type MangaChart,
   nearbyAnimeSeasons,
 } from "../../discovery";
@@ -66,6 +68,7 @@ type Route =
   | { kind: "archive" }
   | { kind: "manga" }
   | { kind: "games" }
+  | { kind: "movies" }
   | { kind: "preview"; title: DiscoveryTitle };
 type DiscoveryTitle = CatalogResult &
   Partial<
@@ -80,6 +83,10 @@ type OpenTitle = (title: DiscoveryTitle) => void;
 const seasonLabel = ({ year, season }: SeasonSelection) =>
   `${seasonNames[season]} ${year}`;
 const loadCurrent = (signal: AbortSignal) => getSeasonLineup(null, 1, signal);
+const loadMovies = (signal: AbortSignal) => getTrendingMovies(1, signal);
+const moviesHeading = "Trending movies";
+const moviesAttribution = "This week · Via TMDB";
+const moviesEmpty = "No trending movies found.";
 const gamesAttribution: Record<GameChart, string> = {
   visits: "Ranked by IGDB visits",
   "want-to-play": "IGDB Want to Play",
@@ -100,6 +107,13 @@ function discoverySourceKey({
   type,
   sourceUrl,
 }: Pick<MediaEntry, "type" | "sourceUrl">) {
+  if (type === "Movie") {
+    const id =
+      /^https?:\/\/(?:www\.)?themoviedb\.org\/movie\/([1-9]\d*)(?:[-/?#]|$)/i.exec(
+        sourceUrl,
+      )?.[1];
+    return id ? `tmdb-movie:${id}` : "";
+  }
   if (type === "Game") {
     const slug =
       /^https?:\/\/(?:www\.)?igdb\.com\/games\/([a-z0-9-]+)(?:\/?(?:[?#].*)?)$/i.exec(
@@ -183,13 +197,13 @@ function Notice({
   loading,
   cachedAt,
   retry,
-  onConfigureGames,
+  onConfigure,
 }: {
   error: string | null;
   loading: boolean;
   cachedAt?: number;
   retry: () => void;
-  onConfigureGames?: () => void;
+  onConfigure?: () => void;
 }) {
   if (!error && cachedAt === undefined) return null;
   return (
@@ -197,7 +211,7 @@ function Notice({
       <View style={styles.notice}>
         <Text accessibilityLiveRegion="polite" style={styles.noticeText}>
           {cachedAt === undefined
-            ? (onConfigureGames && error) ||
+            ? (onConfigure && error) ||
               "Couldn’t load results. Check your connection and try again."
             : `Showing cached results from ${new Date(cachedAt).toLocaleDateString()}.`}
         </Text>
@@ -210,11 +224,11 @@ function Notice({
           <Action label="Retry" icon="refresh" onPress={retry} />
         )}
       </View>
-      {onConfigureGames && error && cachedAt === undefined ? (
+      {onConfigure && error && cachedAt === undefined ? (
         <Action
           label="Provider integrations"
           icon="settingsAlt"
-          onPress={onConfigureGames}
+          onPress={onConfigure}
         />
       ) : null}
     </>
@@ -347,10 +361,10 @@ function TitleGrid({
   onSeason,
   onTitle,
   onArchive,
-  onConfigureGames,
+  onConfigure,
   onBack,
 }: {
-  route: Extract<Route, { kind: "lineup" | "manga" | "games" }>;
+  route: Extract<Route, { kind: "lineup" | "manga" | "games" | "movies" }>;
   mangaChart: MangaChart;
   onMangaChart: (chart: MangaChart) => void;
   gameChart: GameChart;
@@ -361,7 +375,7 @@ function TitleGrid({
   onSeason: (selection: SeasonSelection) => void;
   onTitle: OpenTitle;
   onArchive: () => void;
-  onConfigureGames: () => void;
+  onConfigure: () => void;
   onBack: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -371,6 +385,7 @@ function TitleGrid({
   const chart = route.kind === "manga" ? mangaChart : null;
   const manga = chart !== null;
   const games = route.kind === "games";
+  const movies = route.kind === "movies";
   const upcoming = games && gameChart === "upcoming";
   const lineup = route.kind === "lineup" ? route : null;
   const current = lineup?.current ?? false;
@@ -379,6 +394,7 @@ function TitleGrid({
   const load = useCallback(
     (page: number, signal: AbortSignal) => {
       if (games) return getPopularGames(page, signal, gameChart);
+      if (movies) return getTrendingMovies(page, signal);
       if (chart) return getTopManga(page, signal, chart);
       return getSeasonLineup(
         current ? null : { year: selectedYear, season: selectedSeason },
@@ -386,7 +402,7 @@ function TitleGrid({
         signal,
       );
     },
-    [games, gameChart, chart, current, selectedYear, selectedSeason],
+    [games, movies, gameChart, chart, current, selectedYear, selectedSeason],
   );
   const loadFirst = useCallback(
     (signal: AbortSignal) => load(1, signal),
@@ -491,14 +507,18 @@ function TitleGrid({
               ? "Popular games"
               : manga
                 ? "Top manga"
-                : seasonLabel(selection)
+                : movies
+                  ? moviesHeading
+                  : seasonLabel(selection)
         }
         attribution={
           games
             ? gamesAttribution[gameChart]
             : manga
               ? "MyAnimeList ranking · Via Tenrai"
-              : undefined
+              : movies
+                ? moviesAttribution
+                : undefined
         }
         onBack={onBack}
         onArchive={lineup ? onArchive : undefined}
@@ -551,7 +571,7 @@ function TitleGrid({
           request.result?.cached ? request.result.fetchedAt : cachedPageAt
         }
         retry={retry}
-        onConfigureGames={games ? onConfigureGames : undefined}
+        onConfigure={games || movies ? onConfigure : undefined}
       />
       {request.loading && !request.result ? (
         <Loading />
@@ -609,7 +629,9 @@ function TitleGrid({
                     ? "No games found."
                     : manga
                       ? "No manga found."
-                      : "No anime found for this season."
+                      : movies
+                        ? moviesEmpty
+                        : "No anime found for this season."
                 }
               />
             ) : undefined
@@ -705,19 +727,61 @@ function SeasonArchive({
   );
 }
 
+type PreviewProps = {
+  title: DiscoveryTitle;
+  saved: MediaEntry | undefined;
+  onBack: () => void;
+  onAdd: (result: CatalogResult) => void;
+  onOpenSaved: (entry: MediaEntry) => void;
+};
+
+function MoviePreview({
+  entries,
+  onConfigure,
+  ...props
+}: PreviewProps & { entries: MediaEntry[]; onConfigure: () => void }) {
+  const { title, saved } = props;
+  const load = useCallback(
+    async (signal: AbortSignal) => ({
+      data: await getCatalogDetails(title, signal),
+      fetchedAt: Date.now(),
+      cached: false,
+    }),
+    [title],
+  );
+  const request = useDiscoveryRequest(load);
+  const details = request.result?.data ?? title;
+  return (
+    <TitlePreview
+      {...props}
+      title={details}
+      saved={saved ?? entries.find((entry) => matchesTmdbEntry(details, entry))}
+      loadingDetails={request.loading}
+      detailNotice={
+        request.loading ? (
+          <Loading />
+        ) : (
+          <Notice
+            error={request.error}
+            loading={false}
+            retry={request.retry}
+            onConfigure={onConfigure}
+          />
+        )
+      }
+    />
+  );
+}
+
 function TitlePreview({
   title,
   saved,
   onBack,
   onAdd,
   onOpenSaved,
-}: {
-  title: DiscoveryTitle;
-  saved: MediaEntry | undefined;
-  onBack: () => void;
-  onAdd: (result: CatalogResult) => void;
-  onOpenSaved: (entry: MediaEntry) => void;
-}) {
+  loadingDetails = false,
+  detailNotice,
+}: PreviewProps & { loadingDetails?: boolean; detailNotice?: ReactNode }) {
   const premiere = [
     title.season ? seasonNames[title.season] : null,
     title.release ? null : title.releaseYear,
@@ -729,7 +793,13 @@ function TitlePreview({
     <>
       <Header
         title={`${title.type} preview`}
-        attribution={title.type === "Game" ? "Via IGDB" : undefined}
+        attribution={
+          title.type === "Game"
+            ? "Via IGDB"
+            : title.type === "Movie"
+              ? "Via TMDB"
+              : undefined
+        }
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.content}>
@@ -755,7 +825,9 @@ function TitlePreview({
                   ? "Developer"
                   : title.type === "Manga"
                     ? "Author"
-                    : "Studio"}
+                    : title.type === "Movie"
+                      ? "Director"
+                      : "Studio"}
                 : {title.creator}
               </Text>
             ) : null}
@@ -767,6 +839,7 @@ function TitlePreview({
             ) : null}
           </View>
         </View>
+        {detailNotice}
         {typeof title.score === "number" ? (
           <View style={styles.scorePanel}>
             <Text style={styles.meta}>MyAnimeList score</Text>
@@ -778,10 +851,13 @@ function TitlePreview({
           {saved ? <Text style={styles.saved}>In your library</Text> : null}
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: loadingDetails && !saved }}
+            disabled={loadingDetails && !saved}
             onPress={() => (saved ? onOpenSaved(saved) : onAdd(title))}
             style={({ pressed }) => [
               actionStyles.primaryButton,
               styles.previewAction,
+              loadingDetails && !saved && actionStyles.disabledButton,
               pressed && styles.pressed,
             ]}
           >
@@ -839,7 +915,12 @@ function TitlePreview({
           onPress={() => void Linking.openURL(title.sourceUrl)}
         >
           <Text style={actionStyles.quietActionText}>
-            View on {title.type === "Game" ? "IGDB" : "MyAnimeList"}
+            View on{" "}
+            {title.type === "Game"
+              ? "IGDB"
+              : title.type === "Movie"
+                ? "TMDB"
+                : "MyAnimeList"}
           </Text>
         </Pressable>
       </ScrollView>
@@ -857,7 +938,7 @@ function Shelf({
   onSeeAll,
   onTitle,
   children,
-  onConfigureGames,
+  onConfigure,
 }: {
   heading: string;
   attribution: string;
@@ -868,7 +949,7 @@ function Shelf({
   onSeeAll: () => void;
   onTitle: OpenTitle;
   children?: ReactNode;
-  onConfigureGames?: () => void;
+  onConfigure?: () => void;
 }) {
   return (
     <View>
@@ -892,7 +973,7 @@ function Shelf({
         loading={request.loading}
         cachedAt={request.result?.cached ? request.result.fetchedAt : undefined}
         retry={request.retry}
-        onConfigureGames={onConfigureGames}
+        onConfigure={onConfigure}
       />
       {request.loading && !request.result ? (
         <Loading />
@@ -925,13 +1006,13 @@ export function DiscoveryScreen({
   onAdd,
   onOpenSaved,
   onNested,
-  onConfigureGames,
+  onConfigure,
 }: {
   entries: MediaEntry[];
   onAdd: (result: CatalogResult) => void;
   onOpenSaved: (entry: MediaEntry) => void;
   onNested: (nested: boolean) => void;
-  onConfigureGames: () => void;
+  onConfigure: () => void;
 }) {
   const { width } = useWindowDimensions();
   const [routes, setRoutes] = useState<Route[]>([]);
@@ -948,6 +1029,7 @@ export function DiscoveryScreen({
     [gameChart],
   );
   const gamesRequest = useDiscoveryRequest(loadGames);
+  const moviesRequest = useDiscoveryRequest(loadMovies);
   const cardWidth = Math.min(154, width * 0.32);
   const selection = currentAnimeSeason(request.result?.fetchedAt);
   const saved = new Map(
@@ -987,6 +1069,17 @@ export function DiscoveryScreen({
       >
         <ScrollView contentContainerStyle={styles.overview}>
           <Shelf
+            heading={moviesHeading}
+            attribution={moviesAttribution}
+            empty={moviesEmpty}
+            request={moviesRequest}
+            cardWidth={cardWidth}
+            saved={saved}
+            onTitle={openTitle}
+            onSeeAll={() => setRoutes([{ kind: "movies" }])}
+            onConfigure={onConfigure}
+          />
+          <Shelf
             heading="This season’s anime"
             attribution={`${seasonLabel(selection)} · Via Tenrai`}
             empty="No anime found for this season."
@@ -1025,7 +1118,7 @@ export function DiscoveryScreen({
             saved={saved}
             onTitle={openTitle}
             onSeeAll={() => setRoutes([{ kind: "games" }])}
-            onConfigureGames={onConfigureGames}
+            onConfigure={onConfigure}
           >
             <ChartPicker
               charts={gameCharts}
@@ -1051,7 +1144,8 @@ export function DiscoveryScreen({
           >
             {route.kind === "lineup" ||
             route.kind === "manga" ||
-            route.kind === "games" ? (
+            route.kind === "games" ||
+            route.kind === "movies" ? (
               <TitleGrid
                 key={
                   route.kind === "manga"
@@ -1068,7 +1162,7 @@ export function DiscoveryScreen({
                 nearby={selection}
                 active={active}
                 saved={saved}
-                onConfigureGames={onConfigureGames}
+                onConfigure={onConfigure}
                 onBack={goBack}
                 onTitle={openTitle}
                 onSeason={(next) => {
@@ -1105,6 +1199,16 @@ export function DiscoveryScreen({
                     },
                   ])
                 }
+              />
+            ) : route.title.type === "Movie" ? (
+              <MoviePreview
+                title={route.title}
+                entries={entries}
+                saved={saved.get(discoverySourceKey(route.title))}
+                onBack={goBack}
+                onAdd={onAdd}
+                onOpenSaved={onOpenSaved}
+                onConfigure={onConfigure}
               />
             ) : (
               <TitlePreview

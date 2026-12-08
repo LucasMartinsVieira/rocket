@@ -37,6 +37,75 @@ const movie = {
 };
 const series = { id: 123, name: "Series", first_air_date: "2020-04-01" };
 
+test("Discovery preserves TMDB weekly movie order, paginates, and expires offline results", async () => {
+  const { tmdb, calls } = adapter([
+    {
+      data: {
+        page: 1,
+        total_pages: 2,
+        results: [
+          { ...movie, id: 987 },
+          { ...movie, id: 456, adult: true },
+          movie,
+        ],
+      },
+    },
+    { data: { page: 2, total_pages: 2, results: [{ ...movie, id: 321 }] } },
+    { status: 503 },
+    { status: 503 },
+  ]);
+  const cache = new Map();
+  const discovery = {};
+  const maxAge = 7 * 24 * 60 * 60 * 1000;
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync(path.join(__dirname, "../src/discovery.ts"), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+    ).outputText,
+    {
+      exports: discovery,
+      require: (name) =>
+        ({
+          "./providers/registry": { catalogAdapters: { "tmdb-movie": tmdb } },
+          "./providers/igdb": {},
+          "./providers/tenrai": {},
+          "./repositories/discoveryCache": {
+            tmdbDiscoveryMaxAge: maxAge,
+            readDiscoveryCache: async (key) => cache.get(key),
+            writeDiscoveryCache: async (key, response, fetchedAt) =>
+              cache.set(key, { response, fetchedAt }),
+          },
+        })[name],
+    },
+  );
+  const signal = new AbortController().signal;
+  const first = await discovery.getTrendingMovies(1, signal);
+  assert.deepEqual(
+    Array.from(first.data.results, (item) => item.id),
+    ["tmdb-movie:987", "tmdb-movie:123"],
+  );
+  assert.equal(first.data.nextPage, 2);
+  assert.equal(calls[0].url.pathname, "/3/trending/movie/week");
+  assert.equal(calls[0].options.headers.Authorization, "Bearer test-token");
+  const second = await discovery.getTrendingMovies(2, signal);
+  assert.equal(second.data.results[0].id, "tmdb-movie:321");
+  assert.equal(second.data.nextPage, null);
+  assert.equal(calls[1].url.searchParams.get("page"), "2");
+  await discovery.getTrendingMovies(1, signal);
+  assert.equal(calls.length, 2);
+
+  const stored = cache.get("tmdb/trending/movie/week/1");
+  stored.fetchedAt -= 60 * 60 * 1000;
+  const fallback = await discovery.getTrendingMovies(1, signal);
+  assert.equal(fallback.cached, true);
+  assert.equal(fallback.data.results[0].id, "tmdb-movie:987");
+  stored.fetchedAt -= maxAge;
+  await assert.rejects(
+    discovery.getTrendingMovies(1, signal),
+    /TMDB is unavailable/,
+  );
+});
+
 test("TMDB movie search paginates and fetches details by TMDB ID", async () => {
   const { tmdb, calls } = adapter([
     {

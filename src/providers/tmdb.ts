@@ -24,6 +24,27 @@ export class TmdbAdapter implements CatalogAdapter {
     this.id = kind === "movie" ? "tmdb-movie" : "tmdb-tv";
   }
 
+  trendingMoviesPage(page: number, signal: AbortSignal) {
+    if (
+      this.kind !== "movie" ||
+      !Number.isInteger(page) ||
+      page < 1 ||
+      page > 500
+    )
+      throw new Error("Invalid TMDB movies page.");
+    return this.request(`trending/movie/week?page=${page}`, signal);
+  }
+
+  readTrendingMoviesPage(response: Row, page: number) {
+    if (!Array.isArray(response.results) || response.page !== page)
+      throw new Error("TMDB returned an invalid trending movies page.");
+    const lastPage = positiveInteger(response.total_pages);
+    return {
+      results: this.readResults(response.results),
+      nextPage: lastPage && page < Math.min(lastPage, 500) ? page + 1 : null,
+    };
+  }
+
   async search({ query, cursor, signal }: CatalogSearch) {
     const page = cursor === undefined ? 1 : Number(cursor);
     if (!Number.isInteger(page) || page < 1 || page > 500)
@@ -46,11 +67,7 @@ export class TmdbAdapter implements CatalogAdapter {
       : response.results;
     if (!Array.isArray(matches))
       throw new Error("TMDB returned an invalid search response.");
-    const results = rows(matches).flatMap((match) => {
-      if (match.adult === true) return [];
-      const result = this.normalize(match, imdbId);
-      return result ? [result] : [];
-    });
+    const results = this.readResults(matches, imdbId);
     const lastPage = positiveInteger(response.total_pages);
     return {
       results,
@@ -62,6 +79,14 @@ export class TmdbAdapter implements CatalogAdapter {
           ? String(page + 1)
           : undefined,
     };
+  }
+
+  private readResults(matches: unknown[], imdbId?: string | null) {
+    return rows(matches).flatMap((match) => {
+      if (match.adult === true) return [];
+      const result = this.normalize(match, imdbId);
+      return result ? [result] : [];
+    });
   }
 
   async details(result: CatalogResult, signal?: AbortSignal) {

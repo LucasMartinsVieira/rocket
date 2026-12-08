@@ -94,6 +94,8 @@ Provide a clearly labeled toggle between **Covers** and **Table**; persist the u
 
 ### Discovery
 
+Order shelves as Movies, This season’s anime, Top manga, TV Shows, Games, then Books. Show shelves as their Discovery features become available.
+
 Show horizontal **This season’s anime** and **Top manga** shelves with Tenrai attribution. **See all** opens a paginated poster grid for either shelf. The Anime grid has year-labeled shortcuts for the previous, current, and next two broadcast seasons. Its **Archive** groups available seasons through next year, showing five years at first and five more per tap. On the manga shelf and its grid, choose between MyAnimeList’s **Top ranked**, **Most popular**, and **Currently publishing** charts. Back preserves the scroll position of the shelves, grids, and archive when the selected chart is unchanged. If a request fails, use cached results for the selected chart when available and label them with the retrieval date.
 
 Previews show the poster, synopsis, and separate Genres and Themes when available. Show studio, season, and episode count for anime; show author and chapter count for manga. Label the provider score **MyAnimeList score** and keep it out of the library’s personal rating. **Add to library** opens the existing form for review; it never saves automatically. Recognize saved titles by their source identity. No airing calendar, viewing progress, or personalized feed.
@@ -101,6 +103,8 @@ Previews show the poster, synopsis, and separate Genres and Themes when availabl
 **Popular games** offers IGDB’s **Most visited** and **Want to play** rankings, using the user’s existing Twitch credentials. Keep the selected chart when opening its paginated grid. Show developer, release year, and platforms where available in the preview. If the chart can’t load, offer a retry and a route to Provider Integrations without blocking other shelves.
 
 The Games shelf also offers **Upcoming** for future first releases. Put expected release dates below posters. In **See all**, group dated games into **Next 7 days**, **Later this month**, and later months, with quarter and year estimates under **Release windows**. Preserve the date precision supplied by IGDB. Undated titles and platform launches for already released games are outside the first calendar.
+
+**Trending movies** shows TMDB’s weekly ranking and uses the same token as movie lookup. **See all** opens a paginated poster grid in TMDB order. Fetch movie details on preview for the director, runtime, and IMDb ID when available. Recognize saved TMDB movies by their source identity and earlier imports by IMDb ID when available. Keep the source link in the preview, and use cached chart results for no more than seven days.
 
 ### Entry details
 
