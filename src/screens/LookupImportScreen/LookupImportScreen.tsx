@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { type CatalogResult, matchesTmdbEntry } from "../../catalog";
+import { type CatalogResult, matchesMdblistEntry } from "../../catalog";
 import {
   type CatalogFilter,
   type CatalogSearchSession,
@@ -33,8 +33,8 @@ import { styles } from "./styles";
 
 const filters = [
   { id: "all", label: "All Providers", color: "#D2BBFF" },
-  { id: "tmdb-movie", label: "Movies (TMDB)", color: "#FFB68E" },
-  { id: "tmdb-tv", label: "TV Shows (TMDB)", color: "#FFB68E" },
+  { id: "mdblist-movie", label: "Movies (MDBList)", color: "#FFB68E" },
+  { id: "mdblist-show", label: "TV Shows (MDBList)", color: "#FFB68E" },
   { id: "books", label: "Books (Open Library)", color: "#C5C6C8" },
   { id: "tenrai-anime", label: "Anime (Tenrai)", color: "#D2BBFF" },
   { id: "tenrai-manga", label: "Manga (Tenrai)", color: "#D2BBFF" },
@@ -73,7 +73,7 @@ export function LookupImportScreen({
     selected &&
     entries.some(
       (entry) =>
-        entry.id !== editingEntryId && matchesTmdbEntry(selected, entry),
+        entry.id !== editingEntryId && matchesMdblistEntry(selected, entry),
     );
   const seasonCount =
     selected?.type === "TV Show"
@@ -297,7 +297,11 @@ export function LookupImportScreen({
               >
                 <View style={styles.lookupMovieCover}>
                   <Cover
-                    uri={result.coverUri}
+                    uri={
+                      selected?.id === result.id
+                        ? selected.coverUri || result.coverUri
+                        : result.coverUri
+                    }
                     type={result.type}
                     title={result.title}
                   />
@@ -382,7 +386,7 @@ export function LookupImportScreen({
                   accessibilityLiveRegion="polite"
                 >
                   Search anime and manga through Tenrai, books through Open
-                  Library, movies and TV shows with your TMDB token, or games
+                  Library, movies and TV shows with your MDBList key, or games
                   with your personal IGDB/Twitch credentials. Manual entry is
                   always available.
                 </Text>
@@ -390,7 +394,7 @@ export function LookupImportScreen({
             ) : null}
             <Pressable
               onPress={() =>
-                void Linking.openURL("https://www.themoviedb.org/").catch(
+                void Linking.openURL("https://mdblist.com/").catch(
                   () => undefined,
                 )
               }
@@ -398,7 +402,7 @@ export function LookupImportScreen({
               style={actionStyles.quietAction}
             >
               <Text style={styles.lookupManualText}>
-                Movie and TV data from TMDB
+                Movie and TV data from MDBList
               </Text>
             </Pressable>
           </ScrollView>

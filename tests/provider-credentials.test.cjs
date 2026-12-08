@@ -35,10 +35,10 @@ test("the registry clears its IGDB adapter after SecureStore updates, removal, a
   const { catalogAdapters } = load("providers/registry.ts", {
     "../providerCredentials": vault,
     "./books": load("providers/books.ts", {}),
-    "./tmdb": {
-      TmdbAdapter: class {
-        constructor(readToken) {
-          this.readToken = readToken;
+    "./mdblist": {
+      MdblistAdapter: class {
+        constructor(readKey) {
+          this.readKey = readKey;
         }
       },
     },
@@ -63,9 +63,9 @@ test("the registry clears its IGDB adapter after SecureStore updates, removal, a
   assert.equal(await catalogAdapters.igdb.readKey(), credentials);
   assert.deepEqual(invalidatedWith, [credentials]);
   assert.equal(storage.get("rocket-provider-omdb"), "movie-key");
-  await vault.saveProviderCredential("tmdb", "tmdb-token");
-  assert.equal(await catalogAdapters["tmdb-movie"].readToken(), "tmdb-token");
-  assert.equal(await catalogAdapters["tmdb-tv"].readToken(), "tmdb-token");
+  await vault.saveProviderCredential("mdblist", "mdb-key");
+  assert.equal(await catalogAdapters["mdblist-movie"].readKey(), "mdb-key");
+  assert.equal(await catalogAdapters["mdblist-show"].readKey(), "mdb-key");
   await vault.deleteProviderCredential("igdb");
   assert.deepEqual(invalidatedWith, [credentials, null]);
   assert.equal(storage.has("rocket-provider-igdb"), false);
@@ -105,7 +105,7 @@ test("Provider Integrations shows Open Library without credential controls", asy
   ui.render();
   await new Promise((resolve) => setImmediate(resolve));
   const tree = ui.render();
-  assert.deepEqual(reads, ["tmdb", "igdb"]);
+  assert.deepEqual(reads, ["mdblist", "igdb"]);
   assert.match(text(tree), /Public book lookup by title, author, or ISBN/);
   assert.equal(
     nodes(tree).some(

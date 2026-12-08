@@ -10,7 +10,7 @@ Rocket’s source code is [MIT-licensed](https://github.com/LucasMartinsVieira/r
 
 | Provider | Terms and content rights |
 | --- | --- |
-| **TMDB** | The [API terms](https://www.themoviedb.org/api-terms-of-use) require attribution, prohibit caching API information for longer than six months, and require a separate agreement for commercial use. Confirm how the retention provision applies to imported offline metadata before distributing this integration. The bundled logo is from [TMDB’s approved attribution assets](https://www.themoviedb.org/about/logos-attribution). |
+| **MDBList** | The [API documentation](https://docs.mdblist.com/docs/api) describes personal keys for personal scripts and self-hosted tools. The [terms](https://mdblist.com/terms/) require compliance with third-party provider terms. Confirm permission for distributed access and long-term offline retention of imported metadata and artwork before distributing this integration. |
 | **OMDb (legacy imports)** | OMDb labels its content [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Its [terms](https://www.omdbapi.com/legal.htm) restrict use to personal, noncommercial purposes. Review them before redistributing catalog content, even for free. |
 | **IGDB** | [IGDB's API docs](https://api-docs.igdb.com/#getting-started) describe noncommercial use under the Twitch Developer Service Agreement and direct monetized projects to the partnership program. User-supplied Twitch credentials aren't a substitute for a partnership or permission. |
 | **Open Library** | The Internet Archive [doesn't assert new copyright](https://openlibrary.org/developers/licensing) over its database material. Existing rights can still apply to individual contributions and cover art. |

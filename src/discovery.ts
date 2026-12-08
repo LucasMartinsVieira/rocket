@@ -1,14 +1,14 @@
 import { type GameChart, gameReleaseCutoff } from "./providers/igdb";
+import type { MdblistMediaKind } from "./providers/mdblist";
 import { catalogAdapters, tenrai } from "./providers/registry";
 import {
   ANIME_SEASONS,
   readSeasonArchive,
   type SeasonSelection,
 } from "./providers/tenrai";
-import type { TmdbMediaKind } from "./providers/tmdb";
 import {
   readDiscoveryCache,
-  tmdbDiscoveryMaxAge,
+  weeklyChartMaxAge,
   writeDiscoveryCache,
 } from "./repositories/discoveryCache";
 
@@ -55,19 +55,19 @@ async function loadDiscovery<T>(
   }
 }
 
-export function getTmdbTrending(
-  kind: TmdbMediaKind,
-  page: number,
+export function getMostWatched(
+  kind: MdblistMediaKind,
   signal: AbortSignal,
+  cursor?: string,
 ) {
-  const tmdb = catalogAdapters[`tmdb-${kind}`];
+  const mdblist = catalogAdapters[`mdblist-${kind}`];
   return loadDiscovery(
-    `tmdb/trending/${kind}/week/${page}`,
-    (response) => tmdb.readTrendingPage(response, page),
+    `mdblist/most-watched-week/${kind}/${cursor ? `cursor/${encodeURIComponent(cursor)}` : "first"}`,
+    (response) => mdblist.readWeeklyPage(response, cursor),
     signal,
-    (requestSignal) => tmdb.trendingPage(page, requestSignal),
+    (requestSignal) => mdblist.weeklyPage(requestSignal, cursor),
     30 * 60 * 1000,
-    tmdbDiscoveryMaxAge,
+    weeklyChartMaxAge,
   );
 }
 

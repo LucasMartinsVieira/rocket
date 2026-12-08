@@ -104,7 +104,7 @@ Previews show the poster, synopsis, and separate Genres and Themes when availabl
 
 The Games shelf also offers **Upcoming** for future first releases. Put expected release dates below posters. In **See all**, group dated games into **Next 7 days**, **Later this month**, and later months, with quarter and year estimates under **Release windows**. Preserve the date precision supplied by IGDB. Undated titles and platform launches for already released games are outside the first calendar.
 
-**Trending movies** and **Trending TV shows** show TMDB’s weekly rankings and share the lookup token. **See all** opens a paginated poster grid in TMDB order. Fetch details on preview for the director and runtime of a movie, the creator and season count of a TV series, and the IMDb ID when available. Recognize saved TMDB titles by their source identity and earlier imports by IMDb ID when available. Keep the source link in the preview, and use cached chart results for no more than seven days.
+**Most watched movies** and **Most watched TV shows** show MDBList’s weekly charts and share the lookup key. **See all** opens a paginated poster grid in provider order. Fetch details on preview and show the available metadata and source link. Recognize saved titles by their source identity, including earlier imports with matching IMDb IDs. Use cached chart results for no more than seven days.
 
 ### Entry details
 
@@ -155,7 +155,7 @@ Use direct, calm copy: “Save,” “Add title,” “Add journal entry,” “
 
 Use the existing `MediaEntry`, `CustomList`, and `JournalEntry` concepts and the SQLite database. A media entry has title, alternate titles, cover URI, summary, creator/role, release year, one status, note, and list membership. Status options are **Planned**, **In Progress**, **Completed**, **Paused**, **Dropped**, and **Revisiting**. Revisiting covers rewatching, rereading, or replaying; do not split it into progress modes. Journal entries are date-stamped and separate from the note.
 
-Catalog providers are TMDB for movies and TV shows using the same API Read Access Token, keyless Open Library for books and ISBN lookup, Tenrai for anime and manga, and IGDB for games using personal Twitch developer credentials. TV shows are saved as one entry per series, not per season or episode. Settings → Credits attributes these sources and metadata from earlier OMDb imports. Optional lookup never blocks manual entry. Cross-device sync, user-account login, and sync indicators remain future work.
+Catalog providers are MDBList for movies and TV shows using the same personal API key, keyless Open Library for books and ISBN lookup, Tenrai for anime and manga, and IGDB for games using personal Twitch developer credentials. TV shows are saved as one entry per series, not per season or episode. Settings → Credits attributes these sources and metadata from earlier OMDb imports. Optional lookup never blocks manual entry. Cross-device sync, user-account login, and sync indicators remain future work.
 
 ## Layout sketches to preserve
 

@@ -39,24 +39,24 @@ vm.runInNewContext(
 
 test("registered movie and game adapters page independently and route previews after a provider failure", async () => {
   const first = {
-    id: "tmdb-movie:123",
-    adapterId: "tmdb-movie",
+    id: "mdblist-movie:123",
+    adapterId: "mdblist-movie",
     title: "First movie",
     type: "Movie",
-    provider: "TMDB",
+    provider: "MDBList",
     releaseYear: 2024,
-    sourceUrl: "https://www.themoviedb.org/movie/123",
+    sourceUrl: "https://mdblist.com/movie/123",
   };
   const second = {
     ...first,
-    id: "tmdb-movie:456",
+    id: "mdblist-movie:456",
     title: "Second movie",
-    sourceUrl: "https://www.themoviedb.org/movie/456",
+    sourceUrl: "https://mdblist.com/movie/456",
   };
   const series = {
     ...first,
-    id: "tmdb-tv:123",
-    adapterId: "tmdb-tv",
+    id: "mdblist-show:123",
+    adapterId: "mdblist-show",
     title: "First show",
     type: "TV Show",
     duration: 3,
@@ -182,8 +182,8 @@ test("registered movie and game adapters page independently and route previews a
             summary: "Game synopsis",
           }),
         },
-        "tmdb-movie": {
-          id: "tmdb-movie",
+        "mdblist-movie": {
+          id: "mdblist-movie",
           search: async ({ cursor, signal }) => {
             assert.ok(signal instanceof AbortSignal);
             assert.equal(keyboardDismissals, 1);
@@ -201,8 +201,8 @@ test("registered movie and game adapters page independently and route previews a
             };
           },
         },
-        "tmdb-tv": {
-          id: "tmdb-tv",
+        "mdblist-show": {
+          id: "mdblist-show",
           search: async () => ({ results: [series] }),
           details: async (result) => ({
             ...result,
@@ -283,7 +283,7 @@ test("registered movie and game adapters page independently and route previews a
   assert.ok(byLabel(tree, "Preview First book"));
   assert.equal(byLabel(tree, "Preview First movie"), undefined);
   assert.deepEqual(cursors, [undefined, "opaque-next-page"]);
-  button(tree, "TV Shows (TMDB)").props.onPress();
+  button(tree, "TV Shows (MDBList)").props.onPress();
   byLabel(ui.render(), "Media query").props.onSubmitEditing();
   await settle();
   tree = ui.render();

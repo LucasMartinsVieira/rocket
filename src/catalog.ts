@@ -34,19 +34,39 @@ export interface CatalogAdapter {
   details(result: CatalogResult, signal?: AbortSignal): Promise<CatalogResult>;
 }
 
-export function matchesTmdbEntry(
+export function movieOrShowSourceKey({
+  type,
+  sourceUrl,
+}: Pick<MediaEntry, "type" | "sourceUrl">) {
+  if (type !== "Movie" && type !== "TV Show") return "";
+  const kind = type === "Movie" ? "movie" : "show";
+  const imdb =
+    /^https?:\/\/(?:www\.)?imdb\.com\/title\/(tt\d+)\/?(?:[?#].*)?$/i.exec(
+      sourceUrl,
+    )?.[1];
+  const match =
+    /^https?:\/\/(?:www\.)?mdblist\.com\/(movie|show)\/([a-z0-9]+)(?:[-/?#]|$)/i.exec(
+      sourceUrl,
+    );
+  const id = imdb ?? (match?.[1].toLowerCase() === kind ? match[2] : null);
+  return id ? `mdblist-${kind}:${id.toLowerCase()}` : "";
+}
+
+export function matchesMdblistEntry(
   result: CatalogResult,
   entry: Pick<MediaEntry, "type" | "sourceUrl">,
 ) {
   if (
-    (result.adapterId !== "tmdb-movie" && result.adapterId !== "tmdb-tv") ||
+    (result.adapterId !== "mdblist-movie" &&
+      result.adapterId !== "mdblist-show") ||
     result.type !== entry.type
   )
     return false;
-  if (result.sourceUrl === entry.sourceUrl) return true;
-  const imdbId =
-    /^https?:\/\/(?:www\.)?imdb\.com\/title\/(tt\d+)\/?(?:[?#].*)?$/i
-      .exec(entry.sourceUrl)?.[1]
-      .toLowerCase();
-  return !!imdbId && imdbId === result.imdbId;
+  const key = movieOrShowSourceKey(entry);
+  return (
+    !!key &&
+    (key === movieOrShowSourceKey(result) ||
+      (result.imdbId !== undefined &&
+        key === `${result.adapterId}:${result.imdbId}`))
+  );
 }

@@ -1,21 +1,13 @@
-import {
-  Image,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { actionStyles } from "../../components/shared/actions.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
 import { providerCardStyles } from "../shared/providerCards.styles";
 
 const sources = [
   {
-    name: "TMDB",
-    text: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    url: "https://www.themoviedb.org/",
+    name: "MDBList",
+    text: "Movie and TV catalog metadata and weekly charts provided by MDBList.",
+    url: "https://mdblist.com/",
   },
   {
     name: "IGDB",
@@ -49,15 +41,6 @@ export function CreditsScreen() {
       {sources.map((source) => (
         <View key={source.name} style={providerCardStyles.providerCard}>
           <Text style={providerCardStyles.providerName}>{source.name}</Text>
-          {source.name === "TMDB" ? (
-            <Image
-              source={require("../../../assets/tmdb-logo.png")}
-              style={styles.tmdbLogo}
-              resizeMode="contain"
-              accessible
-              accessibilityLabel="The Movie Database logo"
-            />
-          ) : null}
           <Text style={providerCardStyles.vaultDescription}>{source.text}</Text>
           <Pressable
             onPress={() =>
@@ -74,7 +57,3 @@ export function CreditsScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  tmdbLogo: { width: 62, height: 45 },
-});
