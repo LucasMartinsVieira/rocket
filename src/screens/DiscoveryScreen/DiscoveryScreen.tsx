@@ -132,6 +132,18 @@ const scorePresentation = {
     icon: "film",
     suffix: " / 5",
   },
+  "igdb-users": {
+    label: "IGDB users",
+    caption: "User score",
+    icon: "star",
+    suffix: " / 100",
+  },
+  "igdb-critics": {
+    label: "External critics",
+    caption: "Critic score",
+    icon: "trophy",
+    suffix: " / 100",
+  },
 } satisfies Record<
   CatalogScore["source"],
   { label: string; caption: string; icon: IconName; suffix: string }
@@ -836,6 +848,28 @@ function MdblistPreview({
   );
 }
 
+function ScoreLabel({
+  children,
+  icon,
+}: {
+  children: ReactNode;
+  icon: IconName;
+}) {
+  return (
+    <View style={styles.scoreLabelRow}>
+      <View style={styles.scoreIcon}>
+        <Icon
+          name={icon}
+          size={15}
+          color={palette.secondary}
+          accessible={false}
+        />
+      </View>
+      {children}
+    </View>
+  );
+}
+
 function TitlePreview({
   title,
   saved,
@@ -907,7 +941,11 @@ function TitlePreview({
         {detailNotice}
         {typeof title.score === "number" ? (
           <View style={styles.scorePanel}>
-            <Text style={styles.meta}>MyAnimeList score</Text>
+            <ScoreLabel icon="star">
+              <Text style={[styles.meta, styles.scoreLabel]}>
+                MyAnimeList score
+              </Text>
+            </ScoreLabel>
             <Text style={styles.scoreValue}>{title.score.toFixed(2)} / 10</Text>
             <Text style={styles.meta}>Community score</Text>
           </View>
@@ -919,19 +957,11 @@ function TitlePreview({
                 scorePresentation[source];
               return (
                 <View key={source} style={styles.scoreItem}>
-                  <View style={styles.scoreLabelRow}>
-                    <View style={styles.scoreIcon}>
-                      <Icon
-                        name={icon}
-                        size={15}
-                        color={palette.secondary}
-                        accessible={false}
-                      />
-                    </View>
+                  <ScoreLabel icon={icon}>
                     <Text style={[styles.meta, styles.scoreLabel]}>
                       {label}
                     </Text>
-                  </View>
+                  </ScoreLabel>
                   <Text style={styles.scoreValue}>{`${value}${suffix}`}</Text>
                   <Text style={styles.meta}>{caption}</Text>
                 </View>

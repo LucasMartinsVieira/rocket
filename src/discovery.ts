@@ -23,23 +23,34 @@ async function loadDiscovery<T>(
   parse: (response: Record<string, unknown>) => T,
   signal: AbortSignal,
   request = (signal: AbortSignal) => tenrai.request(path, signal),
-  freshFor = 0,
-  expiresAfter = Infinity,
+  {
+    freshFor = 0,
+    expiresAfter = Infinity,
+    canReuse = () => true,
+  }: {
+    freshFor?: number;
+    expiresAfter?: number;
+    canReuse?: (response: Record<string, unknown>) => boolean;
+  } = {},
 ): Promise<DiscoveryResponse<T>> {
   const expired = (fetchedAt: number) => Date.now() - fetchedAt >= expiresAfter;
   const readCached = async () => {
     const cached = await readDiscoveryCache(path).catch(() => null);
     if (!cached || expired(cached.fetchedAt)) return null;
     try {
-      return { data: parse(cached.response), fetchedAt: cached.fetchedAt };
+      return {
+        data: parse(cached.response),
+        fetchedAt: cached.fetchedAt,
+        reusable: canReuse(cached.response),
+      };
     } catch {
       return null;
     }
   };
   const fresh = freshFor > 0 ? await readCached() : null;
   if (signal.aborted) throw new Error("Discovery request cancelled.");
-  if (fresh && Date.now() - fresh.fetchedAt < freshFor)
-    return { ...fresh, cached: false };
+  if (fresh?.reusable && Date.now() - fresh.fetchedAt < freshFor)
+    return { data: fresh.data, fetchedAt: fresh.fetchedAt, cached: false };
   try {
     const response = await request(signal);
     if (signal.aborted) throw new Error("Discovery request cancelled.");
@@ -51,7 +62,7 @@ async function loadDiscovery<T>(
     if (signal.aborted) throw error;
     const cached = fresh ?? (await readCached());
     if (signal.aborted || !cached || expired(cached.fetchedAt)) throw error;
-    return { ...cached, cached: true };
+    return { data: cached.data, fetchedAt: cached.fetchedAt, cached: true };
   }
 }
 
@@ -66,8 +77,7 @@ export function getMostWatched(
     (response) => mdblist.readWeeklyPage(response, cursor),
     signal,
     (requestSignal) => mdblist.weeklyPage(requestSignal, cursor),
-    30 * 60 * 1000,
-    weeklyChartMaxAge,
+    { freshFor: 30 * 60 * 1000, expiresAfter: weeklyChartMaxAge },
   );
 }
 
@@ -105,7 +115,10 @@ export function getPopularGames(
     signal,
     (requestSignal) =>
       igdb.popularPage(page, requestSignal, chart, releaseCutoff),
-    30 * 60 * 1000,
+    {
+      freshFor: 30 * 60 * 1000,
+      canReuse: (response) => response.includesRatings === true,
+    },
   );
 }
 

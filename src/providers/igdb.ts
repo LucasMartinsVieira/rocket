@@ -36,6 +36,7 @@ export function parseIgdbCredentials(value: string): Credentials {
 
 const fields =
   "fields name,slug,cover.image_id,first_release_date,involved_companies.developer,involved_companies.company.name,summary,storyline";
+const discoveryFields = `${fields},platforms.name,rating,rating_count,aggregated_rating,aggregated_rating_count`;
 const pageSize = 10;
 const popularPageSize = 24;
 export type GameChart = "visits" | "want-to-play" | "upcoming";
@@ -190,10 +191,11 @@ export class IgdbAdapter implements CatalogAdapter {
       if (!Number.isSafeInteger(releaseCutoff) || releaseCutoff < 0)
         throw new Error("Invalid IGDB release date.");
       const games = await this.request(
-        `${fields},platforms.name,game_status.status,game_type.type,release_dates.date,release_dates.human,release_dates.date_format.format; where first_release_date > ${releaseCutoff}; sort first_release_date asc; limit ${popularPageSize + 1}; offset ${offset};`,
+        `${discoveryFields},game_status.status,game_type.type,release_dates.date,release_dates.human,release_dates.date_format.format; where first_release_date > ${releaseCutoff}; sort first_release_date asc; limit ${popularPageSize + 1}; offset ${offset};`,
         signal,
       );
       return {
+        includesRatings: true,
         games: games.slice(0, popularPageSize),
         nextPage: games.length > popularPageSize ? page + 1 : null,
       };
@@ -218,12 +220,13 @@ export class IgdbAdapter implements CatalogAdapter {
       throw new Error("IGDB credentials changed. Submit the lookup again.");
     const games = ids.length
       ? await this.request(
-          `${fields},platforms.name; where id = (${ids.join(",")}); limit ${ids.length};`,
+          `${discoveryFields}; where id = (${ids.join(",")}); limit ${ids.length};`,
           signal,
         )
       : [];
     const byId = new Map(games.map((game) => [row(game).id, game]));
     return {
+      includesRatings: true,
       games: ids.flatMap((id) => (byId.has(id) ? [byId.get(id)] : [])),
       nextPage: rankings.length > popularPageSize ? page + 1 : null,
     };
@@ -241,10 +244,34 @@ export class IgdbAdapter implements CatalogAdapter {
             ? null
             : readUpcomingRelease(data, releaseCutoff);
         if (releaseCutoff !== undefined && !release) return [];
+        const scores = [
+          {
+            source: "igdb-users",
+            value: data.rating,
+            count: data.rating_count,
+          },
+          {
+            source: "igdb-critics",
+            value: data.aggregated_rating,
+            count: data.aggregated_rating_count,
+          },
+        ] as const;
         return [
           {
             ...this.normalize(game),
             release,
+            communityScores: scores.flatMap(({ source, value, count }) =>
+              typeof value === "number" &&
+              value >= 0 &&
+              value <= 100 &&
+              (count === undefined
+                ? value > 0
+                : typeof count === "number" &&
+                  Number.isSafeInteger(count) &&
+                  count > 0)
+                ? [{ source, value: Math.round(value) }]
+                : [],
+            ),
             platforms: Array.isArray(platforms)
               ? [
                   ...new Set(

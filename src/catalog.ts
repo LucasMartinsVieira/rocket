@@ -1,7 +1,13 @@
 import type { MediaEntry, MediaType } from "./model";
 
 export type CatalogScore = {
-  source: "imdb" | "tomatoes" | "popcorn" | "letterboxd";
+  source:
+    | "imdb"
+    | "tomatoes"
+    | "popcorn"
+    | "letterboxd"
+    | "igdb-users"
+    | "igdb-critics";
   value: number;
 };
 

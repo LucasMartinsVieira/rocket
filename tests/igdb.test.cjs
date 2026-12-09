@@ -117,16 +117,27 @@ test("Popular games batches ranked IDs and keeps their order when details arrive
     { data: ranking },
     {
       data: [
-        { ...game, id: 125 },
+        { ...game, id: 125, rating: undefined, aggregated_rating: undefined },
         {
           ...game,
+          rating: 84.6,
+          rating_count: 12,
+          aggregated_rating: 76,
+          aggregated_rating_count: 4,
           platforms: [
             { name: "PC" },
             { name: "PlayStation 5" },
             { name: "PC" },
           ],
         },
-        { ...game, id: 124 },
+        {
+          ...game,
+          id: 124,
+          rating: 90,
+          rating_count: 0,
+          aggregated_rating: 102,
+          aggregated_rating_count: 2,
+        },
       ],
     },
     { data: [{ game_id: 147, value: 1 }] },
@@ -142,6 +153,10 @@ test("Popular games batches ranked IDs and keeps their order when details arrive
   );
   assert.equal(api.calls[2].url.pathname, "/v4/games");
   assert.match(api.calls[2].options.body, /platforms\.name/);
+  assert.match(
+    api.calls[2].options.body,
+    /,rating,rating_count,aggregated_rating,aggregated_rating_count;/,
+  );
   assert.ok(
     api.calls[2].options.body.includes(
       `where id = (${ranking
@@ -161,6 +176,18 @@ test("Popular games batches ranked IDs and keeps their order when details arrive
   ]);
   assert.equal(first.results[1].platforms.length, 0);
   assert.equal("rating" in first.results[0], false);
+  assert.deepEqual(
+    Array.from(first.results[0].communityScores, ({ source, value }) => [
+      source,
+      value,
+    ]),
+    [
+      ["igdb-users", 85],
+      ["igdb-critics", 76],
+    ],
+  );
+  assert.equal(first.results[1].communityScores.length, 0);
+  assert.equal(first.results[2].communityScores.length, 0);
   assert.equal(first.nextPage, 2);
 
   const second = api.igdb.readPopularPage(
@@ -190,7 +217,11 @@ test("Upcoming games requests first releases and preserves date precision", asyn
     first_release_date: timestamp(date),
     release_dates: [{ date: timestamp(date), date_format: { format }, human }],
   });
-  const soon = release(1, "2026-12-08", "YYYYMMDD");
+  const soon = {
+    ...release(1, "2026-12-08", "YYYYMMDD"),
+    aggregated_rating: 91,
+    aggregated_rating_count: 2,
+  };
   const later = release(2, "2026-12-21", "YYYYMMMMDD");
   const month = release(3, "2027-02-01", "YYYYMM");
   const window = release(4, "2027-04-01", "YYYYQ2", "Q2 2027");
@@ -219,6 +250,10 @@ test("Upcoming games requests first releases and preserves date precision", asyn
   assert.equal(api.calls.length, 2);
   assert.equal(api.calls[1].url.pathname, "/v4/games");
   assert.match(api.calls[1].options.body, /release_dates\.date_format\.format/);
+  assert.match(
+    api.calls[1].options.body,
+    /,rating,rating_count,aggregated_rating,aggregated_rating_count,/,
+  );
   assert.ok(
     api.calls[1].options.body.includes(
       `where first_release_date > ${cutoff}; sort first_release_date asc; limit 25; offset 0;`,
@@ -234,6 +269,8 @@ test("Upcoming games requests first releases and preserves date precision", asyn
     ],
   );
   assert.equal(upcoming.results[3].release.label, "Q2 2027");
+  assert.equal(upcoming.results[0].communityScores.length, 1);
+  assert.equal(upcoming.results[0].communityScores[0].source, "igdb-critics");
   assert.equal(upcoming.nextPage, null);
   const cachedLater = api.igdb.readPopularPage(
     response,
@@ -282,13 +319,24 @@ test("Discovery fetches, caches, and falls back to each game chart independently
   const api = adapter([
     auth,
     { data: [{ game_id: 123 }] },
-    { data: [game] },
+    { data: [{ ...game, rating: 87 }] },
     { data: [{ game_id: 456 }] },
     { data: [{ ...game, id: 456 }] },
     { status: 503 },
     { status: 503 },
   ]);
-  const cache = new Map();
+  const cache = new Map([
+    [
+      "igdb/visits/1",
+      {
+        response: {
+          games: [{ ...game, rating: undefined, aggregated_rating: undefined }],
+          nextPage: null,
+        },
+        fetchedAt: Date.now(),
+      },
+    ],
+  ]);
   const discovery = {};
   vm.runInNewContext(
     ts.transpileModule(
@@ -311,7 +359,8 @@ test("Discovery fetches, caches, and falls back to each game chart independently
     },
   );
   const signal = new AbortController().signal;
-  await discovery.getPopularGames(1, signal);
+  const updated = await discovery.getPopularGames(1, signal);
+  assert.equal(updated.data.results[0].communityScores[0].value, 87);
   const fresh = await discovery.getPopularGames(1, signal);
   assert.equal(fresh.data.results[0].id, "igdb:123");
   assert.equal(fresh.cached, false);
@@ -320,7 +369,7 @@ test("Discovery fetches, caches, and falls back to each game chart independently
   assert.equal(wanted.data.results[0].id, "igdb:456");
   assert.match(api.calls[3].options.body, /where popularity_type = 2;/);
   cache.get("igdb/visits/1").fetchedAt -= 60 * 60 * 1000;
-  cache.get("igdb/want-to-play/1").fetchedAt -= 60 * 60 * 1000;
+  delete cache.get("igdb/want-to-play/1").response.includesRatings;
   const cached = await discovery.getPopularGames(1, signal);
   assert.equal(cached.cached, true);
   assert.equal(cached.data.results[0].id, "igdb:123");
