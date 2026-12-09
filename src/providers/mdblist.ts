@@ -1,6 +1,7 @@
 import type {
   CatalogAdapter,
   CatalogResult,
+  CatalogScore,
   CatalogSearch,
   CatalogSearchPage,
 } from "../catalog";
@@ -28,6 +29,28 @@ const posterUri = (data: Row) => {
   const poster = text(data.poster);
   return /^https:\/\/[^/\s]+\/\S+$/i.test(poster) ? poster : "";
 };
+const scoreSources = ["imdb", "tomatoes", "popcorn", "letterboxd"] as const;
+
+function readCommunityScores(ratings: unknown): CatalogScore[] {
+  if (!Array.isArray(ratings)) return [];
+  const records = ratings.map(row);
+  return scoreSources.flatMap<CatalogScore>((source) => {
+    const rating = records.find((record) => record.source === source);
+    if (source === "letterboxd") {
+      // MDBList's normalized score is out of 100; Letterboxd displays stars out of 5.
+      const score = rating?.score;
+      return typeof score === "number" && score >= 10 && score <= 100
+        ? [{ source, value: score / 20 }]
+        : [];
+    }
+    const value = rating?.value;
+    const min = source === "imdb" ? 1 : 0;
+    const max = source === "imdb" ? 10 : 100;
+    return typeof value === "number" && value >= min && value <= max
+      ? [{ source, value }]
+      : [];
+  });
+}
 
 export class MdblistAdapter implements CatalogAdapter {
   readonly id: "mdblist-movie" | "mdblist-show";
@@ -156,6 +179,7 @@ export class MdblistAdapter implements CatalogAdapter {
     return {
       ...details,
       id: result.id,
+      communityScores: readCommunityScores(response.ratings),
       coverUri: details.coverUri || result.coverUri,
       summary: details.summary || result.summary,
       releaseYear: details.releaseYear ?? result.releaseYear,

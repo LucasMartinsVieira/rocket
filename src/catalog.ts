@@ -1,5 +1,10 @@
 import type { MediaEntry, MediaType } from "./model";
 
+export type CatalogScore = {
+  source: "imdb" | "tomatoes" | "popcorn" | "letterboxd";
+  value: number;
+};
+
 // Catalog data stays separate from user-owned status, notes, and memberships.
 export type CatalogResult = {
   id: string;
@@ -14,6 +19,7 @@ export type CatalogResult = {
   creator: string;
   summary: string;
   duration?: number | null;
+  communityScores?: CatalogScore[];
 };
 
 export type CatalogSearch = {

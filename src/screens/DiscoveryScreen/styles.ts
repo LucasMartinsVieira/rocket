@@ -153,6 +153,22 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: BORDER_RADIUS.md,
   },
+  scoreGroup: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.md },
+  scoreItem: { flexBasis: 124, flexGrow: 1, flexShrink: 1, gap: SPACING.xs },
+  scoreLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xs,
+  },
+  scoreLabel: { flexShrink: 1 },
+  scoreIcon: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: palette.surfaceHighest,
+    borderRadius: BORDER_RADIUS.pill,
+  },
   scoreValue: {
     color: palette.ink,
     fontSize: FONT_SIZES.title,

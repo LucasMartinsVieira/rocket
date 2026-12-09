@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import {
   type CatalogResult,
+  type CatalogScore,
   matchesMdblistEntry,
   movieOrShowSourceKey,
 } from "../../catalog";
@@ -106,6 +107,35 @@ const weeklyCharts = {
   },
 } as const;
 const weeklyAttribution = "This week · Via MDBList";
+const scorePresentation = {
+  imdb: {
+    label: "IMDb score",
+    caption: "Community score",
+    icon: "star",
+    suffix: " / 10",
+  },
+  tomatoes: {
+    label: "Rotten Tomatoes",
+    caption: "Critics’ score",
+    icon: "clapperboard",
+    suffix: "%",
+  },
+  popcorn: {
+    label: "Rotten Tomatoes",
+    caption: "Audience score",
+    icon: "popcorn",
+    suffix: "%",
+  },
+  letterboxd: {
+    label: "Letterboxd",
+    caption: "Community score",
+    icon: "film",
+    suffix: " / 5",
+  },
+} satisfies Record<
+  CatalogScore["source"],
+  { label: string; caption: string; icon: IconName; suffix: string }
+>;
 const gamesAttribution: Record<GameChart, string> = {
   visits: "Ranked by IGDB visits",
   "want-to-play": "IGDB Want to Play",
@@ -880,6 +910,33 @@ function TitlePreview({
             <Text style={styles.meta}>MyAnimeList score</Text>
             <Text style={styles.scoreValue}>{title.score.toFixed(2)} / 10</Text>
             <Text style={styles.meta}>Community score</Text>
+          </View>
+        ) : null}
+        {title.communityScores?.length ? (
+          <View style={[styles.scorePanel, styles.scoreGroup]}>
+            {title.communityScores.map(({ source, value }) => {
+              const { label, caption, icon, suffix } =
+                scorePresentation[source];
+              return (
+                <View key={source} style={styles.scoreItem}>
+                  <View style={styles.scoreLabelRow}>
+                    <View style={styles.scoreIcon}>
+                      <Icon
+                        name={icon}
+                        size={15}
+                        color={palette.secondary}
+                        accessible={false}
+                      />
+                    </View>
+                    <Text style={[styles.meta, styles.scoreLabel]}>
+                      {label}
+                    </Text>
+                  </View>
+                  <Text style={styles.scoreValue}>{`${value}${suffix}`}</Text>
+                  <Text style={styles.meta}>{caption}</Text>
+                </View>
+              );
+            })}
           </View>
         ) : null}
         <View style={styles.section}>

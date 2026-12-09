@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { mount, nodes, text } = require("./helpers/native-ui.cjs");
 
 function load(file, context) {
   const exports = {};
@@ -55,6 +56,13 @@ test("MDBList searches by title and enriches a movie preview", async () => {
         runtime: 105,
         description: "Synopsis",
         poster: "https://example.org/poster.jpg",
+        ratings: [
+          { source: "popcorn", value: 0, score: 0 },
+          { source: "letterboxd", value: 8.3, score: 83 },
+          { source: "imdb", value: 8.1, score: 81 },
+          { source: "tomatoes", value: 97, score: 97 },
+          { source: "metacritic", value: 75 },
+        ],
       },
     },
   ]);
@@ -71,6 +79,103 @@ test("MDBList searches by title and enriches a movie preview", async () => {
   assert.equal(preview.coverUri, "https://example.org/poster.jpg");
   assert.equal(preview.summary, "Synopsis");
   assert.equal(preview.duration, 105);
+  assert.deepEqual(
+    Array.from(preview.communityScores, ({ source, value }) => [source, value]),
+    [
+      ["imdb", 8.1],
+      ["tomatoes", 97],
+      ["popcorn", 0],
+      ["letterboxd", 4.15],
+    ],
+  );
+  assert.equal(calls.length, 2);
+});
+
+test("MDBList omits unavailable or invalid preview scores", async () => {
+  const { mdb } = adapter(
+    [
+      {
+        data: {
+          ...series,
+          ratings: [
+            { source: "imdb", value: 81 },
+            { source: "tomatoes", value: null },
+            { source: "popcorn", value: -1 },
+            { source: "letterboxd", value: 8.3, score: null },
+          ],
+        },
+      },
+    ],
+    { kind: "show" },
+  );
+  const preview = await mdb.details({
+    id: "mdblist-show:tt7654321",
+    adapterId: "mdblist-show",
+  });
+  assert.equal(preview.communityScores.length, 0);
+});
+
+test("Discovery renders MDBList scores in the opened title preview", () => {
+  const title = {
+    title: "A movie",
+    type: "Movie",
+    sourceUrl: "https://mdblist.com/movie/tt1234567",
+  };
+  const communityScores = [
+    { source: "imdb", value: 8.1 },
+    { source: "tomatoes", value: 97 },
+    { source: "popcorn", value: 80 },
+    { source: "letterboxd", value: 4.15 },
+  ];
+  const ui = mount(
+    "screens/DiscoveryScreen/DiscoveryScreen.tsx",
+    "DiscoveryScreen",
+    { entries: [], onNested() {} },
+    {
+      react: {
+        useState: (initial) => {
+          if (!Array.isArray(initial)) return [initial, () => {}];
+          return [
+            routes,
+            (update) => {
+              routes = update(routes);
+            },
+          ];
+        },
+        useCallback: (callback) => callback,
+        useEffect() {},
+      },
+      "../../catalog": {
+        movieOrShowSourceKey: () => "",
+        matchesMdblistEntry: () => false,
+      },
+      "../../catalogSearch": {},
+      "../../components/Icon": {},
+      "../../components/MediaUI": {},
+      "../../discovery": {
+        currentAnimeSeason: () => ({ season: "winter", year: 2026 }),
+      },
+      "../../model": { formatDuration: () => null },
+      "./upcomingReleases": {},
+      "./useDiscoveryRequest": {
+        useDiscoveryRequest: () => ({
+          result: { data: { ...title, communityScores } },
+        }),
+      },
+    },
+  );
+  let routes = [];
+  const shelf = nodes(ui.render()).find(
+    (node) => node.props.heading === "Most watched movies",
+  );
+  shelf.props.onTitle(title);
+  const route = nodes(ui.render()).find((node) => node.props.title === title);
+  const preview = route.type(route.props);
+  const content = text(preview.type(preview.props));
+  assert.match(content, /IMDb score\s+8\.1 \/ 10/);
+  assert.match(content, /Rotten Tomatoes\s+97%\s+Critics’ score/);
+  assert.match(content, /Rotten Tomatoes\s+80%\s+Audience score/);
+  assert.match(content, /Letterboxd\s+4\.15 \/ 5\s+Community score/);
 });
 
 test("MDBList routes IMDb lookups by media type and distinguishes missing titles", async () => {

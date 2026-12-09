@@ -104,7 +104,7 @@ Previews show the poster, synopsis, and separate Genres and Themes when availabl
 
 The Games shelf also offers **Upcoming** for future first releases. Put expected release dates below posters. In **See all**, group dated games into **Next 7 days**, **Later this month**, and later months, with quarter and year estimates under **Release windows**. Preserve the date precision supplied by IGDB. Undated titles and platform launches for already released games are outside the first calendar.
 
-**Most watched movies** and **Most watched TV shows** show MDBList’s weekly charts and share the lookup key. **See all** opens a paginated poster grid in provider order. Fetch details on preview and show the available metadata and source link. Recognize saved titles by their source identity, including earlier imports with matching IMDb IDs. Use cached chart results for no more than seven days.
+**Most watched movies** and **Most watched TV shows** show MDBList’s weekly charts and share the lookup key. **See all** opens a paginated poster grid in provider order. Fetch details on preview and show the available metadata and source link. Show IMDb, Letterboxd, and separate Rotten Tomatoes critics’ and audience scores when available; keep them out of personal ratings. Recognize saved titles by their source identity, including earlier imports with matching IMDb IDs. Use cached chart results for no more than seven days.
 
 ### Entry details
 
