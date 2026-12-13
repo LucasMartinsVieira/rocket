@@ -159,18 +159,37 @@ test("no matches returns an empty page, without a fallback request", async () =>
 test("previews enrich Open Library results and preserve existing search metadata", async () => {
   const { books, calls } = adapter([
     {
-      docs: [{ ...work, cover_i: null, first_publish_year: null }],
-      numFound: 1,
+      docs: [
+        {
+          ...work,
+          cover_i: null,
+          first_publish_year: null,
+          ratings_average: 4.123,
+          ratings_count: 42,
+        },
+        { ...work, key: "/works/OL456W", ratings_average: 0, ratings_count: 0 },
+      ],
+      numFound: 2,
     },
     { description: { value: "Synopsis" }, covers: [456] },
   ]);
   const page = await books.search({ query: "book" });
+  assert.match(
+    calls[0].searchParams.get("fields"),
+    /ratings_average,ratings_count/,
+  );
   assert.equal(page.results[0].coverUri, "");
   assert.equal(page.results[0].releaseYear, null);
+  assert.equal(page.results[1].communityScores, undefined);
   const result = await books.details(page.results[0]);
   assert.equal(calls[1].pathname, "/works/OL123W.json");
   assert.equal(result.creator, "Author");
   assert.equal(result.summary, "Synopsis");
+  const [score] = result.communityScores;
+  assert.equal(score.source, "openlibrary");
+  assert.equal(score.value, 4.123);
+  assert.equal(score.count, 42);
+  assert.equal(calls.length, 2);
   assert.equal(
     result.coverUri,
     "https://covers.openlibrary.org/b/id/456-M.jpg?default=false",

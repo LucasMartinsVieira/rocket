@@ -127,6 +127,12 @@ test("Discovery renders MDBList scores in the opened title preview", () => {
     { source: "popcorn", value: 80 },
     { source: "letterboxd", value: 4.15 },
   ];
+  const scores = mount(
+    "components/CatalogScores/CatalogScores.tsx",
+    "CatalogScores",
+    {},
+    { "../Icon": { Icon: "Icon" } },
+  );
   const ui = mount(
     "screens/DiscoveryScreen/DiscoveryScreen.tsx",
     "DiscoveryScreen",
@@ -150,6 +156,7 @@ test("Discovery renders MDBList scores in the opened title preview", () => {
         matchesMdblistEntry: () => false,
       },
       "../../catalogSearch": {},
+      "../../components/CatalogScores": { CatalogScores: scores.render },
       "../../components/Icon": {},
       "../../components/MediaUI": {},
       "../../discovery": {
@@ -171,7 +178,10 @@ test("Discovery renders MDBList scores in the opened title preview", () => {
   shelf.props.onTitle(title);
   const route = nodes(ui.render()).find((node) => node.props.title === title);
   const preview = route.type(route.props);
-  const content = text(preview.type(preview.props));
+  const panel = nodes(preview.type(preview.props)).find(
+    (node) => node.type === scores.render,
+  );
+  const content = text(panel.type(panel.props));
   assert.match(content, /IMDb score\s+8\.1 \/ 10/);
   assert.match(content, /Rotten Tomatoes\s+97%\s+Critics’ score/);
   assert.match(content, /Rotten Tomatoes\s+80%\s+Audience score/);

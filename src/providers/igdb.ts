@@ -36,7 +36,9 @@ export function parseIgdbCredentials(value: string): Credentials {
 
 const fields =
   "fields name,slug,cover.image_id,first_release_date,involved_companies.developer,involved_companies.company.name,summary,storyline";
-const discoveryFields = `${fields},platforms.name,rating,rating_count,aggregated_rating,aggregated_rating_count`;
+const scoreFields =
+  "rating,rating_count,aggregated_rating,aggregated_rating_count";
+const discoveryFields = `${fields},platforms.name,${scoreFields}`;
 const pageSize = 10;
 const popularPageSize = 24;
 export type GameChart = "visits" | "want-to-play" | "upcoming";
@@ -166,7 +168,7 @@ export class IgdbAdapter implements CatalogAdapter {
     if (result.adapterId !== this.id || !match)
       throw new Error("Invalid IGDB game ID.");
     const data = await this.request(
-      `${fields}; where id = ${match[1]}; limit 1;`,
+      `${fields},${scoreFields}; where id = ${match[1]}; limit 1;`,
       signal,
     );
     if (!data.length)
@@ -244,34 +246,10 @@ export class IgdbAdapter implements CatalogAdapter {
             ? null
             : readUpcomingRelease(data, releaseCutoff);
         if (releaseCutoff !== undefined && !release) return [];
-        const scores = [
-          {
-            source: "igdb-users",
-            value: data.rating,
-            count: data.rating_count,
-          },
-          {
-            source: "igdb-critics",
-            value: data.aggregated_rating,
-            count: data.aggregated_rating_count,
-          },
-        ] as const;
         return [
           {
             ...this.normalize(game),
             release,
-            communityScores: scores.flatMap(({ source, value, count }) =>
-              typeof value === "number" &&
-              value >= 0 &&
-              value <= 100 &&
-              (count === undefined
-                ? value > 0
-                : typeof count === "number" &&
-                  Number.isSafeInteger(count) &&
-                  count > 0)
-                ? [{ source, value: Math.round(value) }]
-                : [],
-            ),
             platforms: Array.isArray(platforms)
               ? [
                   ...new Set(
@@ -463,6 +441,18 @@ export class IgdbAdapter implements CatalogAdapter {
       typeof data.first_release_date === "number"
         ? new Date(data.first_release_date * 1000).getUTCFullYear()
         : 0;
+    const scores = [
+      {
+        source: "igdb-users",
+        value: data.rating,
+        count: data.rating_count,
+      },
+      {
+        source: "igdb-critics",
+        value: data.aggregated_rating,
+        count: data.aggregated_rating_count,
+      },
+    ] as const;
     return {
       id: `igdb:${data.id}`,
       adapterId: this.id,
@@ -484,6 +474,18 @@ export class IgdbAdapter implements CatalogAdapter {
             .join(", ")
         : "",
       summary: text(data.summary) || text(data.storyline),
+      communityScores: scores.flatMap(({ source, value, count }) =>
+        typeof value === "number" &&
+        value >= 0 &&
+        value <= 100 &&
+        (count === undefined
+          ? value > 0
+          : typeof count === "number" &&
+            Number.isSafeInteger(count) &&
+            count > 0)
+          ? [{ source, value: Math.round(value) }]
+          : [],
+      ),
       duration: null,
     };
   }

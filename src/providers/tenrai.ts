@@ -213,14 +213,14 @@ export class TenraiAdapter implements CatalogAdapter {
       throw new Error("Tenrai returned an invalid Discovery page.");
     const results = response.data.map((item): TenraiDiscoveryTitle => {
       const title = row(item);
-      const { score, season } = title;
+      const { season } = title;
+      const result = this.normalize(title);
       return {
-        ...this.normalize(title),
+        ...result,
         format: text(title.type),
         japaneseTitle: text(title.title_japanese),
         season: this.kind === "anime" && isAnimeSeason(season) ? season : null,
-        score:
-          typeof score === "number" && score > 0 && score <= 10 ? score : null,
+        score: result.communityScores?.[0]?.value ?? null,
         genres: nameList(title.genres),
         themes: nameList(title.themes),
       };
@@ -249,6 +249,7 @@ export class TenraiAdapter implements CatalogAdapter {
     const date = row(kind === "anime" ? data.aired : data.published);
     const year =
       Number(data.year) || Number(text(date.from).match(/^\d{4}/)?.[0]);
+    const { score } = data;
     return {
       id: `tenrai:${kind}:${id}`,
       adapterId: this.id,
@@ -260,6 +261,9 @@ export class TenraiAdapter implements CatalogAdapter {
       releaseYear: year > 0 && year <= 9999 ? year : null,
       creator: names(kind === "anime" ? data.studios : data.authors),
       summary: text(data.synopsis),
+      ...(typeof score === "number" && score > 0 && score <= 10
+        ? { communityScores: [{ source: "myanimelist", value: score }] }
+        : {}),
       duration:
         Number.isSafeInteger(
           kind === "anime" ? data.episodes : data.chapters,

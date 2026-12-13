@@ -112,7 +112,7 @@ export class BooksAdapter implements CatalogAdapter {
       q: lookupIsbn ? `isbn:${lookupIsbn}` : query,
       page: String(page),
       limit: String(pageSize),
-      fields: workFields,
+      fields: `${workFields},ratings_average,ratings_count`,
     });
     const data = await this.request(
       `https://openlibrary.org/search.json?${params}`,
@@ -359,6 +359,7 @@ export class BooksAdapter implements CatalogAdapter {
     const id = text(row.key).replace(/^\/works\//, "");
     if (!/^OL\d+W$/.test(id) || !text(row.title))
       throw new Error("Open Library returned an invalid book.");
+    const { ratings_average: average, ratings_count: count } = row;
     return {
       id: `openlibrary:${id}`,
       adapterId: this.id,
@@ -370,6 +371,16 @@ export class BooksAdapter implements CatalogAdapter {
       releaseYear: year(row.first_publish_year),
       coverUri: cover(row.cover_i),
       summary: "",
+      ...(typeof average === "number" &&
+      average >= 1 &&
+      average <= 5 &&
+      typeof count === "number" &&
+      Number.isSafeInteger(count) &&
+      count > 0
+        ? {
+            communityScores: [{ source: "openlibrary", value: average, count }],
+          }
+        : {}),
     };
   }
 

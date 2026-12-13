@@ -6,9 +6,12 @@ export type CatalogScore = {
     | "tomatoes"
     | "popcorn"
     | "letterboxd"
+    | "myanimelist"
+    | "openlibrary"
     | "igdb-users"
     | "igdb-critics";
   value: number;
+  count?: number;
 };
 
 // Catalog data stays separate from user-owned status, notes, and memberships.

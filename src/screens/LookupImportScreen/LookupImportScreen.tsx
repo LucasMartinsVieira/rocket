@@ -22,6 +22,7 @@ import {
   searchCatalog,
 } from "../../catalogSearch";
 import { BookEditionControl } from "../../components/BookEditionControl";
+import { CatalogScores } from "../../components/CatalogScores";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { actionStyles } from "../../components/shared/actions.styles";
@@ -310,85 +311,90 @@ export function LookupImportScreen({
                   selected?.id === result.id && styles.lookupMovieSelected,
                 ]}
               >
-                <View style={styles.lookupMovieCover}>
-                  <Cover
-                    uri={
-                      selected?.id === result.id
-                        ? selected.coverUri || result.coverUri
-                        : result.coverUri
-                    }
-                    type={result.type}
-                    title={result.title}
-                  />
-                </View>
-                <View style={styles.lookupMovieCopy}>
-                  <Text style={styles.lookupMovieTitle}>{result.title}</Text>
-                  <Text style={styles.lookupResultCount}>
-                    {result.type} · {result.releaseYear ?? "Year unknown"} ·{" "}
-                    {result.provider}
-                  </Text>
-                  {selected?.id === result.id ? (
-                    <>
-                      {alreadySaved || duplicateBook ? (
-                        <Text
-                          accessibilityLiveRegion="polite"
-                          style={styles.lookupResultCount}
-                        >
-                          {duplicateBook
-                            ? "Already in your library. Edit that title to change its edition."
-                            : "Already in your library"}
-                        </Text>
-                      ) : null}
-                      {selected.creator ? (
-                        <Text style={styles.lookupIntroCopy}>
-                          {selected.creator}
-                        </Text>
-                      ) : null}
-                      {seasonCount ? (
-                        <Text style={styles.lookupIntroCopy}>
-                          {seasonCount}
-                        </Text>
-                      ) : null}
-                      <Text style={styles.lookupIntroCopy} numberOfLines={4}>
-                        {selected.summary || "No synopsis available."}
-                      </Text>
-                      {visible && bookWorkId ? (
-                        <BookEditionControl
-                          key={bookWorkId}
-                          workId={bookWorkId}
-                          workTitle={selected.title}
-                          edition={selected.bookEdition}
-                          lookupIsbn={selected.bookLookupIsbn}
-                          onChange={(bookEdition) =>
-                            setSelected({ ...selected, bookEdition })
-                          }
-                        />
-                      ) : null}
-                    </>
-                  ) : null}
-                  <Pressable
-                    onPress={() => {
-                      if (selected?.id !== result.id) void select(result);
-                    }}
-                    disabled={loading}
-                    style={styles.lookupQueryButton}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Preview ${result.title}`}
-                  >
-                    <Text style={styles.lookupQueryText}>
-                      {selected?.id === result.id
-                        ? "Selected"
-                        : "Select & preview"}
+                <View style={styles.lookupMovieRow}>
+                  <View style={styles.lookupMovieCover}>
+                    <Cover
+                      uri={
+                        selected?.id === result.id
+                          ? selected.coverUri || result.coverUri
+                          : result.coverUri
+                      }
+                      type={result.type}
+                      title={result.title}
+                    />
+                  </View>
+                  <View style={styles.lookupMovieCopy}>
+                    <Text style={styles.lookupMovieTitle}>{result.title}</Text>
+                    <Text style={styles.lookupResultCount}>
+                      {result.type} · {result.releaseYear ?? "Year unknown"} ·{" "}
+                      {result.provider}
                     </Text>
+                    {selected?.id === result.id ? (
+                      <>
+                        {alreadySaved || duplicateBook ? (
+                          <Text
+                            accessibilityLiveRegion="polite"
+                            style={styles.lookupResultCount}
+                          >
+                            {duplicateBook
+                              ? "Already in your library. Edit that title to change its edition."
+                              : "Already in your library"}
+                          </Text>
+                        ) : null}
+                        {selected.creator ? (
+                          <Text style={styles.lookupIntroCopy}>
+                            {selected.creator}
+                          </Text>
+                        ) : null}
+                        {seasonCount ? (
+                          <Text style={styles.lookupIntroCopy}>
+                            {seasonCount}
+                          </Text>
+                        ) : null}
+                        <Text style={styles.lookupIntroCopy} numberOfLines={4}>
+                          {selected.summary || "No synopsis available."}
+                        </Text>
+                        {visible && bookWorkId ? (
+                          <BookEditionControl
+                            key={bookWorkId}
+                            workId={bookWorkId}
+                            workTitle={selected.title}
+                            edition={selected.bookEdition}
+                            lookupIsbn={selected.bookLookupIsbn}
+                            onChange={(bookEdition) =>
+                              setSelected({ ...selected, bookEdition })
+                            }
+                          />
+                        ) : null}
+                      </>
+                    ) : null}
+                    <Pressable
+                      onPress={() => {
+                        if (selected?.id !== result.id) void select(result);
+                      }}
+                      disabled={loading}
+                      style={styles.lookupQueryButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Preview ${result.title}`}
+                    >
+                      <Text style={styles.lookupQueryText}>
+                        {selected?.id === result.id
+                          ? "Selected"
+                          : "Select & preview"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    onPress={() => void Linking.openURL(result.sourceUrl)}
+                    accessibilityRole="link"
+                    accessibilityLabel={`View ${result.title} on ${result.provider}`}
+                  >
+                    <Text style={styles.lookupManualText}>Source</Text>
                   </Pressable>
                 </View>
-                <Pressable
-                  onPress={() => void Linking.openURL(result.sourceUrl)}
-                  accessibilityRole="link"
-                  accessibilityLabel={`View ${result.title} on ${result.provider}`}
-                >
-                  <Text style={styles.lookupManualText}>Source</Text>
-                </Pressable>
+                {selected?.id === result.id ? (
+                  <CatalogScores scores={selected.communityScores} />
+                ) : null}
               </View>
             ))}
             {!loading && session?.continuation && results.length > 0 ? (

@@ -50,7 +50,7 @@ const result = {
   duration: null,
   sourceUrl: "https://www.igdb.com/games/new-title",
 };
-function importInto(sourceUrl, overrides = {}, confirm = true) {
+function importInto(sourceUrl, overrides = {}, confirm = true, rating = 4) {
   const draft = {
     type: "Game",
     title: "Old title",
@@ -62,7 +62,7 @@ function importInto(sourceUrl, overrides = {}, confirm = true) {
     endDate: "2024-06-12",
     duration: null,
     sourceUrl,
-    rating: 4,
+    rating,
     status: "Paused",
     note: "My note",
     alternateTitles: ["Alias"],
@@ -126,6 +126,19 @@ test("replacement imports supplied metadata and cancellation leaves draft intact
   assert.equal(cancelled.sourceUrl, "https://www.igdb.com/games/old-title");
   assert.equal(cancelled.coverUri, "https://example.com/old.jpg");
 });
+test("importing a scored result leaves both empty and existing personal ratings intact", () => {
+  for (const rating of [null, 4]) {
+    const { draft } = importInto(
+      "https://www.igdb.com/games/old-title",
+      { communityScores: [{ source: "igdb-users", value: 98 }] },
+      true,
+      rating,
+    );
+    assert.equal(draft.rating, rating);
+    assert.equal("communityScores" in draft, false);
+  }
+});
+
 test("manual drafts retain their existing fill-missing-fields behavior", () => {
   const { draft } = importInto("");
   assert.equal(draft.creator, "Old developer");

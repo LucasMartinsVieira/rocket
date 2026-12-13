@@ -19,11 +19,11 @@ import {
 } from "react-native";
 import {
   type CatalogResult,
-  type CatalogScore,
   matchesMdblistEntry,
   movieOrShowSourceKey,
 } from "../../catalog";
 import { getCatalogDetails } from "../../catalogSearch";
+import { CatalogScores } from "../../components/CatalogScores";
 import { Icon, type IconName } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { actionStyles } from "../../components/shared/actions.styles";
@@ -119,47 +119,6 @@ const weeklyCharts = {
   },
 } as const;
 const weeklyAttribution = "This week · Via MDBList";
-const scorePresentation = {
-  imdb: {
-    label: "IMDb score",
-    caption: "Community score",
-    icon: "star",
-    suffix: " / 10",
-  },
-  tomatoes: {
-    label: "Rotten Tomatoes",
-    caption: "Critics’ score",
-    icon: "clapperboard",
-    suffix: "%",
-  },
-  popcorn: {
-    label: "Rotten Tomatoes",
-    caption: "Audience score",
-    icon: "popcorn",
-    suffix: "%",
-  },
-  letterboxd: {
-    label: "Letterboxd",
-    caption: "Community score",
-    icon: "film",
-    suffix: " / 5",
-  },
-  "igdb-users": {
-    label: "IGDB users",
-    caption: "User score",
-    icon: "star",
-    suffix: " / 100",
-  },
-  "igdb-critics": {
-    label: "External critics",
-    caption: "Critic score",
-    icon: "trophy",
-    suffix: " / 100",
-  },
-} satisfies Record<
-  CatalogScore["source"],
-  { label: string; caption: string; icon: IconName; suffix: string }
->;
 const gamesAttribution: Record<GameChart, string> = {
   visits: "Ranked by IGDB visits",
   "want-to-play": "IGDB Want to Play",
@@ -874,28 +833,6 @@ function CatalogDetailsPreview({
   );
 }
 
-function ScoreLabel({
-  children,
-  icon,
-}: {
-  children: ReactNode;
-  icon: IconName;
-}) {
-  return (
-    <View style={styles.scoreLabelRow}>
-      <View style={styles.scoreIcon}>
-        <Icon
-          name={icon}
-          size={15}
-          color={palette.secondary}
-          accessible={false}
-        />
-      </View>
-      {children}
-    </View>
-  );
-}
-
 function TitlePreview({
   title,
   saved,
@@ -963,36 +900,7 @@ function TitlePreview({
           </View>
         </View>
         {detailNotice}
-        {typeof title.score === "number" ? (
-          <View style={styles.scorePanel}>
-            <ScoreLabel icon="star">
-              <Text style={[styles.meta, styles.scoreLabel]}>
-                MyAnimeList score
-              </Text>
-            </ScoreLabel>
-            <Text style={styles.scoreValue}>{title.score.toFixed(2)} / 10</Text>
-            <Text style={styles.meta}>Community score</Text>
-          </View>
-        ) : null}
-        {title.communityScores?.length ? (
-          <View style={[styles.scorePanel, styles.scoreGroup]}>
-            {title.communityScores.map(({ source, value }) => {
-              const { label, caption, icon, suffix } =
-                scorePresentation[source];
-              return (
-                <View key={source} style={styles.scoreItem}>
-                  <ScoreLabel icon={icon}>
-                    <Text style={[styles.meta, styles.scoreLabel]}>
-                      {label}
-                    </Text>
-                  </ScoreLabel>
-                  <Text style={styles.scoreValue}>{`${value}${suffix}`}</Text>
-                  <Text style={styles.meta}>{caption}</Text>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
+        <CatalogScores scores={title.communityScores} />
         <View style={styles.section}>
           {saved ? <Text style={styles.saved}>In your library</Text> : null}
           <Pressable

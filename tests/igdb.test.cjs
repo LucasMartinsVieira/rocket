@@ -386,12 +386,27 @@ test("cached token is reused and cleared when credentials are removed", async ()
   const api = adapter([
     auth,
     { data: [game] },
-    { data: [game] },
+    {
+      data: [
+        { ...game, rating: 83, rating_count: 10, aggregated_rating_count: 5 },
+      ],
+    },
     auth,
     { data: [game] },
   ]);
   await api.igdb.search({ query: "Game" });
-  await api.igdb.details(resultFor("igdb:123"));
+  const preview = await api.igdb.details(resultFor("igdb:123"));
+  assert.match(
+    api.calls[2].options.body,
+    /,rating,rating_count,aggregated_rating,aggregated_rating_count;/,
+  );
+  assert.deepEqual(
+    Array.from(preview.communityScores, ({ source, value }) => [source, value]),
+    [
+      ["igdb-users", 83],
+      ["igdb-critics", 90],
+    ],
+  );
   assert.equal(api.calls.length, 3);
   api.igdb.clearSession();
   await api.igdb.details(resultFor("igdb:123"));

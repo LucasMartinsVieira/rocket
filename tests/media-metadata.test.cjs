@@ -124,6 +124,7 @@ test("JSON backup round trips metadata, links, notes, journals and ordered lists
       creatorRole: "Author",
       releaseYear: 2011,
       rating: 4,
+      communityScores: [{ source: "openlibrary", value: 4.85, count: 500 }],
       startDate: "2024-02-29",
       endDate: "2024-03-12",
       duration: 300,
@@ -152,6 +153,13 @@ test("JSON backup round trips metadata, links, notes, journals and ordered lists
     const file = JSON.stringify(await app.backupRepository.exportSnapshot());
     const decoded = backup.parseBackup(file);
     assert.equal(file.includes("listIds"), false);
+    assert.equal(file.includes("communityScores"), false);
+    assert.equal(file.includes("openlibrary"), false);
+    const stored = original
+      .prepare("SELECT * FROM media_entries WHERE id = ?")
+      .get(first);
+    assert.equal(JSON.stringify(stored).includes("openlibrary"), false);
+    assert.equal(stored.rating, 4);
     assert.deepEqual(Object.keys(decoded), [
       "format",
       "version",

@@ -10,13 +10,13 @@ import {
 export const styles = StyleSheet.create({
   lookupMovieCard: {
     padding: SPACING.md,
-    flexDirection: "row",
     gap: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
     backgroundColor: "#201F1F",
     borderLeftWidth: 3,
     borderLeftColor: "transparent",
   },
+  lookupMovieRow: { flexDirection: "row", gap: SPACING.md },
   lookupMovieSelected: {
     backgroundColor: "#2A2A2A",
     borderLeftColor: palette.violetText,

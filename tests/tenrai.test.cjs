@@ -310,12 +310,14 @@ test("pagination respects has_next_page", async () => {
   assert.equal(api.calls[1].url.searchParams.get("page"), "2");
 });
 test("preview fetches correct kind and ID; repeated requests use cache", async () => {
-  const api = adapter([{ data: manga }]);
+  const api = adapter([{ data: { ...manga, score: 8.7 } }]);
   const result = await api.manga.details({
     id: "tenrai:manga:1",
     adapterId: "tenrai-manga",
   });
   assert.equal(result.sourceUrl, "https://myanimelist.net/manga/1");
+  assert.equal(result.communityScores[0].source, "myanimelist");
+  assert.equal(result.communityScores[0].value, 8.7);
   await api.manga.details(result);
   assert.equal(api.calls.length, 1);
   assert.equal(api.calls[0].url.pathname, "/v1/manga/1");

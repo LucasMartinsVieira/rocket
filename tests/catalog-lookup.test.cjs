@@ -79,6 +79,7 @@ test("registered movie and game adapters page independently and route previews a
     type: "Book",
     provider: "Open Library",
     sourceUrl: "https://openlibrary.org/works/OL123W",
+    communityScores: [{ source: "openlibrary", value: 4.123, count: 42 }],
   };
   const cursors = [];
   const gameCursors = [];
@@ -105,12 +106,25 @@ test("registered movie and game adapters page independently and route previews a
           search: async () => ({ results: [result] }),
           details: async (selected) => {
             assert.equal(selected, result);
-            return { ...selected, summary: `${type} synopsis` };
+            return {
+              ...selected,
+              summary: `${type} synopsis`,
+              communityScores: [{ source: "myanimelist", value: 8.4 }],
+            };
           },
         },
       ];
     }),
   );
+  const scores = mount(
+    "components/CatalogScores/CatalogScores.tsx",
+    "CatalogScores",
+    {},
+    { "../Icon": { Icon: "Icon" } },
+  );
+  const scorePanel = (tree) =>
+    nodes(tree).find((node) => node.type === scores.render);
+  const scoreText = (tree) => text(scores.render(scorePanel(tree).props));
   const ui = mount(
     "screens/LookupImportScreen/LookupImportScreen.tsx",
     "LookupImportScreen",
@@ -147,6 +161,7 @@ test("registered movie and game adapters page independently and route previews a
       "../../components/BookEditionControl": {
         BookEditionControl: "BookEditionControl",
       },
+      "../../components/CatalogScores": { CatalogScores: scores.render },
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
       "../../model": {
@@ -189,6 +204,10 @@ test("registered movie and game adapters page independently and route previews a
           details: async (result) => ({
             ...result,
             summary: "Game synopsis",
+            communityScores: [
+              { source: "igdb-users", value: 85 },
+              { source: "igdb-critics", value: 76 },
+            ],
           }),
         },
         "mdblist-movie": {
@@ -207,6 +226,12 @@ test("registered movie and game adapters page independently and route previews a
               ...result,
               summary: "Movie synopsis",
               imdbId: "tt1234567",
+              communityScores: [
+                { source: "imdb", value: 8.1 },
+                { source: "tomatoes", value: 97 },
+                { source: "popcorn", value: 80 },
+                { source: "letterboxd", value: 4.15 },
+              ],
             };
           },
         },
@@ -236,6 +261,7 @@ test("registered movie and game adapters page independently and route previews a
   let tree = ui.render();
   assert.ok(byLabel(tree, "Preview First book"));
   assert.ok(byLabel(tree, "Preview First movie"));
+  assert.equal(scorePanel(tree), undefined);
   button(tree, "Load more titles").props.onPress();
   await settle();
   tree = ui.render();
@@ -261,6 +287,10 @@ test("registered movie and game adapters page independently and route previews a
   tree = ui.render();
   assert.equal(previewed, second);
   assert.match(text(tree), /Movie synopsis/);
+  assert.match(scoreText(tree), /IMDb score\s+8\.1 \/ 10/);
+  assert.match(scoreText(tree), /Rotten Tomatoes\s+97%\s+Critics’ score/);
+  assert.match(scoreText(tree), /Rotten Tomatoes\s+80%\s+Audience score/);
+  assert.match(scoreText(tree), /Letterboxd\s+4\.15 \/ 5/);
   assert.match(text(tree), /Already in your library/);
   assert.equal(imported.length, 0);
   byLabel(tree, "Fill Add Title form").props.onPress();
@@ -269,18 +299,28 @@ test("registered movie and game adapters page independently and route previews a
   await settle();
   tree = ui.render();
   assert.match(text(tree), /Game synopsis/);
+  assert.match(scoreText(tree), /IGDB users\s+85 \/ 100\s+User score/);
+  assert.match(
+    scoreText(tree),
+    /IGDB external critics\s+76 \/ 100\s+Critic score/,
+  );
   assert.equal(imported.length, 1);
   byLabel(tree, "Fill Add Title form").props.onPress();
   assert.equal(imported[1].id, finalGame.id);
-  for (const [title, synopsis] of [
-    ["First Anime", /Anime synopsis/],
-    ["First Manga", /Manga synopsis/],
-    ["First book", /Book synopsis/],
+  for (const [title, synopsis, score] of [
+    ["First Anime", /Anime synopsis/, /MyAnimeList score\s+8\.40 \/ 10/],
+    ["First Manga", /Manga synopsis/, /MyAnimeList score\s+8\.40 \/ 10/],
+    [
+      "First book",
+      /Book synopsis/,
+      /Open Library\s+4\.12 \/ 5\s+Community score\s+42\s+ratings/,
+    ],
   ]) {
     byLabel(tree, `Preview ${title}`).props.onPress();
     await settle();
     tree = ui.render();
     assert.match(text(tree), synopsis);
+    assert.match(scoreText(tree), score);
   }
   assert.ok(byLabel(tree, "View First book on Open Library"));
   const editionControl = nodes(tree).find(
@@ -331,6 +371,7 @@ test("registered movie and game adapters page independently and route previews a
   tree = ui.render();
   assert.match(text(tree), /3 seasons/);
   assert.match(text(tree), /Series synopsis/);
+  assert.equal(scores.render(scorePanel(tree).props), null);
   byLabel(tree, "Fill Add Title form").props.onPress();
   assert.equal(imported[2].type, "TV Show");
   assert.equal(imported[2].duration, 3);
