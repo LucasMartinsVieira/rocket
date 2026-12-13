@@ -72,7 +72,8 @@ function importInto(sourceUrl, overrides = {}, confirm = true) {
   vm.runInNewContext(code, {
     draft,
     result: { ...result, ...overrides },
-    CREATOR_ROLE: { Game: "Developer" },
+    CREATOR_ROLE: { Game: "Developer", Book: "Author" },
+    editionEntryFields: model.editionEntryFields,
     setValue: (key, value) => {
       draft[key] = value;
     },
@@ -142,4 +143,51 @@ test("catalog import of a different media type removes incompatible draft member
   assert.equal(draft.rating, 4);
   assert.equal(draft.note, "My note");
   assert.equal(draft.status, "Paused");
+});
+
+test("import uses the selected edition title, summary, and cover when available", () => {
+  const edition = {
+    id: "OL456M",
+    title: "Edition title",
+    summary: "Edition synopsis",
+    publicationYear: 2020,
+    coverUri: "https://covers.openlibrary.org/b/id/456-M.jpg?default=false",
+  };
+  const { draft } = importInto("", {
+    type: "Book",
+    sourceUrl: "https://openlibrary.org/works/OL123W",
+    bookEdition: edition,
+  });
+  assert.equal(draft.coverUri, edition.coverUri);
+  assert.equal(draft.title, edition.title);
+  assert.equal(draft.summary, edition.summary);
+  assert.equal(draft.releaseYear, 2000);
+});
+
+test("edition metadata preserves existing entry fields when a value is missing", () => {
+  const current = {
+    title: "My title",
+    summary: "My summary",
+    coverUri: "https://example.com/my-cover.jpg",
+  };
+  const supplied = {
+    title: "Translated title",
+    coverUri: "",
+    summary: " ",
+  };
+  const updated = model.editionEntryFields(current, supplied);
+  assert.equal(updated.title, supplied.title);
+  assert.equal(updated.summary, current.summary);
+  assert.equal(updated.coverUri, current.coverUri);
+
+  const { draft } = importInto("", {
+    type: "Book",
+    sourceUrl: "https://openlibrary.org/works/OL123W",
+    summary: "Work synopsis",
+    coverUri: "https://example.com/work-cover.jpg",
+    bookEdition: { id: "OL456M", ...supplied },
+  });
+  assert.equal(draft.title, supplied.title);
+  assert.equal(draft.summary, "Old synopsis");
+  assert.equal(draft.coverUri, "https://example.com/old.jpg");
 });

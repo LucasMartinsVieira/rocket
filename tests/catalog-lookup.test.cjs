@@ -144,9 +144,18 @@ test("registered movie and game adapters page independently and route previews a
         TextInput: "TextInput",
         View: "View",
       },
+      "../../components/BookEditionControl": {
+        BookEditionControl: "BookEditionControl",
+      },
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
-      "../../model": { formatDuration: (_, value) => `${value} seasons` },
+      "../../model": {
+        formatDuration: (_, value) => `${value} seasons`,
+        openLibraryWorkId: (entry) =>
+          entry.type === "Book"
+            ? /\/works\/(OL\d+W)/.exec(entry.sourceUrl)?.[1]
+            : undefined,
+      },
       "../../catalogSearch": loadCatalogSearch({
         ...tenraiAdapters,
         books: {
@@ -274,6 +283,35 @@ test("registered movie and game adapters page independently and route previews a
     assert.match(text(tree), synopsis);
   }
   assert.ok(byLabel(tree, "View First book on Open Library"));
+  const editionControl = nodes(tree).find(
+    (node) => node.type === "BookEditionControl",
+  );
+  assert.equal(editionControl.props.workId, "OL123W");
+  const edition = { id: "OL456M", publicationYear: 2000 };
+  editionControl.props.onChange(edition);
+  tree = ui.render();
+  byLabel(tree, "Fill Add Title form").props.onPress();
+  assert.equal(imported.pop().bookEdition, edition);
+  const originalEntries = [
+    {
+      id: "old-movie",
+      type: "Movie",
+      sourceUrl: "https://www.imdb.com/title/tt1234567/",
+    },
+  ];
+  tree = ui.render({
+    entries: [
+      ...originalEntries,
+      { id: "saved-book", type: "Book", sourceUrl: book.sourceUrl },
+    ],
+  });
+  assert.match(text(tree), /Already in your library.*change its edition/);
+  const importBook = byLabel(tree, "Fill Add Title form");
+  assert.equal(importBook.props.disabled, true);
+  importBook.props.onPress();
+  assert.equal(imported.length, 2);
+  tree = ui.render({ entries: originalEntries });
+
   button(tree, "Books (Open Library)").props.onPress();
   tree = ui.render();
   byLabel(tree, "Media query").props.onSubmitEditing();

@@ -1,4 +1,4 @@
-import type { MediaEntry, MediaStatus, MediaType } from "../model";
+import type { BookEdition, MediaEntry, MediaStatus, MediaType } from "../model";
 
 export type EntryRow = {
   id: string;
@@ -15,6 +15,7 @@ export type EntryRow = {
   rating: number | null;
   duration: number | null;
   source_url: string;
+  book_edition: string | null;
   status: MediaStatus;
   note: string;
   updated_at: string;
@@ -36,6 +37,9 @@ export function toEntry(row: EntryRow, listIds: string[]): MediaEntry {
     rating: row.rating,
     duration: row.duration,
     sourceUrl: row.source_url,
+    ...(row.book_edition
+      ? { bookEdition: JSON.parse(row.book_edition) as BookEdition }
+      : {}),
     status: row.status,
     note: row.note,
     listIds,

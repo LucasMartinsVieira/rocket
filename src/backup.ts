@@ -1,4 +1,5 @@
 import {
+  type BookEdition,
   type CustomList,
   entryDateError,
   type JournalEntry,
@@ -6,10 +7,11 @@ import {
   LIST_ICONS,
   MEDIA_TYPES,
   type MediaEntry,
+  openLibraryWorkId,
   STATUSES,
 } from "./model";
 
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 
 export type LibraryBackup = {
@@ -86,6 +88,35 @@ function unique(keys: Iterable<string>) {
 }
 const icons = LIST_ICONS.map((icon) => icon.name);
 
+function bookEdition(value: unknown): BookEdition {
+  const edition = object(value);
+  const editionId = text(edition.id);
+  const coverUri = text(edition.coverUri);
+  const isbns = array(edition.isbns).map((isbn) => text(isbn));
+  if (
+    !/^OL\d+M$/.test(editionId) ||
+    (coverUri &&
+      !/^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-M\.jpg\?default=false$/.test(
+        coverUri,
+      )) ||
+    isbns.some((isbn) => !/^(?:\d{9}[\dX]|\d{13})$/.test(isbn))
+  )
+    invalid();
+  return {
+    id: editionId,
+    title: text(edition.title),
+    ...(edition.summary !== undefined
+      ? { summary: text(edition.summary) }
+      : {}),
+    language: text(edition.language),
+    publisher: text(edition.publisher),
+    format: text(edition.format),
+    publicationYear: integer(edition.publicationYear, 9999),
+    isbns,
+    coverUri,
+  };
+}
+
 export function validateBackup(value: unknown): LibraryBackup {
   const root = object(value);
   if (
@@ -94,9 +125,13 @@ export function validateBackup(value: unknown): LibraryBackup {
     !Number.isSafeInteger(root.version)
   )
     invalid();
-  if (root.version !== 1 && root.version !== BACKUP_VERSION)
+  if (
+    root.version !== 1 &&
+    root.version !== 2 &&
+    root.version !== BACKUP_VERSION
+  )
     throw new BackupFileError("version");
-  const hasEntryDates = root.version === BACKUP_VERSION;
+  const hasEntryDates = root.version >= 2;
   const exportedAt = date(root.exportedAt);
 
   const entries = array(root.entries).map((value) => {
@@ -109,7 +144,14 @@ export function validateBackup(value: unknown): LibraryBackup {
     const endDate =
       !hasEntryDates || entry.endDate === null ? null : text(entry.endDate);
     if (entryDateError(startDate, endDate)) invalid();
+    const sourceUrl = text(entry.sourceUrl);
+    const edition =
+      root.version === BACKUP_VERSION && entry.bookEdition !== undefined
+        ? bookEdition(entry.bookEdition)
+        : undefined;
+    if (edition && !openLibraryWorkId({ type, sourceUrl })) invalid();
     return {
+      ...(edition ? { bookEdition: edition } : {}),
       id: id(entry.id),
       type,
       duration,
@@ -123,7 +165,7 @@ export function validateBackup(value: unknown): LibraryBackup {
       startDate,
       endDate,
       rating: integer(entry.rating, 5),
-      sourceUrl: text(entry.sourceUrl),
+      sourceUrl,
       status: choice(entry.status, STATUSES),
       note: text(entry.note),
       updatedAt: date(entry.updatedAt),

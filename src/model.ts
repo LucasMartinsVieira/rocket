@@ -18,6 +18,40 @@ export const STATUSES = [
 ] as const;
 export type MediaStatus = (typeof STATUSES)[number];
 
+export type BookEdition = {
+  id: string;
+  title: string;
+  summary?: string;
+  language: string;
+  publisher: string;
+  format: string;
+  publicationYear: number | null;
+  isbns: string[];
+  coverUri: string;
+};
+
+export function editionEntryFields(
+  current: Pick<MediaEntry, "title" | "coverUri" | "summary">,
+  edition?: BookEdition,
+) {
+  return {
+    title: edition?.title.trim() || current.title,
+    coverUri: edition?.coverUri.trim() || current.coverUri,
+    summary: edition?.summary?.trim() || current.summary,
+  };
+}
+
+export function openLibraryWorkId({
+  type,
+  sourceUrl,
+}: Pick<MediaEntry, "type" | "sourceUrl">) {
+  return type === "Book"
+    ? /^https?:\/\/(?:www\.)?openlibrary\.org\/works\/(OL\d+W)(?:[/?#]|$)/i
+        .exec(sourceUrl)?.[1]
+        .toUpperCase()
+    : undefined;
+}
+
 export type MediaEntry = {
   id: string;
   type: MediaType;
@@ -33,6 +67,7 @@ export type MediaEntry = {
   rating: number | null;
   duration: number | null;
   sourceUrl: string;
+  bookEdition?: BookEdition;
   status: MediaStatus;
   note: string;
   listIds: string[];
@@ -205,6 +240,7 @@ export function changeDraftType(
     type,
     creatorRole: CREATOR_ROLE[type],
     duration: draft.type === type ? draft.duration : null,
+    bookEdition: type === "Book" ? draft.bookEdition : undefined,
     listIds: draft.listIds.filter((id) => compatibleIds.has(id)),
   };
 }

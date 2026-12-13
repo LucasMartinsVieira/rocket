@@ -219,7 +219,7 @@ test("invalid backup never writes; transaction failure after deletes rolls back 
       () =>
         backup.validateBackup(
           change((x) => {
-            x.version = 3;
+            x.version = backup.BACKUP_VERSION + 1;
           }),
         ),
       { kind: "version" },
@@ -1002,6 +1002,68 @@ test("duplicate list copies metadata and ordered memberships, never library entr
       Array.from(await api.listRepository.getEntryIds(sourceId)),
       [second, first],
     );
+  } finally {
+    native.close();
+  }
+});
+
+test("a book edition round trips independently of the work and can be replaced or cleared", async () => {
+  const native = new DatabaseSync(":memory:");
+  try {
+    const app = openDatabase(native);
+    const id = await app.entryRepository.save({
+      ...model.emptyDraft(),
+      type: "Book",
+      title: "My title",
+      releaseYear: 1954,
+      sourceUrl: "https://openlibrary.org/works/OL123W",
+      coverUri: "https://example.com/my-cover.jpg",
+      note: "My note",
+      startDate: "2026-11-19",
+    });
+    const [original] = await app.entryRepository.list();
+    assert.equal(original.bookEdition, undefined);
+    const bookEdition = {
+      id: "OL123M",
+      title: "Translated title",
+      summary: "Translated synopsis",
+      publisher: "Publisher",
+      language: "French",
+      format: "Paperback",
+      publicationYear: 1988,
+      isbns: ["9780140328721"],
+      coverUri: "https://covers.openlibrary.org/b/id/999-M.jpg?default=false",
+    };
+    await app.entryRepository.save({ ...original, bookEdition });
+    const exported = await app.backupRepository.exportSnapshot();
+    const v2 = backup.parseBackup(JSON.stringify({ ...exported, version: 2 }));
+    assert.equal(v2.entries[0].bookEdition, undefined);
+    assert.equal(v2.entries[0].startDate, "2026-11-19");
+    await app.backupRepository.replaceLibrary(
+      backup.parseBackup(JSON.stringify(exported)),
+    );
+    const [restored] = await app.entryRepository.list();
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(restored.bookEdition)),
+      bookEdition,
+    );
+    await app.entryRepository.save({
+      ...restored,
+      bookEdition: { ...bookEdition, id: "OL124M" },
+    });
+    assert.equal(
+      (await app.entryRepository.list())[0].bookEdition.id,
+      "OL124M",
+    );
+    await app.entryRepository.save({ ...restored, bookEdition: undefined });
+    const [cleared] = await app.entryRepository.list();
+    assert.equal(cleared.id, id);
+    assert.equal(cleared.bookEdition, undefined);
+    assert.equal(cleared.title, original.title);
+    assert.equal(cleared.releaseYear, original.releaseYear);
+    assert.equal(cleared.coverUri, original.coverUri);
+    assert.equal(cleared.note, original.note);
+    assert.equal(model.openLibraryWorkId(cleared), "OL123W");
   } finally {
     native.close();
   }

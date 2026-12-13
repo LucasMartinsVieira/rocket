@@ -141,3 +141,129 @@ test("cancelled lookups and invalid cursors or IDs never send a request", async 
   );
   assert.equal(calls.length, 0);
 });
+
+test("ISBN lookup pins an edition outside the first page and keeps work identity", async () => {
+  const isbn = "9780140328721";
+  const { books, calls } = adapter([
+    { docs: [work], numFound: 1 },
+    {
+      size: 2,
+      entries: [{ key: "/books/OL100M", title: "Other edition" }],
+    },
+    {
+      key: "/books/OL101M",
+      works: [{ key: work.key }],
+      title: "Translated title",
+      languages: [{ key: "/languages/fra" }],
+      publishers: ["Publisher"],
+      physical_format: "Paperback",
+      publish_date: "c1988",
+      isbn_13: [isbn],
+      covers: [-1, 999],
+    },
+    { size: 2, entries: [{ key: "/books/OL101M" }] },
+  ]);
+  const {
+    results: [result],
+  } = await books.search({ query: isbn });
+  const page = await books.editions("OL123W", 0, result.bookLookupIsbn);
+  assert.equal(result.id, "openlibrary:OL123W");
+  assert.equal(result.releaseYear, 1954);
+  assert.equal(page.isbnMatchId, "OL101M");
+  const [edition] = page.editions;
+  assert.equal(edition.title, "Translated title");
+  assert.equal(edition.language, "French");
+  assert.equal(edition.publisher, "Publisher");
+  assert.equal(edition.format, "Paperback");
+  assert.equal(edition.publicationYear, 1988);
+  assert.equal(edition.isbns[0], isbn);
+  assert.match(edition.coverUri, /999-M\.jpg/);
+  assert.equal(calls[1].pathname, "/works/OL123W/editions.json");
+  assert.equal(calls[2].pathname, `/isbn/${isbn}.json`);
+  const last = await books.editions("OL123W", page.nextOffset, isbn);
+  assert.equal(calls[3].searchParams.get("offset"), "1");
+  assert.equal(last.nextOffset, undefined);
+});
+
+test("a failed, unrelated, or missing ISBN edition leaves the work editions available", async () => {
+  const isbn = "9780140328721";
+  for (const reply of [
+    { status: 503 },
+    { key: "/books/OL101M", works: [{ key: "/works/OL999W" }] },
+  ]) {
+    const { books } = adapter([
+      { entries: [{ key: "/books/OL100M", title: "Other edition" }] },
+      reply,
+    ]);
+    const page = await books.editions("OL123W", 0, isbn);
+    assert.equal(page.isbnMatchId, undefined);
+    assert.equal(page.editions[0].id, "OL100M");
+  }
+});
+
+test("indexed languages can find Portuguese editions beyond the first work page", async () => {
+  const { books, calls } = adapter([
+    { docs: [{ key: work.key, language: ["eng", "por", "und", "por"] }] },
+    {
+      numFound: 22,
+      docs: [
+        {
+          key: "OL101M",
+          title: "Título",
+          language: ["por"],
+          publisher: ["Editora"],
+          format: "Paperback",
+          publish_year: 2014,
+          isbn: ["9780140328721"],
+          cover_i: 999,
+        },
+      ],
+    },
+  ]);
+  const languages = await books.editionLanguages("OL123W");
+  assert.equal(calls[0].searchParams.get("q"), 'key:"/works/OL123W"');
+  assert.equal(languages.length, 2);
+  const portuguese = languages.find(
+    (language) => language.name === "Portuguese",
+  );
+  assert.equal(portuguese.code, "por");
+  const page = await books.editionsInLanguage("OL123W", [portuguese.code], 20);
+  assert.equal(calls[1].pathname, "/search/editions.json");
+  assert.equal(calls[1].searchParams.get("work_key"), "OL123W");
+  assert.equal(calls[1].searchParams.get("offset"), "20");
+  assert.equal(calls[1].searchParams.get("language"), "por");
+  assert.equal(page.nextOffset, 21);
+  const [edition] = page.editions;
+  assert.equal(edition.id, "OL101M");
+  assert.equal(edition.language, "Portuguese");
+  assert.equal(edition.publisher, "Editora");
+  assert.equal(edition.format, "Paperback");
+  assert.equal(edition.publicationYear, 2014);
+  assert.match(edition.coverUri, /999-M\.jpg/);
+});
+
+test("edition details read the edition description and preserve available indexed fields", async () => {
+  const { books, calls } = adapter([
+    {
+      docs: [
+        {
+          key: "/books/OL101M",
+          title: "Título",
+          language: ["por"],
+          cover_i: 999,
+        },
+      ],
+      numFound: 1,
+    },
+    {
+      key: "/books/OL101M",
+      description: { type: "/type/text", value: " Resumo da edição. " },
+    },
+  ]);
+  const indexed = await books.editionsInLanguage("OL123W", ["por"], 0);
+  const details = await books.editionDetails(indexed.editions[0]);
+  assert.equal(calls[1].pathname, "/books/OL101M.json");
+  assert.equal(details.summary, "Resumo da edição.");
+  assert.equal(details.title, "Título");
+  assert.match(details.coverUri, /999-M\.jpg/);
+});

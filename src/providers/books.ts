@@ -4,6 +4,7 @@ import type {
   CatalogSearch,
   CatalogSearchPage,
 } from "../catalog";
+import type { BookEdition } from "../model";
 
 type Row = Record<string, unknown>;
 const object = (value: unknown): Row =>
@@ -12,24 +13,80 @@ const object = (value: unknown): Row =>
     : {};
 const text = (value: unknown) =>
   typeof value === "string" ? value.trim() : "";
+const description = (value: unknown) =>
+  text(value) || text(object(value).value);
 const names = (value: unknown) =>
   Array.isArray(value) ? value.map(text).filter(Boolean).join(", ") : "";
 const year = (value: unknown) => {
-  const n = Number(String(value ?? "").match(/\b\d{4}\b/)?.[0]);
+  const n = Number(String(value ?? "").match(/(?:^|[^\d])(\d{4})(?!\d)/)?.[1]);
   return n > 0 && n <= 9999 ? n : null;
 };
 
 const cover = (id: unknown) =>
-  typeof id === "number" && id > 0
+  typeof id === "number" && Number.isSafeInteger(id) && id > 0
     ? `https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false`
     : "";
 
-function isbnQuery(query: string) {
-  const compact = query.replace(/^isbn\s*:?\s*/i, "").replace(/[\s-]/g, "");
+function isbn(value: string) {
+  const compact = value.replace(/^isbn\s*:?\s*/i, "").replace(/[\s-]/g, "");
   return /^(?:\d{9}[\dXx]|\d{13})$/.test(compact)
-    ? `isbn:${compact.toUpperCase()}`
-    : query;
+    ? compact.toUpperCase()
+    : undefined;
 }
+
+export type BookLanguage = { code: string; name: string };
+
+function languageName(code: string) {
+  if (code === "por" || code === "pt") return "Portuguese";
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function bookEdition(row: Row): BookEdition | undefined {
+  const id = /^\/books\/(OL\d+M)$/.exec(text(row.key))?.[1];
+  if (!id) return undefined;
+  const languages = Array.isArray(row.languages)
+    ? row.languages.flatMap((language) => {
+        const code = /^\/(?:languages|l)\/([a-z]{2,3})$/.exec(
+          text(object(language).key),
+        )?.[1];
+        return code ? [languageName(code)] : [];
+      })
+    : [];
+  const isbns = [row.isbn_13, row.isbn_10].flatMap((values) =>
+    Array.isArray(values)
+      ? values.flatMap((value) => {
+          const normalized = isbn(text(value));
+          return normalized ? [normalized] : [];
+        })
+      : [],
+  );
+  const summary = description(row.description);
+  const title = text(row.title);
+  return {
+    id,
+    title: title ? [title, text(row.subtitle)].filter(Boolean).join(": ") : "",
+    ...(summary ? { summary } : {}),
+    language: languages.join(", "),
+    publisher: names(row.publishers),
+    format: text(row.physical_format),
+    publicationYear: year(row.publish_date),
+    isbns: [...new Set(isbns)],
+    coverUri: Array.isArray(row.covers)
+      ? (row.covers.map(cover).find(Boolean) ?? "")
+      : "",
+  };
+}
+
+const editionPageSize = 20;
+export type BookEditionPage = {
+  editions: BookEdition[];
+  isbnMatchId?: string;
+  nextOffset?: number;
+};
 
 const pageSize = 10;
 
@@ -48,8 +105,9 @@ export class BooksAdapter implements CatalogAdapter {
       page < 1
     )
       throw new Error("Invalid book search page.");
+    const lookupIsbn = isbn(query);
     const params = new URLSearchParams({
-      q: isbnQuery(query),
+      q: lookupIsbn ? `isbn:${lookupIsbn}` : query,
       page: String(page),
       limit: String(pageSize),
       fields: "key,title,author_name,first_publish_year,cover_i",
@@ -60,7 +118,10 @@ export class BooksAdapter implements CatalogAdapter {
     );
     if (!Array.isArray(data.docs))
       throw new Error("Open Library returned an invalid search response.");
-    const results = data.docs.map((row) => this.openLibraryResult(object(row)));
+    const results = data.docs.map((row) => ({
+      ...this.openLibraryResult(object(row)),
+      ...(lookupIsbn ? { bookLookupIsbn: lookupIsbn } : {}),
+    }));
     const parsed = Number(data.numFound ?? data.num_found ?? NaN);
     const total =
       Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
@@ -87,10 +148,173 @@ export class BooksAdapter implements CatalogAdapter {
     );
     return {
       ...result,
-      summary: text(data.description) || text(object(data.description).value),
+      summary: description(data.description),
       coverUri:
         result.coverUri ||
         cover(Array.isArray(data.covers) ? data.covers[0] : null),
+    };
+  }
+
+  async editionDetails(
+    edition: BookEdition,
+    signal?: AbortSignal,
+  ): Promise<BookEdition> {
+    if (!/^OL\d+M$/.test(edition.id))
+      throw new Error("Invalid Open Library edition ID.");
+    const row = await this.request(
+      `https://openlibrary.org/books/${edition.id}.json`,
+      signal,
+    );
+    const details = bookEdition(row);
+    if (!details || details.id !== edition.id)
+      throw new Error("Open Library returned a different edition.");
+    return {
+      id: edition.id,
+      title: details.title || edition.title,
+      summary: details.summary || edition.summary,
+      coverUri: details.coverUri || edition.coverUri,
+      language: details.language || edition.language,
+      format: details.format || edition.format,
+      publisher: details.publisher || edition.publisher,
+      publicationYear: details.publicationYear ?? edition.publicationYear,
+      isbns: [...new Set([...details.isbns, ...edition.isbns])],
+    };
+  }
+
+  async editionLanguages(
+    workId: string,
+    signal?: AbortSignal,
+  ): Promise<BookLanguage[]> {
+    if (!/^OL\d+W$/.test(workId))
+      throw new Error("Invalid Open Library work ID.");
+    const params = new URLSearchParams({
+      q: `key:"/works/${workId}"`,
+      fields: "key,language",
+      limit: "1",
+    });
+    const data = await this.request(
+      `https://openlibrary.org/search.json?${params}`,
+      signal,
+    );
+    const doc = Array.isArray(data.docs) ? object(data.docs[0]) : {};
+    if (doc.key !== `/works/${workId}` && doc.key !== workId) return [];
+    if (!Array.isArray(doc.language)) return [];
+    return [...new Set(doc.language.map(text))].flatMap((code) =>
+      /^[a-z]{3}$/.test(code) && code !== "und"
+        ? [{ code, name: languageName(code) }]
+        : [],
+    );
+  }
+
+  async editionsInLanguage(
+    workId: string,
+    languages: string[],
+    offset: number,
+    signal?: AbortSignal,
+  ): Promise<BookEditionPage> {
+    if (!/^OL\d+W$/.test(workId) || !Number.isSafeInteger(offset) || offset < 0)
+      throw new Error("Invalid Open Library edition page.");
+    if (!languages.length || languages.some((code) => !/^[a-z]{3}$/.test(code)))
+      throw new Error("Invalid Open Library edition language.");
+    const params = new URLSearchParams({
+      work_key: workId,
+      limit: String(editionPageSize),
+      offset: String(offset),
+      fields:
+        "key,title,subtitle,language,publisher,format,publish_year,publish_date,isbn,cover_i",
+      sort: "key asc",
+    });
+    for (const code of languages) params.append("language", code);
+    const data = await this.request(
+      `https://openlibrary.org/search/editions.json?${params}`,
+      signal,
+    );
+    if (!Array.isArray(data.docs))
+      throw new Error("Open Library returned invalid edition search results.");
+    const editions = data.docs.flatMap((doc) => {
+      const row = object(doc);
+      const edition = bookEdition({
+        key: text(row.key).replace(/^OL/, "/books/OL"),
+        title: row.title,
+        subtitle: row.subtitle,
+        languages: Array.isArray(row.language)
+          ? row.language.map((code) => ({ key: `/languages/${text(code)}` }))
+          : [{ key: `/languages/${text(row.language)}` }],
+        publishers: Array.isArray(row.publisher)
+          ? row.publisher
+          : [row.publisher],
+        physical_format: Array.isArray(row.format)
+          ? names(row.format)
+          : row.format,
+        publish_date: row.publish_year ?? row.publish_date,
+        isbn_13: row.isbn,
+        covers: [row.cover_i],
+      });
+      return edition ? [edition] : [];
+    });
+    const nextOffset = offset + data.docs.length;
+    return {
+      editions,
+      nextOffset:
+        data.docs.length && Number(data.numFound ?? data.num_found) > nextOffset
+          ? nextOffset
+          : undefined,
+    };
+  }
+
+  async editions(
+    workId: string,
+    offset: number,
+    lookupIsbn?: string,
+    signal?: AbortSignal,
+  ): Promise<BookEditionPage> {
+    if (!/^OL\d+W$/.test(workId) || !Number.isSafeInteger(offset) || offset < 0)
+      throw new Error("Invalid Open Library edition page.");
+
+    const data = await this.request(
+      `https://openlibrary.org/works/${workId}/editions.json?limit=${editionPageSize}&offset=${offset}`,
+      signal,
+    );
+    if (!Array.isArray(data.entries))
+      throw new Error("Open Library returned an invalid edition list.");
+    const editions = data.entries.flatMap((entry) => {
+      const edition = bookEdition(object(entry));
+      return edition ? [edition] : [];
+    });
+    const requestedIsbn = lookupIsbn && isbn(lookupIsbn);
+    let exact = requestedIsbn
+      ? editions.find((edition) => edition.isbns.includes(requestedIsbn))
+      : undefined;
+    if (!offset && requestedIsbn && !exact) {
+      // The ISBN may belong to an edition on a later page.
+      const row = await this.request(
+        `https://openlibrary.org/isbn/${requestedIsbn}.json`,
+        signal,
+      ).catch(() => null);
+      if (signal?.aborted) throw new Error("Lookup cancelled.");
+      if (
+        row &&
+        Array.isArray(row.works) &&
+        row.works.some((work) => object(work).key === `/works/${workId}`)
+      ) {
+        exact = bookEdition(row);
+        if (exact && !exact.isbns.includes(requestedIsbn)) {
+          exact.isbns.push(requestedIsbn);
+        }
+      }
+    }
+    return {
+      editions: exact
+        ? [exact, ...editions.filter((edition) => edition.id !== exact?.id)]
+        : editions,
+      isbnMatchId: exact?.id,
+      nextOffset:
+        data.entries.length &&
+        (typeof data.size === "number"
+          ? offset + data.entries.length < data.size
+          : Boolean(object(data.links).next))
+          ? offset + data.entries.length
+          : undefined,
     };
   }
 

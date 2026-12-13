@@ -1,4 +1,4 @@
-import type { MediaEntry, MediaType } from "./model";
+import type { BookEdition, MediaEntry, MediaType } from "./model";
 
 export type CatalogScore = {
   source:
@@ -18,6 +18,8 @@ export type CatalogResult = {
   provider: string;
   sourceUrl: string;
   imdbId?: string;
+  bookLookupIsbn?: string;
+  bookEdition?: BookEdition;
   type: MediaType;
   title: string;
   coverUri: string;

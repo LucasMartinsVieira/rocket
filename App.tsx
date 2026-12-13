@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -26,6 +26,7 @@ import {
   type CustomList,
   changeDraftType,
   type EntryDraft,
+  editionEntryFields,
   emptyDraft,
   entryDateError,
   type JournalEntry,
@@ -34,6 +35,7 @@ import {
   type MediaEntry,
   type MediaStatus,
   type MediaType,
+  openLibraryWorkId,
 } from "./src/model";
 import { entryRepository } from "./src/repositories/entryRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
@@ -91,6 +93,7 @@ function AppBody() {
   const [editorVisible, setEditorVisible] = useState(false);
   const [detailEntry, setDetailEntry] = useState<MediaEntry | null>(null);
   const [draft, setDraft] = useState<EntryDraft>(emptyDraft());
+  const savingEntry = useRef(false);
   const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [journalDraft, setJournalDraft] = useState("");
   const [databaseError, setDatabaseError] = useState("");
@@ -267,13 +270,12 @@ function AppBody() {
       ...emptyDraft(),
       type: result.type,
       creatorRole: CREATOR_ROLE[result.type],
-      title: result.title,
+      ...editionEntryFields(result, result.bookEdition),
       creator: result.creator,
-      summary: result.summary,
-      coverUri: result.coverUri,
       releaseYear: result.releaseYear,
       duration: result.duration ?? null,
       sourceUrl: result.sourceUrl,
+      bookEdition: result.bookEdition,
     });
   };
 
@@ -334,6 +336,7 @@ function AppBody() {
   };
 
   const saveCurrentEntry = async () => {
+    if (savingEntry.current) return;
     if (!draft.title.trim()) {
       setFormError("Enter a title to save this entry.");
       return;
@@ -360,14 +363,30 @@ function AppBody() {
       setFormError("Cover URL must start with http:// or https://.");
       return;
     }
+    const workId = openLibraryWorkId(draft);
+    const original = entries.find((entry) => entry.id === draft.id);
+    if (
+      workId &&
+      (!original || openLibraryWorkId(original) !== workId) &&
+      entries.some((entry) => openLibraryWorkId(entry) === workId)
+    ) {
+      setFormError(
+        "Already in your library. Edit that title to change its edition.",
+      );
+      return;
+    }
     const dateError = entryDateError(draft.startDate, draft.endDate);
     if (dateError) {
       setFormError(dateError);
       return;
     }
     setFormError("");
+    savingEntry.current = true;
     try {
       const entryId = await entryRepository.save(draft);
+      setDraft((current) =>
+        current === draft ? { ...current, id: entryId } : current,
+      );
       if (journalDraft.trim())
         await journalRepository.create(entryId, journalDraft);
       await refresh();
@@ -376,6 +395,8 @@ function AppBody() {
       setFormError(
         "Could not save entry. Your edits are still here; try again.",
       );
+    } finally {
+      savingEntry.current = false;
     }
   };
 

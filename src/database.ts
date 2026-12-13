@@ -114,6 +114,11 @@ async function migrateDatabase(db: SQLite.SQLiteDatabase) {
   if (!mediaColumns.some((column) => column.name === "end_date")) {
     await db.execAsync("ALTER TABLE media_entries ADD COLUMN end_date TEXT");
   }
+  if (!mediaColumns.some((column) => column.name === "book_edition")) {
+    await db.execAsync(
+      "ALTER TABLE media_entries ADD COLUMN book_edition TEXT",
+    );
+  }
   const entryListColumns = await db.getAllAsync<{ name: string }>(
     "PRAGMA table_info(entry_lists)",
   );

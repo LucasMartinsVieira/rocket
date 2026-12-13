@@ -57,8 +57,8 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
     for (const entry of backup.entries) {
       await txn.runAsync(
         `INSERT INTO media_entries
-         (id, type, title, alternate_titles, cover_uri, summary, creator, creator_role, release_year, status, note, updated_at, rating, duration, source_url, start_date, end_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, type, title, alternate_titles, cover_uri, summary, creator, creator_role, release_year, status, note, updated_at, rating, duration, source_url, start_date, end_date, book_edition)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         entry.id,
         entry.type,
         entry.title,
@@ -76,6 +76,9 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
         entry.sourceUrl,
         entry.startDate,
         entry.endDate,
+        entry.type === "Book" && entry.bookEdition
+          ? JSON.stringify(entry.bookEdition)
+          : null,
       );
     }
     for (const list of backup.lists) {

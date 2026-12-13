@@ -67,13 +67,13 @@ async function saveEntry(draft: EntryDraft): Promise<string> {
     }
     await db.runAsync(
       `INSERT INTO media_entries
-       (id, type, title, alternate_titles, cover_uri, summary, creator, creator_role, release_year, status, note, updated_at, rating, duration, source_url, start_date, end_date)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (id, type, title, alternate_titles, cover_uri, summary, creator, creator_role, release_year, status, note, updated_at, rating, duration, source_url, start_date, end_date, book_edition)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET type=excluded.type, title=excluded.title,
        alternate_titles=excluded.alternate_titles, cover_uri=excluded.cover_uri, summary=excluded.summary,
        creator=excluded.creator, creator_role=excluded.creator_role, release_year=excluded.release_year,
        status=excluded.status, note=excluded.note, updated_at=excluded.updated_at, rating=excluded.rating, duration=excluded.duration, source_url=excluded.source_url,
-       start_date=excluded.start_date, end_date=excluded.end_date`,
+       start_date=excluded.start_date, end_date=excluded.end_date, book_edition=excluded.book_edition`,
       id,
       draft.type,
       draft.title.trim(),
@@ -91,6 +91,9 @@ async function saveEntry(draft: EntryDraft): Promise<string> {
       draft.sourceUrl,
       draft.startDate,
       draft.endDate,
+      draft.type === "Book" && draft.bookEdition
+        ? JSON.stringify(draft.bookEdition)
+        : null,
     );
     for (const listId of draft.listIds) {
       if (!existingListIds.has(listId)) {

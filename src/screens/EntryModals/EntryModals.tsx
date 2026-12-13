@@ -11,6 +11,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  BookEditionControl,
+  BookEditionInfo,
+} from "../../components/BookEditionControl";
 import { DeleteConfirmationDialog } from "../../components/DeleteConfirmationDialog";
 import { Icon, MEDIA_TYPE_ICONS } from "../../components/Icon";
 import {
@@ -29,12 +33,14 @@ import {
   type CustomList,
   DURATION_LABEL,
   type EntryDraft,
+  editionEntryFields,
   formatCalendarDate,
   formatDuration,
   type JournalEntry,
   MEDIA_TYPES,
   type MediaEntry,
   type MediaStatus,
+  openLibraryWorkId,
   STATUSES,
 } from "../../model";
 import { palette } from "../../theme";
@@ -221,6 +227,12 @@ export function EntryDetailsModal({
                 </>
               ) : null}
             </View>
+            {detailEntry.bookEdition ? (
+              <>
+                <Text style={styles.detailSection}>Edition</Text>
+                <BookEditionInfo edition={detailEntry.bookEdition} />
+              </>
+            ) : null}
             {detailEntry.summary ? (
               <>
                 <Text style={styles.detailSection}>Summary</Text>
@@ -454,6 +466,7 @@ export function EntryFormModal({
   formError: string;
 }) {
   const [lookupVisible, setLookupVisible] = useState(false);
+  const bookWorkId = openLibraryWorkId(draft);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   useEffect(() => {
     if (!visible) setConfirmingDelete(false);
@@ -599,7 +612,7 @@ export function EntryFormModal({
               placeholder="Creator name"
             />
             <FormField
-              label="Year of release"
+              label={bookWorkId ? "Work first published" : "Year of release"}
               value={draft.releaseYear == null ? "" : String(draft.releaseYear)}
               onChangeText={(value) =>
                 setValue("releaseYear", value.trim() ? Number(value) : null)
@@ -609,6 +622,26 @@ export function EntryFormModal({
             />
             {formError.startsWith("Enter a year") ? (
               <Text style={styles.fieldError}>{formError}</Text>
+            ) : null}
+            {visible && bookWorkId ? (
+              <View style={formStyles.formField}>
+                <Text style={formStyles.fieldLabel}>Edition</Text>
+                <BookEditionControl
+                  key={bookWorkId}
+                  workId={bookWorkId}
+                  workTitle={draft.title}
+                  edition={draft.bookEdition}
+                  onChange={(edition) => {
+                    if (edition) {
+                      const fields = editionEntryFields(draft, edition);
+                      setValue("title", fields.title);
+                      setValue("summary", fields.summary);
+                      setValue("coverUri", fields.coverUri);
+                    }
+                    setValue("bookEdition", edition);
+                  }}
+                />
+              </View>
             ) : null}
             <FormField
               label="Summary"
@@ -774,7 +807,8 @@ export function EntryFormModal({
                 <Text style={styles.removeButtonText}>Remove title</Text>
               </Pressable>
             ) : null}
-            {formError.startsWith("Could not") ||
+            {formError.startsWith("Already in your library") ||
+            formError.startsWith("Could not") ||
             formError.startsWith("Cover URL") ? (
               <Text style={formStyles.errorText} accessibilityRole="alert">
                 {formError}
@@ -790,16 +824,27 @@ export function EntryFormModal({
               const fill = () => {
                 onChangeType(result.type);
                 setValue("sourceUrl", result.sourceUrl);
+                setValue("bookEdition", result.bookEdition);
                 setValue(
                   "duration",
                   result.duration ??
                     (draft.type === result.type ? draft.duration : null),
                 );
                 setValue("creatorRole", CREATOR_ROLE[result.type]);
-                setValue("title", result.title);
+                const fields = editionEntryFields(
+                  result.bookEdition
+                    ? {
+                        title: draft.title.trim() || result.title,
+                        summary: draft.summary || result.summary,
+                        coverUri: draft.coverUri || result.coverUri,
+                      }
+                    : result,
+                  result.bookEdition,
+                );
+                setValue("title", fields.title);
                 if (result.creator) setValue("creator", result.creator);
-                if (result.summary) setValue("summary", result.summary);
-                if (result.coverUri) setValue("coverUri", result.coverUri);
+                if (fields.summary) setValue("summary", fields.summary);
+                if (fields.coverUri) setValue("coverUri", fields.coverUri);
                 if (result.releaseYear !== null)
                   setValue("releaseYear", result.releaseYear);
                 setLookupVisible(false);

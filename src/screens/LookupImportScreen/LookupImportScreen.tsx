@@ -21,13 +21,18 @@ import {
   loadMoreCatalogResults,
   searchCatalog,
 } from "../../catalogSearch";
+import { BookEditionControl } from "../../components/BookEditionControl";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { actionStyles } from "../../components/shared/actions.styles";
 import { formStyles } from "../../components/shared/form.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
 import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
-import { formatDuration, type MediaEntry } from "../../model";
+import {
+  formatDuration,
+  type MediaEntry,
+  openLibraryWorkId,
+} from "../../model";
 import { palette } from "../../theme";
 import { styles } from "./styles";
 
@@ -69,6 +74,16 @@ export function LookupImportScreen({
   const [error, setError] = useState("");
   const requestRef = useRef<AbortController | null>(null);
   const results = session?.results ?? [];
+  const bookWorkId = selected ? openLibraryWorkId(selected) : undefined;
+  const duplicateBook = Boolean(
+    bookWorkId &&
+      entries.some(
+        (entry) =>
+          entry.id !== editingEntryId &&
+          openLibraryWorkId(entry) === bookWorkId,
+      ),
+  );
+  const importDisabled = !selected || loading || duplicateBook;
   const alreadySaved =
     selected &&
     entries.some(
@@ -314,12 +329,14 @@ export function LookupImportScreen({
                   </Text>
                   {selected?.id === result.id ? (
                     <>
-                      {alreadySaved ? (
+                      {alreadySaved || duplicateBook ? (
                         <Text
                           accessibilityLiveRegion="polite"
                           style={styles.lookupResultCount}
                         >
-                          Already in your library
+                          {duplicateBook
+                            ? "Already in your library. Edit that title to change its edition."
+                            : "Already in your library"}
                         </Text>
                       ) : null}
                       {selected.creator ? (
@@ -335,10 +352,24 @@ export function LookupImportScreen({
                       <Text style={styles.lookupIntroCopy} numberOfLines={4}>
                         {selected.summary || "No synopsis available."}
                       </Text>
+                      {visible && bookWorkId ? (
+                        <BookEditionControl
+                          key={bookWorkId}
+                          workId={bookWorkId}
+                          workTitle={selected.title}
+                          edition={selected.bookEdition}
+                          lookupIsbn={selected.bookLookupIsbn}
+                          onChange={(bookEdition) =>
+                            setSelected({ ...selected, bookEdition })
+                          }
+                        />
+                      ) : null}
                     </>
                   ) : null}
                   <Pressable
-                    onPress={() => void select(result)}
+                    onPress={() => {
+                      if (selected?.id !== result.id) void select(result);
+                    }}
                     disabled={loading}
                     style={styles.lookupQueryButton}
                     accessibilityRole="button"
@@ -419,16 +450,16 @@ export function LookupImportScreen({
               </Text>
             </View>
             <Pressable
-              disabled={!selected || loading}
+              disabled={importDisabled}
               onPress={() => {
-                if (selected) onImport(selected);
+                if (selected && !importDisabled) onImport(selected);
               }}
               style={[
                 styles.lookupImportButton,
-                (!selected || loading) && actionStyles.disabledButton,
+                importDisabled && actionStyles.disabledButton,
               ]}
               accessibilityRole="button"
-              accessibilityState={{ disabled: !selected || loading }}
+              accessibilityState={{ disabled: importDisabled }}
               accessibilityLabel="Fill Add Title form"
             >
               <Icon name="plus" size={20} color={palette.background} />
