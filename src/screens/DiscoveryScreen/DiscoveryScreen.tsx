@@ -35,10 +35,15 @@ import {
   getSeasonArchive,
   getSeasonLineup,
   getTopManga,
+  getTrendingBooks,
   type MangaChart,
   nearbyAnimeSeasons,
 } from "../../discovery";
-import { formatDuration, type MediaEntry } from "../../model";
+import {
+  formatDuration,
+  type MediaEntry,
+  openLibraryWorkId,
+} from "../../model";
 import type { GameChart, GameRelease } from "../../providers/igdb";
 import type {
   AnimeSeason,
@@ -75,6 +80,7 @@ type Route =
   | { kind: "games" }
   | { kind: "movies" }
   | { kind: "tv" }
+  | { kind: "books" }
   | { kind: "preview"; title: DiscoveryTitle };
 type DiscoveryTitle = CatalogResult &
   Partial<
@@ -94,6 +100,12 @@ const seasonLabel = ({ year, season }: SeasonSelection) =>
 const loadCurrent = (signal: AbortSignal) => getSeasonLineup(null, 1, signal);
 const loadMovies = (signal: AbortSignal) => getMostWatched("movie", signal);
 const loadTv = (signal: AbortSignal) => getMostWatched("show", signal);
+const loadBooks = (signal: AbortSignal) => getTrendingBooks(1, signal);
+const bookChart = {
+  heading: "Trending books",
+  attribution: "Spikes in Open Library activity",
+  empty: "No trending books found.",
+};
 const weeklyCharts = {
   movies: {
     kind: "movie",
@@ -170,6 +182,10 @@ function discoverySourceKey({
 }: Pick<MediaEntry, "type" | "sourceUrl">) {
   if (type === "Movie" || type === "TV Show")
     return movieOrShowSourceKey({ type, sourceUrl });
+  if (type === "Book") {
+    const workId = openLibraryWorkId({ type, sourceUrl });
+    return workId ? `openlibrary:${workId}` : "";
+  }
   if (type === "Game") {
     const slug =
       /^https?:\/\/(?:www\.)?igdb\.com\/games\/([a-z0-9-]+)(?:\/?(?:[?#].*)?)$/i.exec(
@@ -407,6 +423,7 @@ function TitleCard({
 
 function TitleGrid({
   route,
+  sharedFirstPage,
   mangaChart,
   onMangaChart,
   gameChart,
@@ -422,8 +439,9 @@ function TitleGrid({
 }: {
   route: Extract<
     Route,
-    { kind: "lineup" | "manga" | "games" | "movies" | "tv" }
+    { kind: "lineup" | "manga" | "games" | "movies" | "tv" | "books" }
   >;
+  sharedFirstPage?: ReturnType<typeof useDiscoveryRequest<DiscoveryPage>>;
   mangaChart: MangaChart;
   onMangaChart: (chart: MangaChart) => void;
   gameChart: GameChart;
@@ -444,10 +462,12 @@ function TitleGrid({
   const chart = route.kind === "manga" ? mangaChart : null;
   const manga = chart !== null;
   const games = route.kind === "games";
+  const books = route.kind === "books";
   const weeklyChart =
     route.kind === "movies" || route.kind === "tv"
       ? weeklyCharts[route.kind]
       : null;
+  const fixedChart = books ? bookChart : weeklyChart;
   const upcoming = games && gameChart === "upcoming";
   const lineup = route.kind === "lineup" ? route : null;
   const current = lineup?.current ?? false;
@@ -462,6 +482,7 @@ function TitleGrid({
           typeof position === "string" ? position : undefined,
         );
       const page = Number(position);
+      if (books) return getTrendingBooks(page, signal);
       if (games) return getPopularGames(page, signal, gameChart);
       if (chart) return getTopManga(page, signal, chart);
       return getSeasonLineup(
@@ -471,6 +492,7 @@ function TitleGrid({
       );
     },
     [
+      books,
       games,
       weeklyChart,
       gameChart,
@@ -484,7 +506,10 @@ function TitleGrid({
     (signal: AbortSignal) => load(1, signal),
     [load],
   );
-  const request = useDiscoveryRequest<DiscoveryPage>(loadFirst);
+  const gridRequest = useDiscoveryRequest<DiscoveryPage>(
+    sharedFirstPage ? null : loadFirst,
+  );
+  const request = sharedFirstPage ?? gridRequest;
   const selection =
     current && request.result
       ? currentAnimeSeason(request.result.fetchedAt)
@@ -583,16 +608,18 @@ function TitleGrid({
               ? "Popular games"
               : manga
                 ? "Top manga"
-                : (weeklyChart?.heading ?? seasonLabel(selection))
+                : (fixedChart?.heading ?? seasonLabel(selection))
         }
         attribution={
-          games
-            ? gamesAttribution[gameChart]
-            : manga
-              ? "MyAnimeList ranking · Via Tenrai"
-              : weeklyChart
-                ? weeklyAttribution
-                : undefined
+          books
+            ? bookChart.attribution
+            : games
+              ? gamesAttribution[gameChart]
+              : manga
+                ? "MyAnimeList ranking · Via Tenrai"
+                : weeklyChart
+                  ? weeklyAttribution
+                  : undefined
         }
         onBack={onBack}
         onArchive={lineup ? onArchive : undefined}
@@ -703,8 +730,7 @@ function TitleGrid({
                     ? "No games found."
                     : manga
                       ? "No manga found."
-                      : (weeklyChart?.empty ??
-                        "No anime found for this season.")
+                      : (fixedChart?.empty ?? "No anime found for this season.")
                 }
               />
             ) : undefined
@@ -808,11 +834,11 @@ type PreviewProps = {
   onOpenSaved: (entry: MediaEntry) => void;
 };
 
-function MdblistPreview({
+function CatalogDetailsPreview({
   entries,
   onConfigure,
   ...props
-}: PreviewProps & { entries: MediaEntry[]; onConfigure: () => void }) {
+}: PreviewProps & { entries?: MediaEntry[]; onConfigure?: () => void }) {
   const { title, saved } = props;
   const load = useCallback(
     async (signal: AbortSignal) => ({
@@ -829,7 +855,7 @@ function MdblistPreview({
       {...props}
       title={details}
       saved={
-        saved ?? entries.find((entry) => matchesMdblistEntry(details, entry))
+        saved ?? entries?.find((entry) => matchesMdblistEntry(details, entry))
       }
       loadingDetails={request.loading}
       detailNotice={
@@ -886,12 +912,10 @@ function TitlePreview({
     .filter(Boolean)
     .join(" ");
   const duration = formatDuration(title.type, title.duration ?? null);
-  const movieOrShow = title.type === "Movie" || title.type === "TV Show";
-  const source = movieOrShow
-    ? "MDBList"
-    : title.type === "Game"
-      ? "IGDB"
-      : "MyAnimeList";
+  const source =
+    title.type === "Anime" || title.type === "Manga"
+      ? "MyAnimeList"
+      : title.provider;
   return (
     <>
       <Header
@@ -920,7 +944,7 @@ function TitlePreview({
               <Text style={styles.meta}>
                 {title.type === "Game"
                   ? "Developer"
-                  : title.type === "Manga"
+                  : title.type === "Manga" || title.type === "Book"
                     ? "Author"
                     : title.type === "Movie"
                       ? "Director"
@@ -1146,6 +1170,7 @@ export function DiscoveryScreen({
   const gamesRequest = useDiscoveryRequest(loadGames);
   const moviesRequest = useDiscoveryRequest(loadMovies);
   const tvRequest = useDiscoveryRequest(loadTv);
+  const booksRequest = useDiscoveryRequest(loadBooks);
   const cardWidth = Math.min(154, width * 0.32);
   const selection = currentAnimeSeason(request.result?.fetchedAt);
   const saved = new Map(
@@ -1253,6 +1278,14 @@ export function DiscoveryScreen({
               onChange={setGameChart}
             />
           </Shelf>
+          <Shelf
+            {...bookChart}
+            request={booksRequest}
+            cardWidth={cardWidth}
+            saved={saved}
+            onTitle={openTitle}
+            onSeeAll={() => setRoutes([{ kind: "books" }])}
+          />
         </ScrollView>
       </View>
       {routes.map((route, depth) => {
@@ -1273,7 +1306,8 @@ export function DiscoveryScreen({
             route.kind === "manga" ||
             route.kind === "games" ||
             route.kind === "movies" ||
-            route.kind === "tv" ? (
+            route.kind === "tv" ||
+            route.kind === "books" ? (
               <TitleGrid
                 key={
                   route.kind === "manga"
@@ -1283,6 +1317,9 @@ export function DiscoveryScreen({
                       : undefined
                 }
                 route={route}
+                sharedFirstPage={
+                  route.kind === "books" ? booksRequest : undefined
+                }
                 mangaChart={mangaChart}
                 onMangaChart={setMangaChart}
                 gameChart={gameChart}
@@ -1329,15 +1366,18 @@ export function DiscoveryScreen({
                 }
               />
             ) : route.title.type === "Movie" ||
-              route.title.type === "TV Show" ? (
-              <MdblistPreview
+              route.title.type === "TV Show" ||
+              route.title.type === "Book" ? (
+              <CatalogDetailsPreview
                 title={route.title}
-                entries={entries}
+                entries={route.title.type === "Book" ? undefined : entries}
                 saved={saved.get(discoverySourceKey(route.title))}
                 onBack={goBack}
                 onAdd={onAdd}
                 onOpenSaved={onOpenSaved}
-                onConfigure={onConfigure}
+                onConfigure={
+                  route.title.type === "Book" ? undefined : onConfigure
+                }
               />
             ) : (
               <TitlePreview

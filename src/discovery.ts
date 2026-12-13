@@ -122,6 +122,16 @@ export function getPopularGames(
   );
 }
 
+export function getTrendingBooks(page: number, signal: AbortSignal) {
+  const { books } = catalogAdapters;
+  return loadDiscovery(
+    `openlibrary/trending/${page}`,
+    (response) => books.readTrendingPage(response, page),
+    signal,
+    (requestSignal) => books.trendingPage(page, requestSignal),
+  );
+}
+
 function loadTitlePage(
   path: string,
   adapter: "tenrai-anime" | "tenrai-manga",

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { DiscoveryResponse } from "../../discovery";
 
 export function useDiscoveryRequest<T>(
-  load: (signal: AbortSignal) => Promise<DiscoveryResponse<T>>,
+  load: ((signal: AbortSignal) => Promise<DiscoveryResponse<T>>) | null,
 ) {
   const [state, setState] = useState<{
     load: typeof load;
@@ -14,6 +14,7 @@ export function useDiscoveryRequest<T>(
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A retry reloads the same request.
   useEffect(() => {
+    if (!load) return;
     const controller = new AbortController();
     setState((previous) => ({
       load,
@@ -41,7 +42,7 @@ export function useDiscoveryRequest<T>(
   return {
     result: state.load === load ? state.result : null,
     error: state.load === load ? state.error : null,
-    loading: state.load !== load || state.loading,
+    loading: load !== null && (state.load !== load || state.loading),
     retry: () => setAttempt((value) => value + 1),
   };
 }

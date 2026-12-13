@@ -79,6 +79,74 @@ test("Open Library pagination uses the returned cursor and stops on the final pa
   assert.equal(second.nextCursor, undefined);
 });
 
+test("Trending books preserve Open Library order and cache each page with its original retrieval time", async () => {
+  const chart = Array.from({ length: 25 }, (_, index) => ({
+    ...work,
+    key: `/works/OL${200 - index}W`,
+  }));
+  const { books, calls } = adapter([
+    { docs: chart.slice(0, 24), numFound: chart.length },
+    { docs: chart.slice(24), num_found: chart.length },
+    { status: 503 },
+    { status: 503 },
+    { status: 503 },
+    { docs: [{ ...work, key: chart[0].key }], numFound: 1 },
+  ]);
+  const cache = new Map();
+  const exports = {};
+  const code = ts.transpileModule(
+    fs.readFileSync(path.join(__dirname, "../src/discovery.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+  ).outputText;
+  vm.runInNewContext(code, {
+    exports,
+    require: (name) =>
+      ({
+        "./providers/igdb": {},
+        "./providers/tenrai": {},
+        "./providers/registry": { catalogAdapters: { books } },
+        "./repositories/discoveryCache": {
+          readDiscoveryCache: async (key) => cache.get(key),
+          writeDiscoveryCache: async (key, response, fetchedAt) =>
+            cache.set(key, { response, fetchedAt }),
+        },
+      })[name],
+  });
+  const { getTrendingBooks } = exports;
+  const signal = new AbortController().signal;
+  const first = await getTrendingBooks(1, signal);
+  const second = await getTrendingBooks(first.data.nextPage, signal);
+  assert.equal(calls[0].pathname, "/search.json");
+  assert.equal(calls[0].searchParams.get("q"), "trending_z_score:{0 TO *]");
+  assert.equal(calls[0].searchParams.get("sort"), "trending");
+  assert.equal(calls[1].searchParams.get("page"), "2");
+  assert.equal(second.data.nextPage, null);
+  assert.deepEqual(
+    [...first.data.results, ...second.data.results].map((result) => result.id),
+    chart.map((row) => row.key.replace("/works/", "openlibrary:")),
+  );
+
+  for (const [page, fresh] of [
+    [1, first],
+    [2, second],
+  ]) {
+    const cached = await getTrendingBooks(page, signal);
+    assert.equal(cached.cached, true);
+    assert.equal(cached.fetchedAt, fresh.fetchedAt);
+    assert.deepEqual(cached.data, fresh.data);
+  }
+  await assert.rejects(
+    getTrendingBooks(3, signal),
+    /Open Library is unavailable/,
+  );
+
+  const {
+    results: [isbnResult],
+  } = await books.search({ query: "9780140328721" });
+  assert.equal(isbnResult.id, first.data.results[0].id);
+  assert.equal(isbnResult.sourceUrl, first.data.results[0].sourceUrl);
+});
+
 test("no matches returns an empty page, without a fallback request", async () => {
   const { books, calls } = adapter([{ docs: [], numFound: 0 }]);
   const page = await books.search({ query: "no matches" });

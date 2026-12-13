@@ -89,6 +89,8 @@ export type BookEditionPage = {
 };
 
 const pageSize = 10;
+const trendingPageSize = 24;
+const workFields = "key,title,author_name,first_publish_year,cover_i";
 
 export class BooksAdapter implements CatalogAdapter {
   readonly id = "books";
@@ -110,28 +112,63 @@ export class BooksAdapter implements CatalogAdapter {
       q: lookupIsbn ? `isbn:${lookupIsbn}` : query,
       page: String(page),
       limit: String(pageSize),
-      fields: "key,title,author_name,first_publish_year,cover_i",
+      fields: workFields,
     });
     const data = await this.request(
       `https://openlibrary.org/search.json?${params}`,
       signal,
     );
-    if (!Array.isArray(data.docs))
-      throw new Error("Open Library returned an invalid search response.");
-    const results = data.docs.map((row) => ({
-      ...this.openLibraryResult(object(row)),
-      ...(lookupIsbn ? { bookLookupIsbn: lookupIsbn } : {}),
-    }));
-    const parsed = Number(data.numFound ?? data.num_found ?? NaN);
-    const total =
-      Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+    const { results, total } = this.readSearchResults(data);
     return {
-      results,
+      results: lookupIsbn
+        ? results.map((result) => ({ ...result, bookLookupIsbn: lookupIsbn }))
+        : results,
       total,
       nextCursor:
         results.length && total !== undefined && page * pageSize < total
           ? String(page + 1)
           : undefined,
+    };
+  }
+
+  trendingPage(page: number, signal: AbortSignal): Promise<Row> {
+    if (
+      !Number.isSafeInteger(page * trendingPageSize) ||
+      !Number.isInteger(page) ||
+      page < 1
+    )
+      throw new Error("Invalid trending books page.");
+    const params = new URLSearchParams({
+      q: "trending_z_score:{0 TO *]",
+      sort: "trending",
+      page: String(page),
+      limit: String(trendingPageSize),
+      fields: workFields,
+    });
+    return this.request(
+      `https://openlibrary.org/search.json?${params}`,
+      signal,
+    );
+  }
+
+  readTrendingPage(data: Row, page: number) {
+    const { results, total } = this.readSearchResults(data);
+    return {
+      results,
+      nextPage:
+        results.length && total !== undefined && page * trendingPageSize < total
+          ? page + 1
+          : null,
+    };
+  }
+
+  private readSearchResults(data: Row) {
+    if (!Array.isArray(data.docs))
+      throw new Error("Open Library returned an invalid search response.");
+    const parsed = Number(data.numFound ?? data.num_found ?? NaN);
+    return {
+      results: data.docs.map((row) => this.openLibraryResult(object(row))),
+      total: Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined,
     };
   }
 
