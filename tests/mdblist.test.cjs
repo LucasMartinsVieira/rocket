@@ -117,6 +117,7 @@ test("MDBList omits unavailable or invalid preview scores", async () => {
 
 test("Discovery renders MDBList scores in the opened title preview", () => {
   const title = {
+    id: "mdblist-movie:tt1234567",
     title: "A movie",
     type: "Movie",
     sourceUrl: "https://mdblist.com/movie/tt1234567",
@@ -152,17 +153,23 @@ test("Discovery renders MDBList scores in the opened title preview", () => {
         useEffect() {},
       },
       "../../catalog": {
-        movieOrShowSourceKey: () => "",
+        discoverySourceKey: () => "",
         matchesMdblistEntry: () => false,
       },
       "../../catalogSearch": {},
+      "../../creatorWorks": {},
+      "../../components/BookEditionControl": {},
+      "../../components/CreatorCredits": {},
       "../../components/CatalogScores": { CatalogScores: scores.render },
       "../../components/Icon": {},
       "../../components/MediaUI": {},
       "../../discovery": {
         currentAnimeSeason: () => ({ season: "winter", year: 2026 }),
       },
-      "../../model": { formatDuration: () => null },
+      "../../model": {
+        formatDuration: () => null,
+        openLibraryWorkId: () => null,
+      },
       "./upcomingReleases": {},
       "./useDiscoveryRequest": {
         useDiscoveryRequest: () => ({
@@ -186,6 +193,33 @@ test("Discovery renders MDBList scores in the opened title preview", () => {
   assert.match(content, /Rotten Tomatoes\s+97%\s+Critics’ score/);
   assert.match(content, /Rotten Tomatoes\s+80%\s+Audience score/);
   assert.match(content, /Letterboxd\s+4\.15 \/ 5\s+Community score/);
+  const credit = {
+    id: "OL42A",
+    name: "Author",
+    roles: ["Author"],
+    source: "openlibrary",
+  };
+  const book = { id: "openlibrary:OL42W", type: "Book", title: "A book" };
+  const books = nodes(ui.render()).find(
+    (node) => node.props.heading === "Trending books",
+  );
+  books.props.onTitle(book);
+  nodes(ui.render())
+    .find((node) => node.props.title === book)
+    .props.onCreator(credit);
+  const gridTree = ui.render();
+  const grid = nodes(gridTree).find((node) => node.props.credit === credit);
+  assert.ok(grid);
+  assert.ok(nodes(gridTree).some((node) => node.props.title === book));
+  grid.props.onTitle({ ...book, id: "openlibrary:OL17W" });
+  const workTree = ui.render();
+  const workPreview = nodes(workTree).find(
+    (node) => node.props.title?.id === "openlibrary:OL17W",
+  );
+  workPreview.props.onBack();
+  assert.ok(nodes(ui.render()).some((node) => node.props.credit === credit));
+  grid.props.onBack();
+  assert.ok(nodes(ui.render()).some((node) => node.props.title === book));
 });
 
 test("MDBList routes IMDb lookups by media type and distinguishes missing titles", async () => {

@@ -10,6 +10,7 @@ import {
   BackHandler,
   FlatList,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   SectionList,
@@ -17,19 +18,27 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   type CatalogResult,
+  type CatalogSearchPage,
+  type CreatorCredit,
+  discoverySourceKey,
   matchesMdblistEntry,
-  movieOrShowSourceKey,
+  mergeCreatorCredits,
 } from "../../catalog";
 import { getCatalogDetails } from "../../catalogSearch";
+import { BookEditionControl } from "../../components/BookEditionControl";
 import { CatalogScores } from "../../components/CatalogScores";
+import { CreatorCredits } from "../../components/CreatorCredits";
 import { Icon, type IconName } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { actionStyles } from "../../components/shared/actions.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
+import { getCreatorWorks } from "../../creatorWorks";
 import {
   currentAnimeSeason,
+  type DiscoveryResponse,
   getMostWatched,
   getPopularGames,
   getSeasonArchive,
@@ -40,6 +49,7 @@ import {
   nearbyAnimeSeasons,
 } from "../../discovery";
 import {
+  type BookEdition,
   formatDuration,
   type MediaEntry,
   openLibraryWorkId,
@@ -81,6 +91,7 @@ type Route =
   | { kind: "movies" }
   | { kind: "tv" }
   | { kind: "books" }
+  | { kind: "creator"; credit: CreatorCredit }
   | { kind: "preview"; title: DiscoveryTitle };
 type DiscoveryTitle = CatalogResult &
   Partial<
@@ -135,32 +146,6 @@ const mangaCharts = [
   { id: "publishing", label: "Currently publishing" },
 ] as const satisfies readonly { id: MangaChart; label: string }[];
 const archivePageSize = 5;
-function discoverySourceKey({
-  type,
-  sourceUrl,
-}: Pick<MediaEntry, "type" | "sourceUrl">) {
-  if (type === "Movie" || type === "TV Show")
-    return movieOrShowSourceKey({ type, sourceUrl });
-  if (type === "Book") {
-    const workId = openLibraryWorkId({ type, sourceUrl });
-    return workId ? `openlibrary:${workId}` : "";
-  }
-  if (type === "Game") {
-    const slug =
-      /^https?:\/\/(?:www\.)?igdb\.com\/games\/([a-z0-9-]+)(?:\/?(?:[?#].*)?)$/i.exec(
-        sourceUrl,
-      )?.[1];
-    return slug ? `igdb:${slug.toLowerCase()}` : "";
-  }
-  const match =
-    /^https?:\/\/(?:www\.)?myanimelist\.net\/(anime|manga)\/([1-9]\d*)(?:[/?#]|$)/i.exec(
-      sourceUrl,
-    );
-  return match && match[1].toLowerCase() === type.toLowerCase()
-    ? `tenrai:${type.toLowerCase()}:${match[2]}`
-    : "";
-}
-
 function Action({
   label,
   accessibilityLabel,
@@ -333,7 +318,7 @@ function TitleCard({
   const facts =
     title.release?.label ??
     [
-      title.creator || title.format,
+      title.creatorWorkRoles?.join(" · ") || title.creator || title.format,
       formatDuration(title.type, title.duration ?? null),
     ]
       .filter(Boolean)
@@ -790,14 +775,18 @@ type PreviewProps = {
   saved: MediaEntry | undefined;
   onBack: () => void;
   onAdd: (result: CatalogResult) => void;
-  onOpenSaved: (entry: MediaEntry) => void;
+  onOpenSaved?: (entry: MediaEntry) => void;
+  onCreator: (credit: CreatorCredit) => void;
 };
 
 function CatalogDetailsPreview({
   entries,
   onConfigure,
   ...props
-}: PreviewProps & { entries?: MediaEntry[]; onConfigure?: () => void }) {
+}: PreviewProps & {
+  entries?: readonly MediaEntry[];
+  onConfigure?: () => void;
+}) {
   const { title, saved } = props;
   const load = useCallback(
     async (signal: AbortSignal) => ({
@@ -813,9 +802,7 @@ function CatalogDetailsPreview({
     <TitlePreview
       {...props}
       title={details}
-      saved={
-        saved ?? entries?.find((entry) => matchesMdblistEntry(details, entry))
-      }
+      saved={saved ?? (entries && findSavedTitle(details, entries))}
       loadingDetails={request.loading}
       detailNotice={
         request.loading ? (
@@ -839,9 +826,15 @@ function TitlePreview({
   onBack,
   onAdd,
   onOpenSaved,
+  onCreator,
   loadingDetails = false,
   detailNotice,
 }: PreviewProps & { loadingDetails?: boolean; detailNotice?: ReactNode }) {
+  const [edition, setEdition] = useState<BookEdition | undefined>(
+    title.bookEdition,
+  );
+  const workId = openLibraryWorkId(title);
+  const disabled = saved ? !onOpenSaved : loadingDetails;
   const premiere = [
     title.season ? seasonNames[title.season] : null,
     title.release ? null : title.releaseYear,
@@ -877,20 +870,6 @@ function TitlePreview({
                 {[premiere, title.format].filter(Boolean).join(" · ")}
               </Text>
             ) : null}
-            {title.creator ? (
-              <Text style={styles.meta}>
-                {title.type === "Game"
-                  ? "Developer"
-                  : title.type === "Manga" || title.type === "Book"
-                    ? "Author"
-                    : title.type === "Movie"
-                      ? "Director"
-                      : title.type === "TV Show"
-                        ? "Creator"
-                        : "Studio"}
-                : {title.creator}
-              </Text>
-            ) : null}
             {duration ? <Text style={styles.meta}>{duration}</Text> : null}
             {title.release ? (
               <Text style={styles.meta}>
@@ -899,34 +878,53 @@ function TitlePreview({
             ) : null}
           </View>
         </View>
+        <CreatorCredits title={title} onCreator={onCreator} />
         {detailNotice}
         <CatalogScores scores={title.communityScores} />
         <View style={styles.section}>
           {saved ? <Text style={styles.saved}>In your library</Text> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: loadingDetails && !saved }}
-            disabled={loadingDetails && !saved}
-            onPress={() => (saved ? onOpenSaved(saved) : onAdd(title))}
-            style={({ pressed }) => [
-              actionStyles.primaryButton,
-              styles.previewAction,
-              loadingDetails && !saved && actionStyles.disabledButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Icon
-              name={saved ? "library" : "plus"}
-              size={20}
-              color={palette.ink}
-              accessible={false}
+          {workId && !saved ? (
+            <BookEditionControl
+              workId={workId}
+              workTitle={title.title}
+              edition={edition}
+              lookupIsbn={title.bookLookupIsbn}
+              onChange={setEdition}
             />
-            <Text
-              style={[actionStyles.primaryButtonText, styles.previewActionText]}
+          ) : null}
+          {saved && !onOpenSaved ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
+              disabled={disabled}
+              onPress={() =>
+                saved
+                  ? onOpenSaved?.(saved)
+                  : onAdd({ ...title, bookEdition: edition })
+              }
+              style={({ pressed }) => [
+                actionStyles.primaryButton,
+                styles.previewAction,
+                disabled && actionStyles.disabledButton,
+                pressed && styles.pressed,
+              ]}
             >
-              {saved ? "Open library entry" : "Add to library"}
-            </Text>
-          </Pressable>
+              <Icon
+                name={saved ? "library" : "plus"}
+                size={20}
+                color={palette.ink}
+                accessible={false}
+              />
+              <Text
+                style={[
+                  actionStyles.primaryButtonText,
+                  styles.previewActionText,
+                ]}
+              >
+                {saved ? "Open library entry" : "Add to library"}
+              </Text>
+            </Pressable>
+          )}
           {!saved ? (
             <Text style={styles.meta}>
               Review the details in the add form before saving.
@@ -972,6 +970,233 @@ function TitlePreview({
         </Pressable>
       </ScrollView>
     </>
+  );
+}
+
+const creatorAttribution: Record<CreatorCredit["source"], string> = {
+  openlibrary: "Open Library",
+  "tenrai-manga": "MyAnimeList via Tenrai",
+  "tenrai-studio": "MyAnimeList via Tenrai",
+  "tenrai-director": "MyAnimeList via Tenrai",
+  igdb: "IGDB",
+};
+
+type CreatorGridProps = {
+  credit: CreatorCredit;
+  entries: readonly MediaEntry[];
+  onBack: () => void;
+  onTitle: OpenTitle;
+};
+
+function CreatorGrid(props: CreatorGridProps) {
+  const { credit, onBack } = props;
+  const company = credit.source === "igdb";
+  const [role, setRole] = useState(credit.roles[0] ?? "Author");
+  return (
+    <>
+      <Header
+        title={credit.name}
+        attribution={`Via ${creatorAttribution[credit.source]}`}
+        onBack={onBack}
+      />
+      {company ? (
+        <ChartPicker
+          charts={[
+            { id: "Developer", label: "Developed" },
+            { id: "Publisher", label: "Published" },
+          ]}
+          value={role}
+          onChange={setRole}
+        />
+      ) : null}
+      <CreatorGridResults key={role} {...props} role={role} />
+    </>
+  );
+}
+
+function CreatorGridResults({
+  credit,
+  role,
+  entries,
+  onTitle,
+}: CreatorGridProps & { role: string }) {
+  const { width } = useWindowDimensions();
+  const columns = width >= 720 ? 4 : 2;
+  const cardWidth =
+    (width - SPACING.lg * 2 - SPACING.md * (columns - 1)) / columns;
+  const [pages, setPages] = useState<DiscoveryResponse<CatalogSearchPage>[]>(
+    [],
+  );
+  const [page, setPage] = useState(1);
+  const load = useCallback(
+    (signal: AbortSignal) => getCreatorWorks(credit, role, page, signal),
+    [credit, role, page],
+  );
+  const request = useDiscoveryRequest(load);
+  const response = request.result;
+  useEffect(() => {
+    if (response)
+      setPages((previous) => [...previous.slice(0, page - 1), response]);
+  }, [page, response]);
+
+  const titles = new Map<string, CatalogResult>();
+  for (const { data } of pages) {
+    for (const title of data.results) {
+      const existing = titles.get(title.id);
+      titles.set(
+        title.id,
+        existing
+          ? {
+              ...existing,
+              credits: mergeCreatorCredits([
+                ...(existing.credits ?? []),
+                ...(title.credits ?? []),
+              ]),
+              creatorWorkRoles: [
+                ...new Set([
+                  ...(existing.creatorWorkRoles ?? []),
+                  ...(title.creatorWorkRoles ?? []),
+                ]),
+              ],
+            }
+          : title,
+      );
+    }
+  }
+  const cachedDates = [
+    ...new Set(
+      pages
+        .filter((item) => item.cached)
+        .map(({ fetchedAt }) => new Date(fetchedAt).toLocaleDateString()),
+    ),
+  ];
+  const next = response?.data.nextCursor;
+  const saved = new Set(entries.map(discoverySourceKey).filter(Boolean));
+  return (
+    <FlatList
+      key={columns}
+      data={[...titles.values()]}
+      numColumns={columns}
+      keyExtractor={(item) => item.id}
+      columnWrapperStyle={styles.gridRow}
+      contentContainerStyle={styles.grid}
+      ItemSeparatorComponent={RowGap}
+      renderItem={({ item }) => (
+        <TitleCard
+          width={cardWidth}
+          title={item}
+          onOpen={onTitle}
+          saved={
+            saved.has(discoverySourceKey(item)) ||
+            entries.some((entry) => matchesMdblistEntry(item, entry))
+          }
+        />
+      )}
+      ListHeaderComponent={
+        cachedDates.length ? (
+          <View style={styles.section}>
+            <Text style={styles.meta} accessibilityLiveRegion="polite">
+              Showing cached results from {cachedDates.join(", ")}.
+            </Text>
+          </View>
+        ) : undefined
+      }
+      ListEmptyComponent={
+        !request.loading && !request.error && !next ? (
+          <Empty text="No credited titles found." />
+        ) : undefined
+      }
+      ListFooterComponent={
+        request.loading ? (
+          <Loading />
+        ) : request.error ? (
+          <View style={styles.section}>
+            <Text style={styles.meta} accessibilityLiveRegion="polite">
+              {request.error}
+            </Text>
+            <Action label="Retry" icon="refresh" onPress={request.retry} />
+          </View>
+        ) : next ? (
+          <Action
+            label="Load more titles"
+            icon="chevronDown"
+            onPress={() => setPage(Number(next))}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
+type CreatorRoute = Extract<Route, { kind: "creator" | "preview" }>;
+
+export function CreatorBrowser({
+  credit,
+  entries,
+  onClose,
+  onAdd,
+}: {
+  credit: CreatorCredit;
+  entries: readonly MediaEntry[];
+  onClose: () => void;
+  onAdd: (result: CatalogResult) => void;
+}) {
+  const [routes, setRoutes] = useState<CreatorRoute[]>([
+    { kind: "creator", credit },
+  ]);
+  const goBack = () => {
+    if (routes.length === 1) onClose();
+    else setRoutes((previous) => previous.slice(0, -1));
+  };
+  const push = (route: CreatorRoute) =>
+    setRoutes((previous) => [...previous, route]);
+  return (
+    <Modal visible animationType="slide" onRequestClose={goBack}>
+      <SafeAreaView style={layoutStyles.screen}>
+        {routes.map((route, index) => {
+          const active = index === routes.length - 1;
+          return (
+            <View
+              // biome-ignore lint/suspicious/noArrayIndexKey: A stack only pushes and pops at the end.
+              key={`${index}-${route.kind}`}
+              style={styles.layer}
+              pointerEvents={active ? "auto" : "none"}
+              accessibilityElementsHidden={!active}
+              importantForAccessibility={
+                active ? "auto" : "no-hide-descendants"
+              }
+            >
+              {route.kind === "creator" ? (
+                <CreatorGrid
+                  credit={route.credit}
+                  entries={entries}
+                  onBack={goBack}
+                  onTitle={(title) => push({ kind: "preview", title })}
+                />
+              ) : (
+                <CatalogDetailsPreview
+                  title={route.title}
+                  entries={entries}
+                  saved={findSavedTitle(route.title, entries)}
+                  onBack={goBack}
+                  onAdd={onAdd}
+                  onCreator={(credit) => push({ kind: "creator", credit })}
+                />
+              )}
+            </View>
+          );
+        })}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function findSavedTitle(title: CatalogResult, entries: readonly MediaEntry[]) {
+  const key = discoverySourceKey(title);
+  return entries.find(
+    (entry) =>
+      (key && discoverySourceKey(entry) === key) ||
+      matchesMdblistEntry(title, entry),
   );
 }
 
@@ -1087,6 +1312,8 @@ export function DiscoveryScreen({
   saved.delete("");
   const openTitle = (title: DiscoveryTitle) =>
     setRoutes((previous) => [...previous, { kind: "preview", title }]);
+  const openCreator = (credit: CreatorCredit) =>
+    setRoutes((previous) => [...previous, { kind: "creator", credit }]);
   const goBack = useCallback(
     () => setRoutes((previous) => previous.slice(0, -1)),
     [],
@@ -1273,16 +1500,25 @@ export function DiscoveryScreen({
                   ])
                 }
               />
-            ) : route.title.type === "Movie" ||
+            ) : route.kind === "creator" ? (
+              <CreatorGrid
+                credit={route.credit}
+                entries={entries}
+                onBack={goBack}
+                onTitle={openTitle}
+              />
+            ) : routes[depth - 1]?.kind === "creator" ||
+              route.title.type === "Movie" ||
               route.title.type === "TV Show" ||
               route.title.type === "Book" ? (
               <CatalogDetailsPreview
                 title={route.title}
-                entries={route.title.type === "Book" ? undefined : entries}
+                entries={entries}
                 saved={saved.get(discoverySourceKey(route.title))}
                 onBack={goBack}
                 onAdd={onAdd}
                 onOpenSaved={onOpenSaved}
+                onCreator={openCreator}
                 onConfigure={
                   route.title.type === "Book" ? undefined : onConfigure
                 }
@@ -1294,6 +1530,7 @@ export function DiscoveryScreen({
                 onBack={goBack}
                 onAdd={onAdd}
                 onOpenSaved={onOpenSaved}
+                onCreator={openCreator}
               />
             )}
           </View>

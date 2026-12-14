@@ -1,4 +1,9 @@
-import type { BookEdition, MediaEntry, MediaType } from "./model";
+import {
+  type BookEdition,
+  type MediaEntry,
+  type MediaType,
+  openLibraryWorkId,
+} from "./model";
 
 export type CatalogScore = {
   source:
@@ -14,6 +19,38 @@ export type CatalogScore = {
   count?: number;
 };
 
+export type CreatorSource =
+  | "openlibrary"
+  | "tenrai-manga"
+  | "tenrai-studio"
+  | "tenrai-director"
+  | "igdb";
+
+export type CreatorCredit = {
+  source: CreatorSource;
+  id: string;
+  name: string;
+  roles: string[];
+};
+
+export function mergeCreatorCredits(credits: CreatorCredit[]) {
+  const merged = new Map<string, CreatorCredit>();
+  for (const credit of credits) {
+    const key = `${credit.source}:${credit.id}`;
+    const previous = merged.get(key);
+    merged.set(
+      key,
+      previous
+        ? {
+            ...previous,
+            roles: [...new Set([...previous.roles, ...credit.roles])],
+          }
+        : credit,
+    );
+  }
+  return [...merged.values()];
+}
+
 // Catalog data stays separate from user-owned status, notes, and memberships.
 export type CatalogResult = {
   id: string;
@@ -21,6 +58,8 @@ export type CatalogResult = {
   provider: string;
   sourceUrl: string;
   imdbId?: string;
+  credits?: CreatorCredit[];
+  creatorWorkRoles?: string[];
   bookLookupIsbn?: string;
   bookEdition?: BookEdition;
   type: MediaType;
@@ -86,4 +125,30 @@ export function matchesMdblistEntry(
       (result.imdbId !== undefined &&
         key === `${result.adapterId}:${result.imdbId}`))
   );
+}
+
+export function discoverySourceKey({
+  type,
+  sourceUrl,
+}: Pick<MediaEntry, "type" | "sourceUrl">) {
+  if (type === "Movie" || type === "TV Show")
+    return movieOrShowSourceKey({ type, sourceUrl });
+  if (type === "Book") {
+    const workId = openLibraryWorkId({ type, sourceUrl });
+    return workId ? `openlibrary:${workId}` : "";
+  }
+  if (type === "Game") {
+    const slug =
+      /^https?:\/\/(?:www\.)?igdb\.com\/games\/([a-z0-9-]+)(?:\/?(?:[?#].*)?)$/i.exec(
+        sourceUrl,
+      )?.[1];
+    return slug ? `igdb:${slug.toLowerCase()}` : "";
+  }
+  const match =
+    /^https?:\/\/(?:www\.)?myanimelist\.net\/(anime|manga)\/([1-9]\d*)(?:[/?#]|$)/i.exec(
+      sourceUrl,
+    );
+  return match && match[1].toLowerCase() === type.toLowerCase()
+    ? `tenrai:${type.toLowerCase()}:${match[2]}`
+    : "";
 }

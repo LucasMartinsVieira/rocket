@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 
 const INDEX_KEY = "rocket-provider-credential-index-v1";
 const BUILT_IN_IDS = ["mdblist", "omdb", "igdb", "anilist"];
+const RETIRED_IDS = ["tmdb"];
 const listeners = new Set<(id: string) => void>();
 
 export function onProviderCredentialChange(listener: (id: string) => void) {
@@ -34,7 +35,7 @@ export async function purgeProviderCredentials() {
   const legacyIds: string[] = rawIndex
     ? (JSON.parse(rawIndex) as Array<{ id: string }>).map((entry) => entry.id)
     : [];
-  const ids = new Set([...BUILT_IN_IDS, ...legacyIds]);
+  const ids = new Set([...BUILT_IN_IDS, ...RETIRED_IDS, ...legacyIds]);
   await Promise.all([...ids].map(deleteProviderCredential));
   await SecureStore.deleteItemAsync(INDEX_KEY);
 }

@@ -76,35 +76,34 @@ export function ProviderIntegrationsScreen() {
   const [editingClientId, setEditingClientId] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const loadCredentials = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const isAvailable =
-        Platform.OS !== "web" && (await isProviderVaultAvailable());
-      setAvailable(isAvailable);
-      if (!isAvailable) return;
-      const pairs = await Promise.all(
-        PROVIDERS.filter((provider) => !provider.keyless).map(
-          async (provider) =>
-            [
-              provider.id,
-              !!(await getProviderCredential(provider.id)),
-            ] as const,
-        ),
-      );
-      const savedIds = pairs
-        .filter(([, configured]) => configured)
-        .map(([id]) => id);
-      setConfiguredIds(savedIds);
-    } catch {
-      setError("Could not read credentials from secure storage.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const loadCredentials = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const isAvailable =
+          Platform.OS !== "web" && (await isProviderVaultAvailable());
+        setAvailable(isAvailable);
+        if (!isAvailable) return;
+        const pairs = await Promise.all(
+          PROVIDERS.filter((provider) => !provider.keyless).map(
+            async (provider) =>
+              [
+                provider.id,
+                !!(await getProviderCredential(provider.id)),
+              ] as const,
+          ),
+        );
+        const savedIds = pairs
+          .filter(([, configured]) => configured)
+          .map(([id]) => id);
+        setConfiguredIds(savedIds);
+      } catch {
+        setError("Could not read credentials from secure storage.");
+      } finally {
+        setLoading(false);
+      }
+    };
     void loadCredentials();
   }, []);
 

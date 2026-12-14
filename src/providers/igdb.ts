@@ -1,8 +1,10 @@
-import type {
-  CatalogAdapter,
-  CatalogResult,
-  CatalogSearch,
-  CatalogSearchPage,
+import {
+  type CatalogAdapter,
+  type CatalogResult,
+  type CatalogSearch,
+  type CatalogSearchPage,
+  type CreatorCredit,
+  mergeCreatorCredits,
 } from "../catalog";
 
 type Credentials = { clientId: string; clientSecret: string };
@@ -35,7 +37,7 @@ export function parseIgdbCredentials(value: string): Credentials {
 }
 
 const fields =
-  "fields name,slug,cover.image_id,first_release_date,involved_companies.developer,involved_companies.company.name,summary,storyline";
+  "fields name,slug,cover.image_id,first_release_date,involved_companies.developer,involved_companies.publisher,involved_companies.company.id,involved_companies.company.name,summary,storyline";
 const scoreFields =
   "rating,rating_count,aggregated_rating,aggregated_rating_count";
 const discoveryFields = `${fields},platforms.name,${scoreFields}`;
@@ -176,6 +178,49 @@ export class IgdbAdapter implements CatalogAdapter {
     return this.normalize(data[0]);
   }
 
+  async companyPage(
+    id: string,
+    role: "Developer" | "Publisher",
+    page: number,
+    signal: AbortSignal,
+  ): Promise<Row> {
+    if (!/^[1-9]\d*$/.test(id)) throw new Error("Invalid IGDB company ID.");
+    const field = role === "Developer" ? "developed" : "published";
+    const revision = this.revision;
+    const companies = await this.request(
+      `fields ${field}; where id = ${id}; limit 1;`,
+      signal,
+      "companies",
+    );
+    if (!companies.length)
+      throw new Error("This company is no longer available on IGDB.");
+    const company = row(companies[0]);
+    const matches = company[field];
+    const ids = Array.isArray(matches)
+      ? [
+          ...new Set(
+            matches.filter((value) => Number.isSafeInteger(value) && value > 0),
+          ),
+        ].sort((a, b) => a - b)
+      : [];
+    const selected = ids.slice(
+      (page - 1) * popularPageSize,
+      page * popularPageSize,
+    );
+    if (revision !== this.revision)
+      throw new Error("IGDB credentials changed. Try again.");
+    const games = selected.length
+      ? await this.request(
+          `${discoveryFields}; where id = (${selected.join(",")}); sort id asc; limit ${selected.length};`,
+          signal,
+        )
+      : [];
+    return {
+      games,
+      nextPage: ids.length > page * popularPageSize ? page + 1 : null,
+    };
+  }
+
   async popularPage(
     page: number,
     signal?: AbortSignal,
@@ -274,7 +319,7 @@ export class IgdbAdapter implements CatalogAdapter {
   private async request(
     body: string,
     signal?: AbortSignal,
-    endpoint: "games" | "popularity_primitives" = "games",
+    endpoint: "games" | "popularity_primitives" | "companies" = "games",
   ): Promise<unknown[]> {
     const startedRevision = this.revision;
     const check = () => {
@@ -441,6 +486,22 @@ export class IgdbAdapter implements CatalogAdapter {
       typeof data.first_release_date === "number"
         ? new Date(data.first_release_date * 1000).getUTCFullYear()
         : 0;
+    const credits = Array.isArray(data.involved_companies)
+      ? data.involved_companies.flatMap<CreatorCredit>((item) => {
+          const { company, developer, publisher } = row(item);
+          const { id, name } = row(company);
+          const roles = [
+            ...(developer === true ? ["Developer"] : []),
+            ...(publisher === true ? ["Publisher"] : []),
+          ];
+          return Number.isSafeInteger(id) &&
+            Number(id) > 0 &&
+            text(name) &&
+            roles.length
+            ? [{ id: String(id), name: text(name), source: "igdb", roles }]
+            : [];
+        })
+      : [];
     const scores = [
       {
         source: "igdb-users",
@@ -473,6 +534,7 @@ export class IgdbAdapter implements CatalogAdapter {
             .filter(Boolean)
             .join(", ")
         : "",
+      ...(credits.length ? { credits: mergeCreatorCredits(credits) } : {}),
       summary: text(data.summary) || text(data.storyline),
       communityScores: scores.flatMap(({ source, value, count }) =>
         typeof value === "number" &&

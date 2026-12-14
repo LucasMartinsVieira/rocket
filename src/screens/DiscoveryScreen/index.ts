@@ -1,1 +1,1 @@
-export { DiscoveryScreen } from "./DiscoveryScreen";
+export { CreatorBrowser, DiscoveryScreen } from "./DiscoveryScreen";

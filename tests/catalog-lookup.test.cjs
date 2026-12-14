@@ -28,14 +28,7 @@ function loadCatalogSearch(catalogAdapters) {
   return exports;
 }
 
-const catalog = {};
-vm.runInNewContext(
-  ts.transpileModule(
-    fs.readFileSync(path.join(__dirname, "../src/catalog.ts"), "utf8"),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS } },
-  ).outputText,
-  { exports: catalog },
-);
+const { catalog } = require("./helpers/catalog-module.cjs");
 
 test("registered movie and game adapters page independently and route previews after a provider failure", async () => {
   const first = {
@@ -161,6 +154,8 @@ test("registered movie and game adapters page independently and route previews a
       "../../components/BookEditionControl": {
         BookEditionControl: "BookEditionControl",
       },
+      "../../components/CreatorCredits": { CreatorCredits: "CreatorCredits" },
+      "../DiscoveryScreen": { CreatorBrowser: "CreatorBrowser" },
       "../../components/CatalogScores": { CatalogScores: scores.render },
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
@@ -304,6 +299,27 @@ test("registered movie and game adapters page independently and route previews a
     scoreText(tree),
     /IGDB external critics\s+76 \/ 100\s+Critic score/,
   );
+  const developer = {
+    name: "Developer",
+    source: "igdb",
+    id: "7",
+    roles: ["Developer"],
+  };
+  nodes(tree)
+    .find((node) => node.type === "CreatorCredits")
+    .props.onCreator(developer);
+  const browser = nodes(ui.render()).find(
+    (node) => node.type === "CreatorBrowser",
+  );
+  assert.equal(browser.props.credit, developer);
+  assert.equal(imported.length, 1);
+  browser.props.onClose();
+  tree = ui.render();
+  assert.equal(
+    nodes(tree).find((node) => node.type === "CreatorBrowser"),
+    undefined,
+  );
+  assert.match(text(tree), /Game synopsis/);
   assert.equal(imported.length, 1);
   byLabel(tree, "Fill Add Title form").props.onPress();
   assert.equal(imported[1].id, finalGame.id);

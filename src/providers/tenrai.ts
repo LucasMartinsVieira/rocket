@@ -1,8 +1,10 @@
-import type {
-  CatalogAdapter,
-  CatalogResult,
-  CatalogSearch,
-  CatalogSearchPage,
+import {
+  type CatalogAdapter,
+  type CatalogResult,
+  type CatalogSearch,
+  type CatalogSearchPage,
+  type CreatorCredit,
+  mergeCreatorCredits,
 } from "../catalog";
 
 type Kind = "anime" | "manga";
@@ -18,6 +20,34 @@ const nameList = (value: unknown): string[] =>
   Array.isArray(value)
     ? [...new Set(value.map((item) => text(row(item).name)).filter(Boolean))]
     : [];
+
+function creditedRoles(credit: Row) {
+  const positions =
+    credit.positions ?? credit.position ?? credit.role ?? credit.roles;
+  const values = Array.isArray(positions) ? positions : [positions];
+  return [
+    ...new Set(
+      values.flatMap((value) => {
+        const label = text(value);
+        if (/^story (?:&|and) art$/i.test(label)) return ["Story", "Art"];
+        if (/^story$/i.test(label)) return ["Story"];
+        if (/^art$/i.test(label)) return ["Art"];
+        return label ? [label] : [];
+      }),
+    ),
+  ];
+}
+
+function creatorCredit(
+  value: unknown,
+  source: CreatorCredit["source"],
+  roles: string[],
+): CreatorCredit[] {
+  const { mal_id: id, name } = row(value);
+  return Number.isSafeInteger(id) && Number(id) > 0 && text(name)
+    ? [{ id: String(id), name: text(name), source, roles }]
+    : [];
+}
 
 export const ANIME_SEASONS = ["winter", "spring", "summer", "fall"] as const;
 export type AnimeSeason = (typeof ANIME_SEASONS)[number];
@@ -205,7 +235,137 @@ export class TenraiAdapter implements CatalogAdapter {
       `${this.kind}/${match[2]}?sfw=true`,
       signal,
     );
-    return this.normalize(data.data);
+    const details = this.normalize(data.data);
+    return {
+      ...details,
+      creatorWorkRoles: result.creatorWorkRoles,
+      credits: mergeCreatorCredits([
+        ...(details.credits ?? []),
+        ...(result.credits ?? []),
+      ]).map((credit) => ({
+        ...credit,
+        roles:
+          credit.roles.length > 1
+            ? credit.roles.filter((role) => role !== "Author")
+            : credit.roles,
+      })),
+    };
+  }
+
+  async mangaAuthorRoles(
+    result: Pick<CatalogResult, "id" | "credits">,
+    signal: AbortSignal,
+  ) {
+    const id = /^tenrai:manga:([1-9]\d*)$/.exec(result.id)?.[1];
+    const authors = result.credits?.filter(
+      (credit) =>
+        credit.source === "tenrai-manga" && credit.roles.includes("Author"),
+    );
+    if (!id || !authors?.length) return [];
+    const matches = await Promise.allSettled(
+      (["Story", "Art"] as const).map(async (role) => {
+        const credits: CreatorCredit[] = [];
+        let page = 1;
+        while (!signal.aborted) {
+          const response = await this.client.request(
+            `people?manga=${id}&author_role=${role.toLowerCase()}&sfw=true&limit=24&page=${page}`,
+            signal,
+          );
+          if (!Array.isArray(response.data)) break;
+          for (const value of response.data) {
+            const author = authors.find(
+              (candidate) => candidate.id === String(row(value).mal_id),
+            );
+            if (author) credits.push({ ...author, roles: [role] });
+          }
+          if (
+            row(response.pagination).has_next_page !== true ||
+            !response.data.length ||
+            credits.length === authors.length
+          )
+            break;
+          page += 1;
+        }
+        return credits;
+      }),
+    );
+    return mergeCreatorCredits(
+      matches.flatMap((match) =>
+        match.status === "fulfilled" ? match.value : [],
+      ),
+    );
+  }
+
+  async directors(result: Pick<CatalogResult, "id">, signal: AbortSignal) {
+    const id = /^tenrai:anime:([1-9]\d*)$/.exec(result.id)?.[1];
+    if (!id) return [];
+    const response = await this.client.request(`anime/${id}/staff`, signal);
+    if (!Array.isArray(response.data))
+      throw new Error("Tenrai returned invalid staff credits.");
+    return mergeCreatorCredits(
+      response.data.flatMap((value) => {
+        const staff = row(value);
+        return creditedRoles(staff).some(
+          (role) => role.toLowerCase() === "director",
+        )
+          ? creatorCredit(staff.person, "tenrai-director", ["Director"])
+          : [];
+      }),
+    );
+  }
+
+  readCreatorPage(
+    response: Row,
+    credit: CreatorCredit,
+    page: number,
+  ): CatalogSearchPage {
+    if (!Array.isArray(response.data))
+      throw new Error("Tenrai returned invalid creator works.");
+    const results = new Map<string, CatalogResult>();
+    for (const value of response.data) {
+      const entry = row(value);
+      const studio = credit.source === "tenrai-studio";
+      const roles = studio ? ["Studio"] : creditedRoles(entry);
+      if (
+        studio &&
+        (!Array.isArray(entry.studios) ||
+          !entry.studios.some((item) => String(row(item).mal_id) === credit.id))
+      )
+        continue;
+      if (
+        credit.source === "tenrai-director" &&
+        !roles.some((role) => role.toLowerCase() === "director")
+      )
+        continue;
+      const result = this.normalize(studio ? entry : entry[this.kind]);
+      const verifiedRoles =
+        credit.source === "tenrai-director" ? ["Director"] : roles;
+      const creatorWorkRoles = [
+        ...new Set([
+          ...(results.get(result.id)?.creatorWorkRoles ?? []),
+          ...verifiedRoles,
+        ]),
+      ];
+      results.set(result.id, {
+        ...result,
+        credits: mergeCreatorCredits([
+          {
+            ...credit,
+            roles: creatorWorkRoles.length ? creatorWorkRoles : ["Author"],
+          },
+          ...(result.credits ?? []),
+        ]),
+        creatorWorkRoles,
+      });
+    }
+    return {
+      results: [...results.values()],
+      nextCursor:
+        credit.source === "tenrai-studio" &&
+        row(response.pagination).has_next_page === true
+          ? String(page + 1)
+          : undefined,
+    };
   }
 
   readDiscoveryPage(response: Row, page: number): TenraiDiscoveryPage {
@@ -249,6 +409,21 @@ export class TenraiAdapter implements CatalogAdapter {
     const date = row(kind === "anime" ? data.aired : data.published);
     const year =
       Number(data.year) || Number(text(date.from).match(/^\d{4}/)?.[0]);
+    const credited = kind === "anime" ? data.studios : data.authors;
+    const credits = Array.isArray(credited)
+      ? mergeCreatorCredits(
+          credited.flatMap((value) => {
+            if (kind === "anime")
+              return creatorCredit(value, "tenrai-studio", ["Studio"]);
+            const roles = creditedRoles(row(value));
+            return creatorCredit(
+              value,
+              "tenrai-manga",
+              roles.length ? roles : ["Author"],
+            );
+          }),
+        )
+      : [];
     const { score } = data;
     return {
       id: `tenrai:${kind}:${id}`,
@@ -260,6 +435,7 @@ export class TenraiAdapter implements CatalogAdapter {
       coverUri: image.startsWith("https://") ? image : "",
       releaseYear: year > 0 && year <= 9999 ? year : null,
       creator: names(kind === "anime" ? data.studios : data.authors),
+      ...(credits.length ? { credits } : {}),
       summary: text(data.synopsis),
       ...(typeof score === "number" && score > 0 && score <= 10
         ? { communityScores: [{ source: "myanimelist", value: score }] }

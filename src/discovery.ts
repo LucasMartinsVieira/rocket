@@ -18,7 +18,7 @@ export type DiscoveryResponse<T> = {
   cached: boolean;
 };
 
-async function loadDiscovery<T>(
+export async function loadDiscovery<T>(
   path: string,
   parse: (response: Record<string, unknown>) => T,
   signal: AbortSignal,

@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { catalog } = require("./helpers/catalog-module.cjs");
 
 function adapter(replies, readKey = async () => credentials) {
   const calls = [];
@@ -14,6 +15,10 @@ function adapter(replies, readKey = async () => credentials) {
   ).outputText;
   vm.runInNewContext(code, {
     exports,
+    require: (name) => {
+      assert.equal(name, "../catalog");
+      return catalog;
+    },
     URLSearchParams,
     AbortController,
     setTimeout,
@@ -506,4 +511,41 @@ test("malformed authentication and API payloads are rejected", async () => {
     adapter([auth, { data: [{}] }]).igdb.search({ query: "Game" }),
     /invalid game/,
   );
+});
+
+test("IGDB uses the selected company's own developed or published IDs", async () => {
+  const creditedGame = {
+    ...game,
+    involved_companies: [
+      { developer: true, company: { id: 1, name: "Rockstar North" } },
+      { publisher: true, company: { id: 2, name: "Rockstar Games" } },
+    ],
+  };
+  const api = adapter([
+    auth,
+    { data: [creditedGame] },
+    { data: [{ id: 2, published: [123] }] },
+    { data: [creditedGame] },
+    {
+      data: [
+        {
+          id: 1,
+          developed: Array.from({ length: 25 }, (_, index) => index + 99),
+        },
+      ],
+    },
+    { data: [creditedGame] },
+  ]);
+  const result = await api.igdb.details(resultFor("igdb:123"));
+  assert.equal(
+    result.credits.map(({ id, roles }) => `${id}:${roles}`).join(","),
+    "1:Developer,2:Publisher",
+  );
+  const signal = new AbortController().signal;
+  await api.igdb.companyPage("2", "Publisher", 1, signal);
+  await api.igdb.companyPage("1", "Developer", 2, signal);
+  assert.equal(api.calls[2].url.pathname, "/v4/companies");
+  assert.match(api.calls[2].options.body, /fields published; where id = 2;/);
+  assert.match(api.calls[4].options.body, /fields developed; where id = 1;/);
+  assert.match(api.calls[5].options.body, /where id = \(123\);/);
 });

@@ -1,8 +1,10 @@
-import type {
-  CatalogAdapter,
-  CatalogResult,
-  CatalogSearch,
-  CatalogSearchPage,
+import {
+  type CatalogAdapter,
+  type CatalogResult,
+  type CatalogSearch,
+  type CatalogSearchPage,
+  type CreatorCredit,
+  mergeCreatorCredits,
 } from "../catalog";
 import type { BookEdition } from "../model";
 
@@ -90,7 +92,8 @@ export type BookEditionPage = {
 
 const pageSize = 10;
 const trendingPageSize = 24;
-const workFields = "key,title,author_name,first_publish_year,cover_i";
+const workFields =
+  "key,title,author_key,author_name,first_publish_year,cover_i";
 
 export class BooksAdapter implements CatalogAdapter {
   readonly id = "books";
@@ -172,6 +175,54 @@ export class BooksAdapter implements CatalogAdapter {
     };
   }
 
+  authorPage(id: string, page: number, signal: AbortSignal) {
+    if (!/^OL\d+A$/.test(id))
+      throw new Error("Invalid Open Library author ID.");
+    return this.request(
+      `https://openlibrary.org/authors/${id}/works.json?limit=24&offset=${(page - 1) * 24}`,
+      signal,
+    );
+  }
+
+  readAuthorPage(
+    data: Row,
+    author: CreatorCredit,
+    page: number,
+  ): CatalogSearchPage {
+    if (!Array.isArray(data.entries))
+      throw new Error("Open Library returned an invalid author works page.");
+    const results = data.entries.flatMap((entry) => {
+      const work = object(entry);
+      if (!/^\/works\/OL\d+W$/.test(text(work.key)) || !text(work.title))
+        return [];
+      return [
+        {
+          ...this.openLibraryResult({
+            ...work,
+            first_publish_year: work.first_publish_date,
+            cover_i: Array.isArray(work.covers)
+              ? work.covers.find((id) => cover(id))
+              : undefined,
+          }),
+          creator: author.name,
+          credits: [author],
+          summary: description(work.description),
+        },
+      ];
+    });
+    const offset = (page - 1) * 24 + data.entries.length;
+    return {
+      results,
+      nextCursor:
+        data.entries.length &&
+        (typeof data.size === "number"
+          ? offset < data.size
+          : Boolean(object(data.links).next))
+          ? String(page + 1)
+          : undefined,
+    };
+  }
+
   async details(
     result: CatalogResult,
     signal?: AbortSignal,
@@ -183,9 +234,44 @@ export class BooksAdapter implements CatalogAdapter {
       `https://openlibrary.org/works/${match[1]}.json`,
       signal,
     );
+    const known = new Map(result.credits?.map((credit) => [credit.id, credit]));
+    const keys = Array.isArray(data.authors)
+      ? [
+          ...new Set(
+            data.authors.flatMap((value) => {
+              const key = text(
+                object(object(value).author).key || object(value).key,
+              );
+              const id = /^\/authors\/(OL\d+A)$/.exec(key)?.[1];
+              return id ? [id] : [];
+            }),
+          ),
+        ]
+      : [];
+    const authors = await Promise.all(
+      keys.map(async (id) => {
+        const existing = known.get(id);
+        if (existing) return existing;
+        const author = await this.request(
+          `https://openlibrary.org/authors/${id}.json`,
+          signal,
+        ).catch(() => null);
+        const name = text(author?.name);
+        return name
+          ? { id, name, source: "openlibrary" as const, roles: ["Author"] }
+          : undefined;
+      }),
+    );
+    const credits = authors.filter((credit) => credit !== undefined);
     return {
       ...result,
-      summary: description(data.description),
+      credits: credits.length ? credits : result.credits,
+      creator:
+        credits.length && (credits.length === keys.length || !result.creator)
+          ? credits.map(({ name }) => name).join(", ")
+          : result.creator,
+      releaseYear: result.releaseYear ?? year(data.first_publish_date),
+      summary: description(data.description) || result.summary,
       coverUri:
         result.coverUri ||
         cover(Array.isArray(data.covers) ? data.covers[0] : null),
@@ -359,6 +445,18 @@ export class BooksAdapter implements CatalogAdapter {
     const id = text(row.key).replace(/^\/works\//, "");
     if (!/^OL\d+W$/.test(id) || !text(row.title))
       throw new Error("Open Library returned an invalid book.");
+    const authorNames = Array.isArray(row.author_name) ? row.author_name : [];
+    const credits: CreatorCredit[] =
+      Array.isArray(row.author_key) &&
+      row.author_key.length === authorNames.length
+        ? row.author_key.flatMap((key, index) => {
+            const id = text(key).replace(/^\/authors\//, "");
+            const name = text(authorNames[index]);
+            return /^OL\d+A$/.test(id) && name
+              ? [{ source: "openlibrary", id, name, roles: ["Author"] }]
+              : [];
+          })
+        : [];
     const { ratings_average: average, ratings_count: count } = row;
     return {
       id: `openlibrary:${id}`,
@@ -368,6 +466,7 @@ export class BooksAdapter implements CatalogAdapter {
       type: "Book",
       title: text(row.title),
       creator: names(row.author_name),
+      ...(credits.length ? { credits: mergeCreatorCredits(credits) } : {}),
       releaseYear: year(row.first_publish_year),
       coverUri: cover(row.cover_i),
       summary: "",

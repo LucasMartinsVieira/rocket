@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { catalog } = require("./helpers/catalog-module.cjs");
 const { mount, nodes, text } = require("./helpers/native-ui.cjs");
 
 function load(file, dependencies) {
@@ -23,7 +24,10 @@ function load(file, dependencies) {
 }
 
 test("the registry clears its IGDB adapter after SecureStore updates, removal, and purge", async () => {
-  const storage = new Map([["rocket-provider-omdb", "movie-key"]]);
+  const storage = new Map([
+    ["rocket-provider-omdb", "movie-key"],
+    ["rocket-provider-tmdb", "retired-token"],
+  ]);
   const vault = load("providerCredentials.ts", {
     "expo-secure-store": {
       getItemAsync: async (key) => storage.get(key) ?? null,
@@ -34,7 +38,7 @@ test("the registry clears its IGDB adapter after SecureStore updates, removal, a
   const invalidatedWith = [];
   const { catalogAdapters } = load("providers/registry.ts", {
     "../providerCredentials": vault,
-    "./books": load("providers/books.ts", {}),
+    "./books": load("providers/books.ts", { "../catalog": catalog }),
     "./mdblist": {
       MdblistAdapter: class {
         constructor(readKey) {
@@ -42,7 +46,7 @@ test("the registry clears its IGDB adapter after SecureStore updates, removal, a
         }
       },
     },
-    "./tenrai": load("providers/tenrai.ts", {}),
+    "./tenrai": load("providers/tenrai.ts", { "../catalog": catalog }),
     "./igdb": {
       IgdbAdapter: class {
         id = "igdb";

@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { catalog } = require("./helpers/catalog-module.cjs");
 
 function adapter(replies) {
   const calls = [];
@@ -14,6 +15,10 @@ function adapter(replies) {
   ).outputText;
   vm.runInNewContext(code, {
     exports,
+    require: (name) => {
+      assert.equal(name, "../catalog");
+      return catalog;
+    },
     URLSearchParams,
     AbortController,
     setTimeout,
@@ -353,4 +358,54 @@ test("edition details read the edition description and preserve available indexe
   assert.equal(details.summary, "Resumo da edição.");
   assert.equal(details.title, "Título");
   assert.match(details.coverUri, /999-M\.jpg/);
+});
+
+test("Open Library uses distinct author IDs for identical names and paginates works", async () => {
+  const workData = {
+    key: "/works/OL123W",
+    title: "Book title",
+    covers: [-1, 123],
+  };
+  const { books, calls } = adapter([
+    {
+      docs: [
+        {
+          ...work,
+          author_name: ["Same name", "Same name"],
+          author_key: ["OL1A", "OL2A"],
+        },
+      ],
+    },
+    {
+      entries: Array.from({ length: 24 }, (_, index) => ({
+        ...workData,
+        key: `/works/OL${index + 1}W`,
+      })),
+      size: 25,
+    },
+    { entries: [workData], size: 25 },
+  ]);
+  const {
+    results: [result],
+  } = await books.search({ query: "Book title" });
+  assert.equal(result.credits.length, 2);
+  assert.equal(result.credits[0].name, result.credits[1].name);
+  assert.equal(result.credits[1].id, "OL2A");
+  const author = result.credits[1];
+  const signal = new AbortController().signal;
+  const first = books.readAuthorPage(
+    await books.authorPage(author.id, 1, signal),
+    author,
+    1,
+  );
+  const second = books.readAuthorPage(
+    await books.authorPage(author.id, Number(first.nextCursor), signal),
+    author,
+    2,
+  );
+  assert.equal(calls[1].pathname, "/authors/OL2A/works.json");
+  assert.equal(calls[2].searchParams.get("offset"), "24");
+  assert.equal(second.results[0].id, "openlibrary:OL123W");
+  assert.match(second.results[0].coverUri, /\/123-M.jpg/);
+  assert.equal(second.nextCursor, undefined);
 });

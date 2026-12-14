@@ -13,7 +13,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { type CatalogResult, matchesMdblistEntry } from "../../catalog";
+import {
+  type CatalogResult,
+  type CreatorCredit,
+  matchesMdblistEntry,
+} from "../../catalog";
 import {
   type CatalogFilter,
   type CatalogSearchSession,
@@ -23,6 +27,7 @@ import {
 } from "../../catalogSearch";
 import { BookEditionControl } from "../../components/BookEditionControl";
 import { CatalogScores } from "../../components/CatalogScores";
+import { CreatorCredits } from "../../components/CreatorCredits";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { actionStyles } from "../../components/shared/actions.styles";
@@ -35,6 +40,7 @@ import {
   openLibraryWorkId,
 } from "../../model";
 import { palette } from "../../theme";
+import { CreatorBrowser } from "../DiscoveryScreen";
 import { styles } from "./styles";
 
 const filters = [
@@ -66,6 +72,7 @@ export function LookupImportScreen({
   onClose,
   onImport,
 }: Props) {
+  const [creator, setCreator] = useState<CreatorCredit>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const [queryAttempted, setQueryAttempted] = useState(false);
@@ -341,11 +348,10 @@ export function LookupImportScreen({
                               : "Already in your library"}
                           </Text>
                         ) : null}
-                        {selected.creator ? (
-                          <Text style={styles.lookupIntroCopy}>
-                            {selected.creator}
-                          </Text>
-                        ) : null}
+                        <CreatorCredits
+                          title={selected}
+                          onCreator={setCreator}
+                        />
                         {seasonCount ? (
                           <Text style={styles.lookupIntroCopy}>
                             {seasonCount}
@@ -482,6 +488,17 @@ export function LookupImportScreen({
             </Pressable>
           </View>
         </KeyboardAvoidingView>
+        {visible && creator ? (
+          <CreatorBrowser
+            credit={creator}
+            entries={entries.filter(({ id }) => id !== editingEntryId)}
+            onClose={() => setCreator(undefined)}
+            onAdd={(result) => {
+              setCreator(undefined);
+              onImport(result);
+            }}
+          />
+        ) : null}
       </SafeAreaView>
     </Modal>
   );

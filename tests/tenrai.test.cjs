@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { catalog } = require("./helpers/catalog-module.cjs");
 
 function adapter(replies) {
   const calls = [];
@@ -14,6 +15,10 @@ function adapter(replies) {
   ).outputText;
   vm.runInNewContext(code, {
     exports,
+    require: (name) => {
+      assert.equal(name, "../catalog");
+      return catalog;
+    },
     URLSearchParams,
     AbortController,
     setTimeout,
@@ -369,4 +374,108 @@ test("wrong routes, kinds, and cursors are rejected before fetching", async () =
     /Invalid Tenrai/,
   );
   assert.equal(api.calls.length, 0);
+});
+
+test("Tenrai combines manga roles by work and verifies studio and director credits", async () => {
+  const api = adapter([
+    {
+      data: [
+        {
+          person: { mal_id: 2, name: "Same" },
+          positions: ["Episode Director"],
+        },
+        {
+          person: { mal_id: 3, name: "Same" },
+          positions: ["Director", "Storyboard"],
+        },
+      ],
+    },
+  ]);
+  const [director] = await api.anime.directors(
+    { id: "tenrai:anime:1" },
+    new AbortController().signal,
+  );
+  assert.equal(api.calls[0].url.pathname, "/v1/anime/1/staff");
+  assert.equal(director.id, "3");
+  assert.equal(
+    api.anime
+      .readCreatorPage(
+        {
+          data: [
+            { anime, position: "Episode Director" },
+            { anime: { ...anime, mal_id: 4 }, position: "Director" },
+          ],
+        },
+        director,
+        1,
+      )
+      .results.map(({ id }) => id)
+      .join(","),
+    "tenrai:anime:4",
+  );
+
+  const studio = {
+    id: "5",
+    source: "tenrai-studio",
+    name: "Studio",
+    roles: ["Studio"],
+  };
+  const studios = api.anime.readCreatorPage(
+    {
+      data: [
+        { ...anime, producers: [{ mal_id: 5 }] },
+        { ...anime, mal_id: 2, studios: [{ mal_id: 5, name: "Studio" }] },
+      ],
+      pagination: { has_next_page: true },
+    },
+    studio,
+    1,
+  );
+  assert.equal(studios.results.map(({ id }) => id).join(","), "tenrai:anime:2");
+  assert.equal(studios.nextCursor, "2");
+
+  const author = {
+    id: "5",
+    source: "tenrai-manga",
+    name: "Author",
+    roles: ["Author"],
+  };
+  const works = api.manga.readCreatorPage(
+    {
+      data: [
+        { manga, position: "Story" },
+        { manga, position: "Art" },
+      ],
+    },
+    author,
+    1,
+  ).results;
+  assert.equal(works.length, 1);
+  assert.equal(works[0].creatorWorkRoles.join(","), "Story,Art");
+});
+
+test("Tenrai resolves missing manga roles for the credited person, including overlapping credits", async () => {
+  const api = adapter([
+    {
+      data: [
+        { mal_id: 5, name: "Author" },
+        { mal_id: 99, name: "Author" },
+      ],
+    },
+    { data: [{ mal_id: 5, name: "Author" }] },
+  ]);
+  const author = {
+    id: "5",
+    source: "tenrai-manga",
+    name: "Author",
+    roles: ["Author"],
+  };
+  const credits = await api.manga.mangaAuthorRoles(
+    { id: "tenrai:manga:1", credits: [author] },
+    new AbortController().signal,
+  );
+  assert.equal(credits.length, 1);
+  assert.equal(credits[0].id, "5");
+  assert.equal(credits[0].roles.join(","), "Story,Art");
+  assert.equal(api.calls[0].url.searchParams.get("manga"), "1");
 });
