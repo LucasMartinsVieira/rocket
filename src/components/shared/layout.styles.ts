@@ -1,6 +1,19 @@
 import { StyleSheet } from "react-native";
 import { FONT_SIZES, FONT_WEIGHTS, palette, SPACING } from "../../theme";
 
+const minimumWideCoverWidth = 160;
+const coverGap = SPACING.lg;
+
+export function getWideCoverGrid(windowWidth: number) {
+  const contentWidth = Math.max(0, windowWidth - 2 * SPACING.lg);
+  const columns = Math.max(
+    1,
+    Math.floor((contentWidth + coverGap) / (minimumWideCoverWidth + coverGap)),
+  );
+  const cardWidth = (contentWidth - (columns - 1) * coverGap) / columns;
+  return { columns, cardWidth };
+}
+
 export const layoutStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
   chipRail: {
@@ -12,7 +25,7 @@ export const layoutStyles = StyleSheet.create({
   },
   horizontalFilterRail: { flexGrow: 0, flexShrink: 0, height: 52 },
   fill: { flex: 1 },
-  wideGrid: { justifyContent: "flex-start", columnGap: SPACING.lg },
+  wideGrid: { justifyContent: "flex-start", columnGap: coverGap },
   emptyTitle: {
     color: palette.ink,
     fontSize: FONT_SIZES.body,

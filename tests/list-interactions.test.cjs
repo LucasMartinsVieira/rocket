@@ -34,7 +34,6 @@ function load(file, reducedMotion = false) {
       Cover: "Cover",
       MediaCard: "MediaCard",
       MediaRow: "MediaRow",
-      WIDE_MEDIA_CARD_WIDTH: 190,
     },
     "../../components/MediaTypeFilter": { MediaTypeFilter: "MediaTypeFilter" },
   };
@@ -79,6 +78,7 @@ test("library delegates rendering to FlatList without limiting available titles"
   for (const [layout, width, columns, cellType] of [
     ["covers", 400, 2, "MediaCard"],
     ["covers", 840, 4, "MediaCard"],
+    ["covers", 1280, 7, "MediaCard"],
     ["table", 840, 1, "MediaRow"],
   ]) {
     const tree = nodes(
@@ -97,11 +97,15 @@ test("library delegates rendering to FlatList without limiting available titles"
     const cell = list.renderItem({ item: last });
     assert.equal(cell.type, cellType);
     assert.equal(cell.props.entry, last);
+    if (layout === "covers" && width >= 720) {
+      const rowWidth = columns * cell.props.width + (columns - 1) * 16;
+      assert.ok(Math.abs(rowWidth - (width - 32)) < 0.001);
+    }
     cell.props.onPress();
     cell.props.onLongPress();
   }
-  assert.deepEqual(opened, [last, last, last]);
-  assert.deepEqual(actions, [last, last, last]);
+  assert.deepEqual(opened, [last, last, last, last]);
+  assert.deepEqual(actions, [last, last, last, last]);
 });
 
 test("library skeleton uses responsive poster slots without actionable controls", () => {
@@ -109,6 +113,7 @@ test("library skeleton uses responsive poster slots without actionable controls"
   for (const [width, wide, posterCount] of [
     [400, false, 4],
     [840, true, 8],
+    [1280, true, 14],
   ]) {
     const tree = nodes(LibrarySkeleton({ width, wide }));
     assert.equal(

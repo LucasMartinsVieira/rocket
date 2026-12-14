@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  Image,
-  Pressable,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import {
   type MediaEntry,
@@ -18,7 +11,7 @@ import { palette } from "../../theme";
 import { Icon, type IconName, MEDIA_TYPE_ICONS } from "../Icon";
 import { formStyles } from "../shared/form.styles";
 import { mediaStyles } from "../shared/mediaPresentation.styles";
-import { styles, WIDE_MEDIA_CARD_WIDTH } from "./styles";
+import { styles } from "./styles";
 
 export function statusColor(status: MediaStatus) {
   const colors: Record<MediaStatus, string> = {
@@ -214,16 +207,14 @@ export function MediaCard({
   entry,
   onPress,
   onLongPress,
-  wide = false,
+  width,
 }: {
   entry: MediaEntry;
   onPress: () => void;
   onLongPress?: () => void;
-  wide?: boolean;
+  width?: number;
 }) {
-  const { width: screenWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
-  const cardWidth = wide ? WIDE_MEDIA_CARD_WIDTH : (screenWidth - 32) * 0.483;
   return (
     <Pressable
       onPress={onPress}
@@ -240,14 +231,14 @@ export function MediaCard({
       }}
       style={({ pressed }) => [
         styles.mediaCard,
-        wide && styles.wideCard,
+        width !== undefined && { width },
         pressed && mediaStyles.entryPressed,
         pressed && !reducedMotion && mediaStyles.entryPressedMotion,
       ]}
       accessibilityRole="button"
       accessibilityLabel={`${entry.title}, ${entry.type}${entry.releaseYear ? `, ${entry.releaseYear}` : ""}, ${entry.status}`}
     >
-      <View style={[styles.mediaCover, { height: cardWidth * 1.5 }]}>
+      <View style={styles.mediaCover}>
         <Cover uri={entry.coverUri} type={entry.type} title={entry.title} />
       </View>
       <View style={styles.mediaCaption}>

@@ -21,15 +21,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "../../components/Icon";
 import { ListAccentPicker } from "../../components/ListAccentPicker";
 import { ListIconPicker } from "../../components/ListIconPicker";
-import {
-  Cover,
-  statusColor,
-  WIDE_MEDIA_CARD_WIDTH,
-} from "../../components/MediaUI";
+import { Cover, statusColor } from "../../components/MediaUI";
 import { actionStyles } from "../../components/shared/actions.styles";
 import { dialogStyles } from "../../components/shared/dialog.styles";
 import { formStyles } from "../../components/shared/form.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
+import {
+  getWideCoverGrid,
+  layoutStyles,
+} from "../../components/shared/layout.styles";
 import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
 import {
   type CustomList,
@@ -39,7 +38,7 @@ import {
   type MediaEntry,
   type MediaType,
 } from "../../model";
-import { palette, SPACING } from "../../theme";
+import { palette } from "../../theme";
 import { pickerStyles } from "../shared/listEntryPicker.styles";
 import { styles } from "./styles";
 
@@ -155,19 +154,8 @@ export function ListViewScreen({
     );
   }, [allEntries, pickerSearch, list.type]);
   const covers = layout === "covers";
-  const columns = !covers
-    ? 1
-    : wide
-      ? Math.max(
-          1,
-          Math.floor(
-            (width - SPACING.lg) / (WIDE_MEDIA_CARD_WIDTH + SPACING.lg),
-          ),
-        )
-      : 2;
-  const cardWidth = wide
-    ? WIDE_MEDIA_CARD_WIDTH
-    : Math.max(0, (width - 44) / 2);
+  const wideGrid = wide ? getWideCoverGrid(width) : undefined;
+  const columns = covers ? (wideGrid?.columns ?? 2) : 1;
   const columnStyle = wide ? layoutStyles.wideGrid : styles.listViewGridRow;
   const reorderScrollGesture = useMemo(() => Gesture.Native(), []);
   const reorderGestures = useMemo(() => {
@@ -564,7 +552,10 @@ export function ListViewScreen({
         renderItem={({ item: entry, index }) =>
           covers ? (
             <View
-              style={[styles.listViewGridItem, wide && { width: cardWidth }]}
+              style={[
+                styles.listViewGridItem,
+                wideGrid && { width: wideGrid.cardWidth },
+              ]}
             >
               <View
                 style={[
@@ -575,9 +566,7 @@ export function ListViewScreen({
                     mediaStyles.entryPressedMotion,
                 ]}
               >
-                <View
-                  style={[styles.listViewPoster, { height: cardWidth * 1.5 }]}
-                >
+                <View style={styles.listViewPoster}>
                   <Pressable
                     {...entryPressProps(entry)}
                     style={styles.listViewPosterPress}

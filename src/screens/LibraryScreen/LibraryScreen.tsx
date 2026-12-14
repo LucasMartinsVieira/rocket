@@ -13,16 +13,18 @@ import {
   MediaRow,
   StatusChip,
   ToggleButton,
-  WIDE_MEDIA_CARD_WIDTH,
 } from "../../components/MediaUI";
-import { layoutStyles } from "../../components/shared/layout.styles";
+import {
+  getWideCoverGrid,
+  layoutStyles,
+} from "../../components/shared/layout.styles";
 import {
   type MediaEntry,
   type MediaStatus,
   type MediaType,
   STATUSES,
 } from "../../model";
-import { palette, SPACING } from "../../theme";
+import { palette } from "../../theme";
 import { styles } from "./styles";
 
 type Layout = "covers" | "table";
@@ -77,16 +79,8 @@ export function LibraryScreen({
   onShowActions,
 }: Props) {
   const covers = layout === "covers";
-  const columns = !covers
-    ? 1
-    : wide
-      ? Math.max(
-          1,
-          Math.floor(
-            (width - SPACING.lg) / (WIDE_MEDIA_CARD_WIDTH + SPACING.lg),
-          ),
-        )
-      : 2;
+  const wideGrid = wide ? getWideCoverGrid(width) : undefined;
+  const columns = covers ? (wideGrid?.columns ?? 2) : 1;
   const columnStyle = wide ? layoutStyles.wideGrid : styles.cardRow;
 
   return (
@@ -171,7 +165,7 @@ export function LibraryScreen({
           covers ? (
             <MediaCard
               entry={item}
-              wide={wide}
+              width={wideGrid?.cardWidth}
               onPress={() => onOpen(item)}
               onLongPress={() => onShowActions(item)}
             />

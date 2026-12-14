@@ -1,7 +1,8 @@
 import { Text, View } from "react-native";
-import { WIDE_MEDIA_CARD_WIDTH } from "../../components/MediaUI";
-import { layoutStyles } from "../../components/shared/layout.styles";
-import { SPACING } from "../../theme";
+import {
+  getWideCoverGrid,
+  layoutStyles,
+} from "../../components/shared/layout.styles";
 import { skeletonStyles, styles } from "./styles";
 
 const TYPE_CHIP_WIDTHS = [48, 72, 76, 78, 68];
@@ -24,12 +25,8 @@ export function LibrarySkeleton({
   wide: boolean;
   width: number;
 }) {
-  const columns = wide
-    ? Math.max(
-        1,
-        Math.floor((width - SPACING.lg) / (WIDE_MEDIA_CARD_WIDTH + SPACING.lg)),
-      )
-    : 2;
+  const wideGrid = wide ? getWideCoverGrid(width) : undefined;
+  const columns = wideGrid?.columns ?? 2;
   const slots = Array.from({ length: columns }, (_, index) => `slot-${index}`);
 
   return (
@@ -62,7 +59,7 @@ export function LibrarySkeleton({
                 key={slot}
                 style={[
                   skeletonStyles.card,
-                  wide && { width: WIDE_MEDIA_CARD_WIDTH },
+                  wideGrid && { width: wideGrid.cardWidth },
                 ]}
               >
                 <View style={skeletonStyles.poster} />
