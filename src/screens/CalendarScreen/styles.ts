@@ -1,0 +1,107 @@
+import { StyleSheet } from "react-native";
+import {
+  BORDER_RADIUS,
+  FONT_SIZES,
+  FONT_WEIGHTS,
+  palette,
+  SPACING,
+} from "../../theme";
+
+export const styles = StyleSheet.create({
+  header: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  title: {
+    flex: 1,
+    color: palette.ink,
+    fontSize: FONT_SIZES.heading,
+    fontWeight: FONT_WEIGHTS.semibold,
+  },
+  todayText: {
+    color: palette.violetText,
+    fontSize: FONT_SIZES.body,
+    fontWeight: FONT_WEIGHTS.semibold,
+  },
+  body: { paddingTop: SPACING.md, paddingBottom: SPACING.xl },
+  agendaHeader: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: SPACING.sm,
+    marginTop: SPACING.lg,
+    borderTopWidth: 1,
+    borderTopColor: palette.line,
+    paddingTop: SPACING.lg,
+    paddingHorizontal: SPACING.lg,
+  },
+  planButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: SPACING.sm,
+    gap: SPACING.xs,
+    borderRadius: BORDER_RADIUS.pill,
+  },
+  planButtonText: {
+    color: palette.violetText,
+    fontSize: FONT_SIZES.small,
+    fontWeight: FONT_WEIGHTS.semibold,
+  },
+  pickerContext: {
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.md,
+    gap: SPACING.sm,
+  },
+  pickerDate: {
+    color: palette.muted,
+    fontSize: FONT_SIZES.small,
+  },
+  heading: {
+    flexShrink: 1,
+    color: palette.ink,
+    fontSize: FONT_SIZES.heading,
+    fontWeight: FONT_WEIGHTS.semibold,
+  },
+  empty: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    color: palette.faint,
+    fontSize: FONT_SIZES.body,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingEnd: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.line,
+  },
+  openTitle: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+  },
+  pressed: { backgroundColor: palette.surface },
+  cover: {
+    width: 44,
+    height: 66,
+    overflow: "hidden",
+    borderRadius: BORDER_RADIUS.sm,
+  },
+  itemText: { flex: 1, gap: SPACING.xxs },
+  itemTitle: {
+    color: palette.ink,
+    fontSize: FONT_SIZES.body,
+    fontWeight: FONT_WEIGHTS.medium,
+  },
+  metadata: { color: palette.muted, fontSize: FONT_SIZES.small },
+  label: { color: palette.faint, fontSize: FONT_SIZES.small },
+});

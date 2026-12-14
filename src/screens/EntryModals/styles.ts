@@ -8,6 +8,15 @@ import {
 } from "../../theme";
 
 export const styles = StyleSheet.create({
+  planRow: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.line,
+  },
   ratingDetail: { alignItems: "center", marginTop: SPACING.md },
   lookupEntryButton: {
     minHeight: 66,

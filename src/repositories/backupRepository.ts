@@ -1,6 +1,6 @@
 import { BACKUP_VERSION, type LibraryBackup, validateBackup } from "../backup";
 import { getDatabase } from "../database";
-import type { CustomList, JournalEntry } from "../model";
+import type { CalendarPlan, CustomList, JournalEntry } from "../model";
 import { type EntryRow, toEntry } from "./entryRow";
 
 async function exportLibraryBackup(): Promise<LibraryBackup> {
@@ -20,6 +20,9 @@ async function exportLibraryBackup(): Promise<LibraryBackup> {
     const journals = await txn.getAllAsync<JournalEntry>(
       "SELECT id, media_id AS mediaId, body, created_at AS createdAt FROM journal_entries ORDER BY created_at DESC, rowid",
     );
+    const plans = await txn.getAllAsync<CalendarPlan>(
+      "SELECT id, media_id AS mediaId, day, label FROM calendar_plans ORDER BY day, id",
+    );
     const order = new Map<string, string[]>();
     for (const link of links) {
       const entryIds = order.get(link.list_id);
@@ -36,6 +39,7 @@ async function exportLibraryBackup(): Promise<LibraryBackup> {
         entryIds: order.get(list.id) ?? [],
       })),
       journals,
+      plans,
     });
   });
   if (!backup) throw new Error("Could not read the library snapshot.");
@@ -51,6 +55,7 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
     await txn.execAsync(`
       DELETE FROM entry_lists;
       DELETE FROM journal_entries;
+      DELETE FROM calendar_plans;
       DELETE FROM custom_lists;
       DELETE FROM media_entries;
     `);
@@ -108,6 +113,15 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
         journal.mediaId,
         journal.body,
         journal.createdAt,
+      );
+    }
+    for (const plan of backup.plans) {
+      await txn.runAsync(
+        "INSERT INTO calendar_plans (id, media_id, day, label) VALUES (?, ?, ?, ?)",
+        plan.id,
+        plan.mediaId,
+        plan.day,
+        plan.label,
       );
     }
     if (await txn.getFirstAsync("PRAGMA foreign_key_check")) {

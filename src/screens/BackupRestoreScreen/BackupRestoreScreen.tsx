@@ -58,6 +58,12 @@ const metrics = [
     icon: "notebookPen",
   },
   {
+    key: "plans",
+    label: "Calendar plans",
+    detail: "All-day plans linked to titles",
+    icon: "calendar",
+  },
+  {
     key: "ratings",
     label: "Rated titles",
     detail: "Your personal star ratings",
@@ -410,8 +416,8 @@ export function BackupRestoreScreen({
                 icon="folderUp"
               />
               <Text style={styles.backupCopy}>
-                Save titles, ratings, notes, journals, and custom list order in
-                a portable JSON file.
+                Save titles, ratings, notes, journals, calendar plans, and
+                custom list order in a portable JSON file.
               </Text>
               <Button
                 label="Export backup file"
@@ -475,6 +481,11 @@ export function BackupRestoreScreen({
                     "notebookPen",
                     "Journals & Ratings",
                     "Dated entries, Private Notes, and Stars",
+                  ],
+                  [
+                    "calendar",
+                    "Calendar plans",
+                    "Dates and optional plan labels",
                   ],
                   [
                     "shield",
@@ -590,8 +601,8 @@ export function BackupRestoreScreen({
               </View>
             </View>
             <Text style={styles.backupCopy}>
-              Rocket is restoring titles, lists, and journal entries. Please
-              keep the app open.
+              Rocket is restoring your library and calendar plans. Please keep
+              the app open.
             </Text>
             <FileCard name={state.file.name} detail="Source backup · JSON" />
             <Note
@@ -608,18 +619,22 @@ export function BackupRestoreScreen({
                 Library restored
               </Text>
               <Text style={[styles.backupCopy, styles.backupCentered]}>
-                Your titles, lists, and journals are ready offline.
+                Your library and calendar plans are ready offline.
               </Text>
             </View>
-            {metrics.slice(0, 3).map(({ key, label, icon }) => (
-              <View key={key} style={[styles.backupRow, styles.backupInset]}>
-                <Icon name={icon} size={18} color={palette.violetText} />
-                <Text style={[styles.backupLabel, styles.backupFlexible]}>
-                  {label} restored
-                </Text>
-                <Text style={styles.backupHeading}>{number(counts[key])}</Text>
-              </View>
-            ))}
+            {metrics
+              .filter(({ key }) => key !== "ratings")
+              .map(({ key, label, icon }) => (
+                <View key={key} style={[styles.backupRow, styles.backupInset]}>
+                  <Icon name={icon} size={18} color={palette.violetText} />
+                  <Text style={[styles.backupLabel, styles.backupFlexible]}>
+                    {label} restored
+                  </Text>
+                  <Text style={styles.backupHeading}>
+                    {number(counts[key])}
+                  </Text>
+                </View>
+              ))}
             <Button
               label="Back to library"
               icon="chevronRight"
@@ -715,21 +730,23 @@ export function BackupRestoreScreen({
                 detail={`${dateLabel(snapshot.backup.exportedAt)} · ${number(Math.max(1, Math.ceil(snapshot.bytes / 1024)))} KB · Rocket JSON`}
               />
               <View style={styles.backupMetricsStrip}>
-                {metrics.slice(0, 3).map(({ key, label }) => (
-                  <View key={key} style={styles.backupSmallMetric}>
-                    <Text style={styles.backupHeading}>
-                      {number(exportCounts[key])}
-                    </Text>
-                    <Text style={[styles.backupMeta, styles.backupCentered]}>
-                      {label}
-                    </Text>
-                  </View>
-                ))}
+                {metrics
+                  .filter(({ key }) => key !== "ratings")
+                  .map(({ key, label }) => (
+                    <View key={key} style={styles.backupSmallMetric}>
+                      <Text style={styles.backupHeading}>
+                        {number(exportCounts[key])}
+                      </Text>
+                      <Text style={[styles.backupMeta, styles.backupCentered]}>
+                        {label}
+                      </Text>
+                    </View>
+                  ))}
               </View>
               <Note
                 icon="lockOpen"
                 tone="amber"
-                message="This file is not encrypted. It contains your private notes and journal entries. Provider credentials are not included."
+                message="This file is not encrypted. It contains your private notes, journal entries, and calendar plans. Provider credentials are not included."
               />
               <Note
                 icon="image"
@@ -800,7 +817,7 @@ export function BackupRestoreScreen({
               </Text>
               <Text style={styles.backupCopy}>
                 {occupied
-                  ? "Your current titles, lists, notes, and journal entries will be replaced. "
+                  ? "Your current titles, lists, notes, journal entries, and calendar plans will be replaced. "
                   : "This imports the backup into your empty library. "}
                 Provider credentials on this device will stay unchanged.
               </Text>

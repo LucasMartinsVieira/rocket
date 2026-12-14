@@ -6,7 +6,7 @@ title: Backup and restore
 
 # Backup and restore
 
-Rocket can export a readable JSON copy of your library. Use it before changing devices or reinstalling the app. **Backups are unencrypted and can contain private notes and journals. Keep them somewhere private.**
+Rocket can export a readable JSON copy of your library. Use it before changing devices or reinstalling the app. **Backups are unencrypted and can contain private notes, journals, and calendar plans. Keep them somewhere private.**
 
 ## Export a backup
 
@@ -14,7 +14,7 @@ Rocket can export a readable JSON copy of your library. Use it before changing d
 2. Tap **Export backup file**.
 3. Choose **Save backup file** if available, or open the device's share sheet with **Share file** (sometimes labeled **Save or share file**).
 
-Backups include titles, personal dates, ratings, notes, journal entries, list memberships and order, and cover URLs. They don't include provider credentials, access tokens, app settings, or image files. Remote covers may still need an internet connection after restore.
+Backups include titles, personal dates, ratings, notes, journal entries, calendar plans, list memberships and order, and cover URLs. They don't include provider credentials, access tokens, app settings, or image files. Remote covers may still need an internet connection after restore.
 
 ## Restore a backup
 

@@ -108,7 +108,7 @@ export function DeleteConfirmationDialog({
         </Text>
         <Text style={styles.deleteDescription}>
           {target.kind === "entry"
-            ? "This permanently removes the title from your library, including its note, journal entries, and all list memberships. This cannot be undone."
+            ? "This permanently removes the title from your library, including its note, journal entries, calendar plans, and all list memberships. This cannot be undone."
             : "This permanently deletes the list and its memberships. Your titles, notes, and journal entries stay in your library. This cannot be undone."}
         </Text>
         <View style={styles.deletePreview}>

@@ -1,0 +1,216 @@
+import { useEffect, useMemo, useState } from "react";
+import { BackHandler, FlatList, Pressable, Text, View } from "react-native";
+import { CalendarGrid } from "../../components/CalendarGrid";
+import { Icon } from "../../components/Icon";
+import { Cover } from "../../components/MediaUI";
+import { type PlanChanges, PlanEditor } from "../../components/PlanEditor";
+import { actionStyles } from "../../components/shared/actions.styles";
+import { layoutStyles } from "../../components/shared/layout.styles";
+import {
+  type CalendarPlan,
+  type MediaEntry,
+  todayCalendarDate,
+} from "../../model";
+import { palette } from "../../theme";
+import { PlanTitlePicker } from "./PlanTitlePicker";
+import { styles } from "./styles";
+
+const agendaDate = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+export function CalendarScreen({
+  plans,
+  entries,
+  onBack,
+  onOpenEntry,
+  onSavePlan,
+  onRemovePlan,
+}: PlanChanges & {
+  plans: CalendarPlan[];
+  entries: MediaEntry[];
+  onBack: () => void;
+  onOpenEntry: (entry: MediaEntry) => void;
+}) {
+  const today = todayCalendarDate();
+  const [selected, setSelected] = useState(today);
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [pickingTitle, setPickingTitle] = useState(false);
+  const [editing, setEditing] = useState<{
+    plan?: CalendarPlan;
+    entry: MediaEntry;
+  } | null>(null);
+  const entriesById = useMemo(
+    () => new Map(entries.map((entry) => [entry.id, entry])),
+    [entries],
+  );
+  const plansByDay = useMemo(() => {
+    const days = new Map<string, { plan: CalendarPlan; entry: MediaEntry }[]>();
+    for (const plan of plans) {
+      const entry = entriesById.get(plan.mediaId);
+      if (!entry) continue;
+      const items = days.get(plan.day);
+      if (items) items.push({ plan, entry });
+      else days.set(plan.day, [{ plan, entry }]);
+    }
+    return days;
+  }, [plans, entriesById]);
+  const planCounts = useMemo(
+    () =>
+      new Map(Array.from(plansByDay, ([day, items]) => [day, items.length])),
+    [plansByDay],
+  );
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (pickingTitle) setPickingTitle(false);
+        else onBack();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [onBack, pickingTitle]);
+
+  const select = (day: string) => {
+    setSelected(day);
+    setMonth(day.slice(0, 7));
+  };
+
+  return (
+    <View style={layoutStyles.fill}>
+      {pickingTitle ? (
+        <PlanTitlePicker
+          day={selected}
+          entries={entries}
+          onBack={() => setPickingTitle(false)}
+          onPick={(entry) => setEditing({ entry })}
+        />
+      ) : (
+        <>
+          <View style={styles.header}>
+            <Pressable
+              onPress={onBack}
+              accessibilityLabel="Back to library"
+              accessibilityRole="button"
+              style={actionStyles.quietAction}
+            >
+              <Icon name="arrowLeft" size={24} color={palette.ink} />
+            </Pressable>
+            <Text style={styles.title} accessibilityRole="header">
+              Calendar
+            </Text>
+            <Pressable
+              onPress={() => select(todayCalendarDate())}
+              accessibilityRole="button"
+              style={actionStyles.quietAction}
+            >
+              <Text style={styles.todayText}>Today</Text>
+            </Pressable>
+          </View>
+          <FlatList
+            data={plansByDay.get(selected) ?? []}
+            keyExtractor={({ plan }) => plan.id}
+            contentContainerStyle={styles.body}
+            ListHeaderComponent={
+              <>
+                <CalendarGrid
+                  month={month}
+                  selected={selected}
+                  today={today}
+                  planCounts={planCounts}
+                  onMonthChange={(next) => select(`${next}-01`)}
+                  onSelect={select}
+                />
+                <View style={styles.agendaHeader}>
+                  <Text
+                    style={styles.heading}
+                    accessibilityRole="header"
+                    accessibilityLiveRegion="polite"
+                  >
+                    {agendaDate.format(new Date(`${selected}T00:00:00.000Z`))}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setPickingTitle(true)}
+                    style={({ pressed }) => [
+                      styles.planButton,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Icon name="plus" size={17} color={palette.violetText} />
+                    <Text style={styles.planButtonText}>Plan a title</Text>
+                  </Pressable>
+                </View>
+              </>
+            }
+            ListEmptyComponent={
+              <Text style={styles.empty}>No plans for this day.</Text>
+            }
+            renderItem={({ item }) => (
+              <View style={styles.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Opens title details"
+                  onPress={() => onOpenEntry(item.entry)}
+                  style={({ pressed }) => [
+                    styles.openTitle,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View
+                    style={styles.cover}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    <Cover
+                      uri={item.entry.coverUri}
+                      type={item.entry.type}
+                      title={item.entry.title}
+                    />
+                  </View>
+                  <View style={styles.itemText}>
+                    <Text style={styles.itemTitle}>{item.entry.title}</Text>
+                    <Text style={styles.metadata}>{item.entry.type}</Text>
+                    {item.plan.label ? (
+                      <Text style={styles.label}>{item.plan.label}</Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit plan for ${item.entry.title}${item.plan.label ? `, ${item.plan.label}` : ""}`}
+                  onPress={() => setEditing(item)}
+                  style={actionStyles.quietAction}
+                >
+                  <Icon name="pencil" size={19} color={palette.muted} />
+                </Pressable>
+              </View>
+            )}
+          />
+        </>
+      )}
+      {editing ? (
+        <PlanEditor
+          title={editing.entry.title}
+          mediaId={editing.entry.id}
+          plan={editing.plan}
+          initialDay={selected}
+          onSavePlan={onSavePlan}
+          onRemovePlan={onRemovePlan}
+          onClose={(savedDay) => {
+            setEditing(null);
+            if (savedDay) {
+              setPickingTitle(false);
+              select(savedDay);
+            }
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}

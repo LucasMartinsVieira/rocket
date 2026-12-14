@@ -5,7 +5,7 @@ const { mount, nodes, text } = require("./helpers/native-ui.cjs");
 const backup = { version: 1, exportedAt: "2026-11-19T12:00:00.000Z" };
 const file = { name: "rocket.json", backup };
 const snapshot = { ...file, bytes: 1800, json: "{}" };
-const counts = { titles: 12, lists: 2, journals: 4, ratings: 3 };
+const counts = { titles: 12, lists: 2, journals: 4, plans: 2, ratings: 3 };
 class BackupFileError extends Error {
   constructor(kind) {
     super("Please choose another file.");

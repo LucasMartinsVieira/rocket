@@ -22,6 +22,19 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+  },
+  calendarHeaderButton: {
+    width: 48,
+    height: 48,
+    borderRadius: BORDER_RADIUS.xl,
+    backgroundColor: palette.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   settingsHeaderButton: {
     width: 52,
     height: 52,

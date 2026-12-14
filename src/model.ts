@@ -76,6 +76,22 @@ export type MediaEntry = {
 
 export type EntryDraft = Omit<MediaEntry, "id" | "updatedAt"> & { id?: string };
 
+export type CalendarPlan = {
+  id: string;
+  mediaId: string;
+  day: string;
+  label: string;
+};
+
+export const MAX_PLAN_LABEL_LENGTH = 120;
+
+export function todayCalendarDate(now = new Date()): string {
+  const year = String(now.getFullYear()).padStart(4, "0");
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
     return false;

@@ -74,6 +74,7 @@ function openDatabase(native, onOpen = () => {}) {
     ...loadRepository("repositories/listRepository.ts"),
     ...loadRepository("repositories/journalRepository.ts"),
     ...loadRepository("repositories/backupRepository.ts"),
+    ...loadRepository("repositories/calendarPlanRepository.ts"),
   };
 }
 
@@ -167,6 +168,7 @@ test("JSON backup round trips metadata, links, notes, journals and ordered lists
       "entries",
       "lists",
       "journals",
+      "plans",
     ]);
     await copy.entryRepository.save({
       ...model.emptyDraft(),
@@ -398,6 +400,13 @@ test("legacy migration, persistence, membership order and validation", async () 
   try {
     let api = open();
     let entry = (await api.entryRepository.list())[0];
+    const legacyPlan = await api.calendarPlanRepository.save({
+      mediaId: "entry",
+      day: "2026-12-19",
+      label: "",
+    });
+    assert.equal(legacyPlan.day, "2026-12-19");
+
     assert.equal(entry.rating, null);
     assert.equal(entry.duration, null);
     assert.equal(entry.startDate, null);
@@ -1045,6 +1054,14 @@ test("a book edition round trips independently of the work and can be replaced o
     await app.entryRepository.save({ ...original, bookEdition });
     const exported = await app.backupRepository.exportSnapshot();
     const v2 = backup.parseBackup(JSON.stringify({ ...exported, version: 2 }));
+    const v3 = backup.parseBackup(
+      JSON.stringify({ ...exported, version: 3, plans: undefined }),
+    );
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(v3.entries[0].bookEdition)),
+      bookEdition,
+    );
+    assert.equal(v3.plans.length, 0);
     assert.equal(v2.entries[0].bookEdition, undefined);
     assert.equal(v2.entries[0].startDate, "2026-11-19");
     await app.backupRepository.replaceLibrary(
@@ -1074,5 +1091,114 @@ test("a book edition round trips independently of the work and can be replaced o
     assert.equal(model.openLibraryWorkId(cleared), "OL123W");
   } finally {
     native.close();
+  }
+});
+
+test("calendar plans are independent all-day records and round trip through backups", async () => {
+  const original = new DatabaseSync(":memory:");
+  const target = new DatabaseSync(":memory:");
+  try {
+    const app = openDatabase(original);
+    const copy = openDatabase(target);
+    const mediaId = await app.entryRepository.save({
+      ...model.emptyDraft(),
+      title: "Calendar title",
+      status: "Paused",
+      rating: 4,
+      startDate: "2020-01-01",
+      endDate: "2020-01-31",
+    });
+    const originalTitle = JSON.stringify(await app.entryRepository.list());
+    const first = await app.calendarPlanRepository.save({
+      mediaId,
+      day: "2020-02-29",
+      label: " Read chapters 1–3 ",
+    });
+    const second = await app.calendarPlanRepository.save({
+      mediaId,
+      day: first.day,
+      label: "",
+    });
+    assert.notEqual(first.id, second.id);
+    assert.equal(first.label, "Read chapters 1–3");
+    assert.equal((await app.calendarPlanRepository.list()).length, 2);
+    await assert.rejects(
+      app.calendarPlanRepository.save({ ...first, day: "2021-02-29" }),
+      /Invalid calendar plan/,
+    );
+    await assert.rejects(
+      app.calendarPlanRepository.save({
+        mediaId: "missing",
+        day: first.day,
+        label: "",
+      }),
+      /FOREIGN KEY/,
+    );
+
+    const moved = await app.calendarPlanRepository.save({
+      ...first,
+      day: "2024-03-10",
+    });
+    assert.equal(moved.id, first.id);
+    assert.equal((await app.calendarPlanRepository.list())[0].day, second.day);
+    assert.equal(
+      JSON.stringify(await app.entryRepository.list()),
+      originalTitle,
+    );
+
+    const snapshot = backup.parseBackup(
+      JSON.stringify(await app.backupRepository.exportSnapshot()),
+    );
+    assert.equal(snapshot.plans.length, 2);
+    assert.equal(backup.snapshotCounts(snapshot).plans, 2);
+    for (const plans of [
+      undefined,
+      [moved, moved],
+      [{ ...moved, day: "2024-03-10T00:00:00Z" }],
+      [{ ...moved, mediaId: "missing" }],
+    ]) {
+      assert.throws(() => backup.validateBackup({ ...snapshot, plans }), {
+        kind: "invalid",
+      });
+    }
+    await copy.backupRepository.replaceLibrary(snapshot);
+    assert.equal(
+      JSON.stringify(await copy.calendarPlanRepository.list()),
+      JSON.stringify(snapshot.plans),
+    );
+    await copy.backupRepository.replaceLibrary(
+      backup.validateBackup({ ...snapshot, version: 3, plans: undefined }),
+    );
+    assert.equal((await copy.calendarPlanRepository.list()).length, 0);
+    assert.equal(
+      JSON.stringify(await copy.entryRepository.list()),
+      originalTitle,
+    );
+
+    await app.calendarPlanRepository.remove(first.id);
+    assert.equal((await app.calendarPlanRepository.list())[0].id, second.id);
+    assert.equal(
+      JSON.stringify(await app.entryRepository.list()),
+      originalTitle,
+    );
+    await app.entryRepository.remove(mediaId);
+    assert.equal((await app.calendarPlanRepository.list()).length, 0);
+  } finally {
+    original.close();
+    target.close();
+  }
+});
+
+test("today uses the device's local calendar date even when UTC is on another day", () => {
+  const previousZone = process.env.TZ;
+  const instant = new Date("2026-12-19T01:00:00Z");
+  try {
+    process.env.TZ = "America/Sao_Paulo";
+    assert.equal(model.todayCalendarDate(instant), "2026-12-18");
+    process.env.TZ = "Asia/Tokyo";
+    assert.equal(model.todayCalendarDate(instant), "2026-12-19");
+  } finally {
+    if (previousZone === undefined) delete process.env.TZ;
+    else process.env.TZ = previousZone;
   }
 });

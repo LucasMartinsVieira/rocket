@@ -23,12 +23,14 @@ import {
   isUsableImageUrl,
   statusColor,
 } from "../../components/MediaUI";
+import { type PlanChanges, PlanEditor } from "../../components/PlanEditor";
 import { RatingStars } from "../../components/RatingStars";
 import { actionStyles } from "../../components/shared/actions.styles";
 import { formStyles } from "../../components/shared/form.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
 import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
 import {
+  type CalendarPlan,
   CREATOR_ROLE,
   type CustomList,
   DURATION_LABEL,
@@ -61,8 +63,12 @@ export function EntryDetailsModal({
   onToggleList,
   onOpenLists,
   onAddJournal,
+  plans,
+  onSavePlan,
+  onRemovePlan,
   onRemove,
-}: {
+}: PlanChanges & {
+  plans: CalendarPlan[];
   detailEntry: MediaEntry | null;
   backLabel?: string;
   onClose: () => void;
@@ -82,6 +88,9 @@ export function EntryDetailsModal({
   const [journalComposerOpen, setJournalComposerOpen] = useState(false);
   const [managingLists, setManagingLists] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<CalendarPlan | "new" | null>(
+    null,
+  );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const compatibleLists = lists.filter(
     (list) => list.type === detailEntry?.type,
@@ -255,6 +264,35 @@ export function EntryDetailsModal({
               </>
             ) : null}
             <View style={formStyles.sectionHeader}>
+              <Text style={styles.detailSection}>Calendar plans</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setEditingPlan("new")}
+                style={actionStyles.quietAction}
+              >
+                <Text style={actionStyles.quietActionText}>Plan for a day</Text>
+              </Pressable>
+            </View>
+            {plans.map((plan) => (
+              <Pressable
+                key={plan.id}
+                accessibilityRole="button"
+                accessibilityHint="Edits this plan"
+                onPress={() => setEditingPlan(plan)}
+                style={styles.planRow}
+              >
+                <View style={layoutStyles.fill}>
+                  <Text style={styles.detailCopy}>
+                    {formatCalendarDate(plan.day)}
+                  </Text>
+                  {plan.label ? (
+                    <Text style={formStyles.helperText}>{plan.label}</Text>
+                  ) : null}
+                </View>
+                <Icon name="pencil" size={18} color={palette.muted} />
+              </Pressable>
+            ))}
+            <View style={formStyles.sectionHeader}>
               <Text style={styles.detailSection}>In lists</Text>
               <Pressable
                 onPress={() => setManagingLists((current) => !current)}
@@ -426,6 +464,16 @@ export function EntryDetailsModal({
               </View>
             </Pressable>
           </ScrollView>
+          {editingPlan ? (
+            <PlanEditor
+              title={detailEntry.title}
+              mediaId={detailEntry.id}
+              plan={editingPlan === "new" ? undefined : editingPlan}
+              onClose={() => setEditingPlan(null)}
+              onSavePlan={onSavePlan}
+              onRemovePlan={onRemovePlan}
+            />
+          ) : null}
           <DeleteConfirmationDialog
             visible={confirmingDelete}
             target={{ kind: "entry", entry: detailEntry }}

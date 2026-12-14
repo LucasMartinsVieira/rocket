@@ -1,17 +1,20 @@
 import {
   type BookEdition,
+  type CalendarPlan,
   type CustomList,
   entryDateError,
+  isCalendarDate,
   type JournalEntry,
   LIST_ACCENTS,
   LIST_ICONS,
+  MAX_PLAN_LABEL_LENGTH,
   MEDIA_TYPES,
   type MediaEntry,
   openLibraryWorkId,
   STATUSES,
 } from "./model";
 
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 
 export type LibraryBackup = {
@@ -21,6 +24,7 @@ export type LibraryBackup = {
   entries: Omit<MediaEntry, "listIds">[];
   lists: (CustomList & { entryIds: string[] })[];
   journals: JournalEntry[];
+  plans: CalendarPlan[];
 };
 
 export class BackupFileError extends Error {
@@ -119,19 +123,21 @@ function bookEdition(value: unknown): BookEdition {
 
 export function validateBackup(value: unknown): LibraryBackup {
   const root = object(value);
+  const { version } = root;
   if (
     root.format !== "rocket-backup" ||
-    typeof root.version !== "number" ||
-    !Number.isSafeInteger(root.version)
+    typeof version !== "number" ||
+    !Number.isSafeInteger(version)
   )
     invalid();
   if (
-    root.version !== 1 &&
-    root.version !== 2 &&
-    root.version !== BACKUP_VERSION
+    version !== 1 &&
+    version !== 2 &&
+    version !== 3 &&
+    version !== BACKUP_VERSION
   )
     throw new BackupFileError("version");
-  const hasEntryDates = root.version >= 2;
+  const hasEntryDates = version >= 2;
   const exportedAt = date(root.exportedAt);
 
   const entries = array(root.entries).map((value) => {
@@ -146,7 +152,7 @@ export function validateBackup(value: unknown): LibraryBackup {
     if (entryDateError(startDate, endDate)) invalid();
     const sourceUrl = text(entry.sourceUrl);
     const edition =
-      root.version === BACKUP_VERSION && entry.bookEdition !== undefined
+      version >= 3 && entry.bookEdition !== undefined
         ? bookEdition(entry.bookEdition)
         : undefined;
     if (edition && !openLibraryWorkId({ type, sourceUrl })) invalid();
@@ -213,6 +219,20 @@ export function validateBackup(value: unknown): LibraryBackup {
     };
   });
   unique(journals.map((journal) => journal.id));
+  const plans = (version >= 4 ? array(root.plans) : []).map((value) => {
+    const plan = object(value);
+    const mediaId = id(plan.mediaId);
+    const day = text(plan.day);
+    const label = text(plan.label);
+    if (
+      !entryTypes.has(mediaId) ||
+      !isCalendarDate(day) ||
+      label.length > MAX_PLAN_LABEL_LENGTH
+    )
+      invalid();
+    return { id: id(plan.id), mediaId, day, label };
+  });
+  unique(plans.map((plan) => plan.id));
   return {
     format: "rocket-backup",
     version: BACKUP_VERSION,
@@ -220,6 +240,7 @@ export function validateBackup(value: unknown): LibraryBackup {
     entries,
     lists,
     journals,
+    plans,
   };
 }
 
@@ -238,6 +259,7 @@ export function snapshotCounts(backup: LibraryBackup) {
     titles: backup.entries.length,
     lists: backup.lists.length,
     journals: backup.journals.length,
+    plans: backup.plans.length,
     ratings: backup.entries.filter((entry) => entry.rating !== null).length,
   };
 }

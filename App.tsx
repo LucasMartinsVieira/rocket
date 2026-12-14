@@ -22,6 +22,7 @@ import { BottomTab, isUsableImageUrl } from "./src/components/MediaUI";
 import { actionStyles } from "./src/components/shared/actions.styles";
 import { layoutStyles } from "./src/components/shared/layout.styles";
 import {
+  type CalendarPlan,
   CREATOR_ROLE,
   type CustomList,
   changeDraftType,
@@ -37,10 +38,12 @@ import {
   type MediaType,
   openLibraryWorkId,
 } from "./src/model";
+import { calendarPlanRepository } from "./src/repositories/calendarPlanRepository";
 import { entryRepository } from "./src/repositories/entryRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
 import { listRepository } from "./src/repositories/listRepository";
 import { BackupRestoreScreen } from "./src/screens/BackupRestoreScreen";
+import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { CreateListScreen } from "./src/screens/CreateListScreen";
 import { CreditsScreen } from "./src/screens/CreditsScreen";
 import { DiscoveryScreen } from "./src/screens/DiscoveryScreen";
@@ -66,6 +69,8 @@ const DEV_LIBRARY_SKELETON_MIN_MS = 1000;
 
 function AppBody() {
   const [ready, setReady] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [plans, setPlans] = useState<CalendarPlan[]>([]);
   const [entries, setEntries] = useState<MediaEntry[]>([]);
   const [lists, setLists] = useState<CustomList[]>([]);
   const [listEntryOrder, setListEntryOrder] = useState<
@@ -121,16 +126,16 @@ function AppBody() {
     setReady(false);
     setDatabaseError("");
     try {
-      if (__DEV__) {
-        await Promise.all([
-          refresh(),
-          new Promise<void>((resolve) =>
-            setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
-          ),
-        ]);
-      } else {
-        await refresh();
-      }
+      const [nextPlans] = await Promise.all([
+        calendarPlanRepository.list(),
+        refresh(),
+        __DEV__
+          ? new Promise<void>((resolve) =>
+              setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
+            )
+          : undefined,
+      ]);
+      setPlans(nextPlans);
       setReady(true);
     } catch {
       setDatabaseError(
@@ -279,6 +284,22 @@ function AppBody() {
     });
   };
 
+  const savePlan = async (
+    draft: Omit<CalendarPlan, "id"> & { id?: string },
+  ) => {
+    const saved = await calendarPlanRepository.save(draft);
+    setPlans((current) =>
+      [...current.filter((plan) => plan.id !== saved.id), saved].sort(
+        (a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id),
+      ),
+    );
+  };
+
+  const removePlan = async (id: string) => {
+    await calendarPlanRepository.remove(id);
+    setPlans((current) => current.filter((plan) => plan.id !== id));
+  };
+
   const openDetails = async (entry: MediaEntry) => {
     setDetailEntry(entry);
     setJournalDraft("");
@@ -400,17 +421,22 @@ function AppBody() {
     }
   };
 
+  const removeTitle = async (id: string) => {
+    await entryRepository.remove(id);
+    setPlans((current) => current.filter((plan) => plan.mediaId !== id));
+  };
+
   const deleteCurrentEntry = async () => {
     if (!draft.id) return;
     const entryId = draft.id;
-    await entryRepository.remove(entryId);
+    await removeTitle(entryId);
     await refresh();
     setEditorVisible(false);
   };
 
   const deleteDetailEntry = async () => {
     if (!detailEntry) return;
-    await entryRepository.remove(detailEntry.id);
+    await removeTitle(detailEntry.id);
     await refresh();
     setDetailEntry(null);
   };
@@ -485,6 +511,7 @@ function AppBody() {
           onRestored={(backup) => {
             const library = restoredLibrary(backup);
             setEntries(library.entries);
+            setPlans(backup.plans);
             setLists(library.lists);
             setListEntryOrder(library.order);
             setDetailEntry(null);
@@ -509,7 +536,9 @@ function AppBody() {
       <StatusBar style="light" />
       <View
         style={
-          showMainChrome || settingsPage ? styles.topBar : { display: "none" }
+          !calendarOpen && (showMainChrome || settingsPage)
+            ? styles.topBar
+            : { display: "none" }
         }
       >
         <View>
@@ -573,14 +602,26 @@ function AppBody() {
           )}
         </View>
         {!settingsPage && !creatingList && !viewingList ? (
-          <Pressable
-            onPress={() => setSettingsPage("settings")}
-            style={styles.settingsHeaderButton}
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-          >
-            <Icon name="settingsAlt" size={22} color={palette.background} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            {tab === "library" ? (
+              <Pressable
+                onPress={() => setCalendarOpen(true)}
+                style={styles.calendarHeaderButton}
+                accessibilityRole="button"
+                accessibilityLabel="Open calendar"
+              >
+                <Icon name="calendar" size={22} color={palette.violetText} />
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => setSettingsPage("settings")}
+              style={styles.settingsHeaderButton}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+            >
+              <Icon name="settingsAlt" size={22} color={palette.background} />
+            </Pressable>
+          </View>
         ) : null}
       </View>
       {settingsPage === "providers" ? (
@@ -603,33 +644,37 @@ function AppBody() {
         />
       ) : tab === "library" ? (
         <>
-          <LibraryScreen
-            entries={shownEntries}
-            totalCount={entries.length}
-            hasAnyEntries={entries.length > 0}
-            layout={layout}
-            setLayout={setLayout}
-            search={search}
-            setSearch={setSearch}
-            typeFilter={typeFilter}
-            setTypeFilter={setTypeFilter}
-            statusFilter={statusFilter}
-            setStatusFilter={setStatusFilter}
-            wide={wide}
-            width={width}
-            onOpen={(entry) => void openDetails(entry)}
-            onShowActions={(entry) =>
-              setContextSelection({ kind: "entry", id: entry.id })
-            }
-          />
-          <Pressable
-            onPress={() => openEditor()}
-            style={styles.floatingAdd}
-            accessibilityRole="button"
-            accessibilityLabel="Add title"
-          >
-            <Text style={styles.floatingAddText}>＋ Add title</Text>
-          </Pressable>
+          <View style={calendarOpen ? { display: "none" } : layoutStyles.fill}>
+            <LibraryScreen
+              entries={shownEntries}
+              totalCount={entries.length}
+              hasAnyEntries={entries.length > 0}
+              layout={layout}
+              setLayout={setLayout}
+              search={search}
+              setSearch={setSearch}
+              typeFilter={typeFilter}
+              setTypeFilter={setTypeFilter}
+              statusFilter={statusFilter}
+              setStatusFilter={setStatusFilter}
+              wide={wide}
+              width={width}
+              onOpen={(entry) => void openDetails(entry)}
+              onShowActions={(entry) =>
+                setContextSelection({ kind: "entry", id: entry.id })
+              }
+            />
+          </View>
+          {!calendarOpen ? (
+            <Pressable
+              onPress={() => openEditor()}
+              style={styles.floatingAdd}
+              accessibilityRole="button"
+              accessibilityLabel="Add title"
+            >
+              <Text style={styles.floatingAddText}>＋ Add title</Text>
+            </Pressable>
+          ) : null}
         </>
       ) : creatingList ? (
         <CreateListScreen
@@ -704,7 +749,21 @@ function AppBody() {
           }
         />
       )}
-      {!creatingList && !viewingList && !settingsPage && showMainChrome ? (
+      {calendarOpen ? (
+        <CalendarScreen
+          plans={plans}
+          entries={entries}
+          onBack={() => setCalendarOpen(false)}
+          onOpenEntry={(entry) => void openDetails(entry)}
+          onSavePlan={savePlan}
+          onRemovePlan={removePlan}
+        />
+      ) : null}
+      {!calendarOpen &&
+      !creatingList &&
+      !viewingList &&
+      !settingsPage &&
+      showMainChrome ? (
         <View style={styles.bottomBar}>
           <BottomTab
             label="LIBRARY"
@@ -729,7 +788,16 @@ function AppBody() {
 
       <EntryDetailsModal
         detailEntry={detailEntry}
-        backLabel={tab === "discovery" ? "Back to Discovery" : undefined}
+        backLabel={
+          calendarOpen
+            ? "Back to calendar"
+            : tab === "discovery"
+              ? "Back to Discovery"
+              : undefined
+        }
+        plans={plans.filter((plan) => plan.mediaId === detailEntry?.id)}
+        onSavePlan={savePlan}
+        onRemovePlan={removePlan}
         onClose={() => setDetailEntry(null)}
         onEdit={openEditor}
         journal={journal}
@@ -744,6 +812,7 @@ function AppBody() {
         }
         onOpenLists={() => {
           setDetailEntry(null);
+          setCalendarOpen(false);
           setCreatingList(false);
           setViewingListId(null);
           setTab("lists");
@@ -817,7 +886,7 @@ function AppBody() {
             await refresh();
           }}
           onDelete={async () => {
-            if (contextEntry) await entryRepository.remove(contextEntry.id);
+            if (contextEntry) await removeTitle(contextEntry.id);
             else if (contextList) await listRepository.remove(contextList.id);
             await refresh();
           }}

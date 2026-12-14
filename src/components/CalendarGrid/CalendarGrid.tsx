@@ -1,0 +1,149 @@
+import { Pressable, Text, View } from "react-native";
+import { formatCalendarDate } from "../../model";
+import { palette } from "../../theme";
+import { Icon } from "../Icon";
+import { actionStyles } from "../shared/actions.styles";
+import { styles } from "./styles";
+
+const dayMs = 86_400_000;
+const weekdayFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  timeZone: "UTC",
+});
+const monthFormat = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const weekdays = Array.from({ length: 7 }, (_, index) => {
+  const date = new Date(Date.UTC(2024, 0, 7 + index));
+  return { key: date.toISOString(), label: weekdayFormat.format(date) };
+});
+
+export function CalendarGrid({
+  month,
+  selected,
+  today,
+  planCounts,
+  onMonthChange,
+  onSelect,
+}: {
+  month: string;
+  selected: string;
+  today: string;
+  planCounts?: ReadonlyMap<string, number>;
+  onMonthChange: (month: string) => void;
+  onSelect: (day: string) => void;
+}) {
+  const first = new Date(`${month}-01T00:00:00.000Z`);
+  const next = new Date(first);
+  next.setUTCMonth(first.getUTCMonth() + 1);
+  const cells = first.getUTCDay() + (next.getTime() - first.getTime()) / dayMs;
+  const start = first.getTime() - first.getUTCDay() * dayMs;
+  const weekStarts = Array.from(
+    { length: Math.ceil(cells / 7) },
+    (_, index) => start + index * 7 * dayMs,
+  );
+  const move = (offset: number) => {
+    const target = new Date(first);
+    target.setUTCMonth(target.getUTCMonth() + offset);
+    onMonthChange(target.toISOString().slice(0, 7));
+  };
+
+  return (
+    <View style={styles.grid}>
+      <View style={styles.monthBar}>
+        <Text
+          style={styles.month}
+          accessibilityRole="header"
+          accessibilityLiveRegion="polite"
+        >
+          {monthFormat.format(first)}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous month"
+          accessibilityState={{ disabled: month === "0001-01" }}
+          disabled={month === "0001-01"}
+          onPress={() => move(-1)}
+          style={actionStyles.quietAction}
+        >
+          <Icon name="chevronLeft" size={22} color={palette.muted} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next month"
+          accessibilityState={{ disabled: month === "9999-12" }}
+          disabled={month === "9999-12"}
+          onPress={() => move(1)}
+          style={actionStyles.quietAction}
+        >
+          <Icon name="chevronRight" size={22} color={palette.muted} />
+        </Pressable>
+      </View>
+      <View
+        style={styles.week}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
+        {weekdays.map(({ key, label }) => (
+          <Text key={key} style={styles.weekday} numberOfLines={1}>
+            {label}
+          </Text>
+        ))}
+      </View>
+      {weekStarts.map((weekStart) => (
+        <View key={weekStart} style={styles.week}>
+          {Array.from({ length: 7 }, (_, index) => {
+            const date = new Date(weekStart + index * dayMs);
+            if (date < first || date >= next) {
+              return (
+                <Text
+                  key={date.toISOString()}
+                  style={[styles.weekday, styles.outside]}
+                  accessible={false}
+                >
+                  {date.getUTCDate()}
+                </Text>
+              );
+            }
+            const day = date.toISOString().slice(0, 10);
+            const count = planCounts?.get(day) ?? 0;
+            const active = day === selected;
+            const isToday = day === today;
+            return (
+              <Pressable
+                key={day}
+                style={styles.day}
+                onPress={() => onSelect(day)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={[
+                  formatCalendarDate(day),
+                  isToday && "Today",
+                  count > 0 && `${count} ${count === 1 ? "plan" : "plans"}`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              >
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.dayMark,
+                      isToday && styles.today,
+                      active && styles.selected,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.dayNumber}>{date.getUTCDate()}</Text>
+                    {count > 0 ? <View style={styles.dot} /> : null}
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
