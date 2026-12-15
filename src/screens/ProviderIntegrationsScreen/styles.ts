@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   vaultIntro: { gap: SPACING.sm, paddingBottom: SPACING.xs },
   vaultIntroTop: {
     minHeight: 32,
@@ -22,7 +16,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.compact,
     borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
   },
   vaultBadgeText: {
     color: palette.ink,
@@ -67,7 +61,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#353534",
+    backgroundColor: palette.surfaceHighest,
   },
   providerHeadingCopy: { flex: 1, minWidth: 0, gap: SPACING.xs },
   providerSubtitle: {
@@ -82,8 +76,8 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.pill,
   },
-  providerStateSaved: { backgroundColor: "#302A38" },
-  providerStateEmpty: { backgroundColor: "#111111" },
+  providerStateSaved: { backgroundColor: palette.surfaceSaved },
+  providerStateEmpty: { backgroundColor: palette.surfaceEmpty },
   providerStateText: {
     fontSize: FONT_SIZES.micro,
     fontWeight: FONT_WEIGHTS.semibold,
@@ -102,7 +96,7 @@ export const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#0E0E0E",
+    backgroundColor: palette.surfaceInset,
     color: palette.ink,
     fontSize: FONT_SIZES.label,
   },
@@ -118,7 +112,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
   },
   providerCancelText: {
     color: palette.ink,
@@ -134,7 +128,7 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.violet,
   },
   providerSaveText: {
-    color: "#FFFFFF",
+    color: palette.onViolet,
     fontSize: FONT_SIZES.caption,
     fontWeight: FONT_WEIGHTS.semibold,
   },
@@ -147,7 +141,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.xxs,
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#0E0E0E",
+    backgroundColor: palette.surfaceInset,
   },
   providerMaskedValue: {
     flex: 1,
@@ -174,7 +168,7 @@ export const styles = StyleSheet.create({
     gap: SPACING.compact,
     alignSelf: "flex-end",
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
   },
   providerAddGlyph: { color: palette.violetText, fontSize: FONT_SIZES.heading },
   providerAddText: {
@@ -207,11 +201,11 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#2A2020",
+    backgroundColor: palette.errorSurface,
   },
   providerPurgeDisabled: { opacity: 0.45 },
   providerPurgeText: {
-    color: "#FFB4AB",
+    color: palette.error,
     fontSize: FONT_SIZES.caption,
     fontWeight: FONT_WEIGHTS.semibold,
   },
@@ -233,8 +227,8 @@ export const styles = StyleSheet.create({
   },
   providerLoading: { marginTop: SPACING.md },
   providerError: {
-    color: "#FFB4AB",
+    color: palette.error,
     fontSize: FONT_SIZES.caption,
     lineHeight: 18,
   },
-});
+}));

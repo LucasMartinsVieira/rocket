@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const formStyles = StyleSheet.create({
+export const useFormStyles = createThemedStyles((palette) => ({
   formMediaType: {
     minHeight: 44,
     paddingHorizontal: SPACING.lg,
@@ -46,7 +40,7 @@ export const formStyles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.md,
     backgroundColor: palette.surface,
     borderWidth: 1,
-    borderColor: palette.line,
+    borderColor: palette.controlBorder,
     color: palette.ink,
     fontSize: FONT_SIZES.body,
   },
@@ -59,10 +53,10 @@ export const formStyles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
   errorText: {
-    color: "#FFB4AB",
+    color: palette.error,
     fontSize: FONT_SIZES.label,
     lineHeight: 19,
     marginHorizontal: SPACING.xl,
     marginTop: SPACING.md,
   },
-});
+}));

@@ -1,8 +1,8 @@
 import { Pressable, Text, View } from "react-native";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
-import { actionStyles } from "../shared/actions.styles";
-import { formStyles } from "../shared/form.styles";
+import { useActionStyles } from "../shared/actions.styles";
+import { useFormStyles } from "../shared/form.styles";
 import { styles } from "./styles";
 
 export function RatingStars({
@@ -14,6 +14,9 @@ export function RatingStars({
   onChange: (rating: number | null) => void;
   disabled?: boolean;
 }) {
+  const palette = usePalette();
+  const actionStyles = useActionStyles();
+  const formStyles = useFormStyles();
   return (
     <View style={styles.ratingRow}>
       {[1, 2, 3, 4, 5].map((rating) => (
@@ -29,8 +32,8 @@ export function RatingStars({
           <Icon
             name="star"
             size={24}
-            color={rating <= (value ?? 0) ? "#FFB68E" : palette.faint}
-            fill={rating <= (value ?? 0) ? "#FFB68E" : "none"}
+            color={rating <= (value ?? 0) ? palette.secondary : palette.faint}
+            fill={rating <= (value ?? 0) ? palette.secondary : "none"}
           />
         </Pressable>
       ))}

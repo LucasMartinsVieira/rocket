@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const mediaStyles = StyleSheet.create({
+export const useMediaStyles = createThemedStyles((palette) => ({
   entryPressed: {
     backgroundColor: palette.violetWash,
     borderRadius: BORDER_RADIUS.md,
@@ -37,11 +31,11 @@ export const mediaStyles = StyleSheet.create({
     gap: SPACING.sm,
     borderRadius: BORDER_RADIUS.md,
   },
-  statusOptionSelected: { backgroundColor: "#353534" },
+  statusOptionSelected: { backgroundColor: palette.surfaceHighest },
   statusOptionText: { color: palette.ink, fontSize: FONT_SIZES.label },
   mediaTypeFact: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.compact,
   },
-});
+}));

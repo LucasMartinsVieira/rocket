@@ -3,10 +3,21 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
-const { isStyleModule, loadStyleModule } = require("./style-modules.cjs");
+const {
+  isStyleModule,
+  isThemeModule,
+  loadStyleModule,
+  loadThemeModule,
+} = require("./style-modules.cjs");
 
 // Minimal hook/JSX harness for action behavior; not native gesture or layout testing.
-exports.mount = function mount(file, exportName, props, dependencies = {}) {
+exports.mount = function mount(
+  file,
+  exportName,
+  props,
+  dependencies = {},
+  nativeOverrides = {},
+) {
   const slots = [];
   let index = 0;
   let effects = [];
@@ -16,6 +27,7 @@ exports.mount = function mount(file, exportName, props, dependencies = {}) {
   const jsx = (type, props) => ({ type, props });
   const deps = {
     react: {
+      createContext: () => ({ Provider: "ContextProvider" }),
       useState: (initial) => {
         const slot = index++;
         if (!(slot in slots)) slots[slot] = initial;
@@ -65,6 +77,8 @@ exports.mount = function mount(file, exportName, props, dependencies = {}) {
       findNodeHandle: () => null,
       Keyboard: { dismiss: () => {} },
       useWindowDimensions: () => ({ width: 400 }),
+      useColorScheme: () => "dark",
+      ...nativeOverrides,
     },
     "react-native-safe-area-context": { SafeAreaView: "SafeAreaView" },
     "react-native-reanimated": {
@@ -104,6 +118,7 @@ exports.mount = function mount(file, exportName, props, dependencies = {}) {
       exports,
       require: (name) => {
         if (isStyleModule(name)) return loadStyleModule(file, name);
+        if (isThemeModule(name)) return loadThemeModule(file, name);
         assert.ok(name in deps, name);
         return deps[name];
       },

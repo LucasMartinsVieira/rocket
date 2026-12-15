@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   listSectionHeading: {
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
@@ -49,7 +43,7 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.violet,
   },
   listAddButtonText: {
-    color: "#FFFFFF",
+    color: palette.onViolet,
     fontSize: FONT_SIZES.label,
     fontWeight: FONT_WEIGHTS.semibold,
   },
@@ -116,7 +110,7 @@ export const styles = StyleSheet.create({
     height: 80,
     overflow: "hidden",
     borderRadius: BORDER_RADIUS.sm,
-    backgroundColor: "#111111",
+    backgroundColor: palette.surfaceEmpty,
   },
   listMoreTile: {
     width: 54,
@@ -124,7 +118,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.sm,
-    backgroundColor: "#302F30",
+    backgroundColor: palette.surfaceBadge,
   },
   listMoreText: {
     color: palette.muted,
@@ -155,4 +149,4 @@ export const styles = StyleSheet.create({
     fontSize: FONT_SIZES.label,
     lineHeight: 19,
   },
-});
+}));

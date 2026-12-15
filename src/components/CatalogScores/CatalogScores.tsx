@@ -1,8 +1,8 @@
 import { Text, View } from "react-native";
 import type { CatalogScore } from "../../catalog";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { Icon, type IconName } from "../Icon";
-import { styles } from "./styles";
+import { useStyles } from "./styles";
 
 const scorePresentation = {
   imdb: {
@@ -63,6 +63,8 @@ export function CatalogScores({
 }: {
   scores?: readonly CatalogScore[];
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   if (!scores?.length) return null;
   return (
     <View style={styles.scorePanel}>

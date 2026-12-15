@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import {
   type CatalogResult,
   type CreatorCredit,
@@ -7,7 +7,8 @@ import {
 } from "../../catalog";
 import { loadAdditionalCredits } from "../../creatorWorks";
 import { CREATOR_ROLE } from "../../model";
-import { FONT_SIZES, palette, SPACING } from "../../theme";
+import { FONT_SIZES, SPACING } from "../../theme";
+import { createThemedStyles, usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
 
 export function CreatorCredits({
@@ -17,6 +18,8 @@ export function CreatorCredits({
   title: CatalogResult;
   onCreator: (credit: CreatorCredit) => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const [additional, setAdditional] = useState<{
     id: string;
     credits: CreatorCredit[];
@@ -79,7 +82,7 @@ export function CreatorCredits({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((palette) => ({
   credits: { gap: SPACING.xs },
   credit: {
     minHeight: 44,
@@ -92,4 +95,4 @@ const styles = StyleSheet.create({
   name: { color: palette.violetText, fontSize: FONT_SIZES.body },
   role: { color: palette.muted, fontSize: FONT_SIZES.label },
   pressed: { opacity: 0.75 },
-});
+}));

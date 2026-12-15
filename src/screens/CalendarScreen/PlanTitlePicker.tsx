@@ -9,13 +9,13 @@ import {
 } from "react-native";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { formStyles } from "../../components/shared/form.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useFormStyles } from "../../components/shared/form.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
 import { formatCalendarDate, type MediaEntry } from "../../model";
-import { palette } from "../../theme";
-import { pickerStyles } from "../shared/listEntryPicker.styles";
-import { styles } from "./styles";
+import { usePalette } from "../../themeContext";
+import { usePickerStyles } from "../shared/listEntryPicker.styles";
+import { useStyles } from "./styles";
 
 export function PlanTitlePicker({
   day,
@@ -28,6 +28,12 @@ export function PlanTitlePicker({
   onBack: () => void;
   onPick: (entry: MediaEntry) => void;
 }) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
+  const formStyles = useFormStyles();
+  const pickerStyles = usePickerStyles();
   const [search, setSearch] = useState("");
   const matches = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();

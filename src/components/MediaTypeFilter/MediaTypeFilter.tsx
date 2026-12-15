@@ -1,7 +1,7 @@
 import { ScrollView } from "react-native";
 import { MEDIA_TYPES, type MediaType } from "../../model";
 import { Chip } from "../MediaUI";
-import { layoutStyles } from "../shared/layout.styles";
+import { useLayoutStyles } from "../shared/layout.styles";
 
 const labels: Record<MediaType | "All", string> = {
   All: "All",
@@ -20,6 +20,7 @@ export function MediaTypeFilter({
   value: MediaType | "All";
   onChange: (value: MediaType | "All") => void;
 }) {
+  const layoutStyles = useLayoutStyles();
   return (
     <ScrollView
       horizontal

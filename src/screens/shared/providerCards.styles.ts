@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const providerCardStyles = StyleSheet.create({
+export const useProviderCardStyles = createThemedStyles((palette) => ({
   providersBody: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.compact,
@@ -37,4 +31,4 @@ export const providerCardStyles = StyleSheet.create({
     fontSize: FONT_SIZES.body,
     fontWeight: FONT_WEIGHTS.semibold,
   },
-});
+}));

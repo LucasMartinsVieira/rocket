@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const actionStyles = StyleSheet.create({
+export const useActionStyles = createThemedStyles((palette) => ({
   primaryButton: {
     minHeight: 44,
     marginTop: SPACING.roomy,
@@ -19,7 +13,7 @@ export const actionStyles = StyleSheet.create({
     justifyContent: "center",
   },
   primaryButtonText: {
-    color: palette.onAccent,
+    color: palette.onViolet,
     fontSize: FONT_SIZES.label,
     fontWeight: FONT_WEIGHTS.bold,
   },
@@ -43,4 +37,4 @@ export const actionStyles = StyleSheet.create({
     fontSize: FONT_SIZES.label,
     fontWeight: FONT_WEIGHTS.semibold,
   },
-});
+}));

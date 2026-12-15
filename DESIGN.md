@@ -16,7 +16,11 @@ Use the linked [xAI design analysis](https://getdesign.md/x.ai/design-md) as ins
 
 ## Visual tokens
 
-### Core palette
+### Appearance
+
+Open **Appearance** from Settings. The Settings row shows the current setting. Dark is Rocket’s default screening-room palette. Light uses a warm off-white canvas, dark text, subtle separators, and a restrained violet accent. Follow device uses the operating system’s light or dark appearance. Each option has a small palette preview and a visible selection mark. Selection applies immediately and is saved on that device. Keep the same typography, layout, and cover treatment across palettes.
+
+### Dark palette
 
 | Token | Color | Use |
 |---|---|---|
@@ -57,7 +61,7 @@ Define spacing, text sizes, weights, and radii with `SPACING`, `FONT_SIZES`, `FO
 
 ## App structure and navigation
 
-The top-level destinations are **Library**, **Discovery**, and **Lists**. Use a bottom navigation bar on phones with clear text labels and simple icons. The selected destination uses white text and a small dusk indicator; inactive items use Quiet. Keep the bar dark and separated by a single Seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
+The top-level destinations are **Library**, **Discovery**, and **Lists**. Use a bottom navigation bar on phones with clear text labels and simple icons. Use the theme’s accent for the selected destination and muted text for inactive items. Separate the bar from the content with a single seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
 
 On wider devices, retain the same navigation vocabulary and use the extra space for a two-column detail layout or a wider table.
 
@@ -114,7 +118,7 @@ For anime and manga linked to MyAnimeList, offer an expandable **Related titles*
 
 Place **Your note** and **Journal** in visibly separate sections: the note is one editable, enduring thought; journal items are dated entries appended over time. A journal composer should use “Add journal entry” and display the date for each saved item. Put Edit and Remove in a quiet overflow/action area; confirm destructive removal and say that the associated note, lists, and journal are removed too.
 
-For title and list deletion, use a centered dark card over an 85% black scrim, with a Lucide trash icon, Permanent badge, real item preview, and stacked 48 dp Delete/Cancel buttons. Title deletion explicitly includes its note, journal, and memberships; list deletion explicitly preserves all library titles and their personal data. Cancel, backdrop, and Android Back dismiss without changes; block duplicate submission and dismissal during the actual database operation, and keep failures visible with retry. Keep the card scrollable for small screens and large text. No sample artwork, fake delay, or remote fonts.
+For title and list deletion, use a centered card in the current palette over an 85% black scrim, with a Lucide trash icon, Permanent badge, real item preview, and stacked 48 dp Delete/Cancel buttons. Title deletion explicitly includes its note, journal, and memberships; list deletion explicitly preserves all library titles and their personal data. Cancel, backdrop, and Android Back dismiss without changes; block duplicate submission and dismissal during the actual database operation, and keep failures visible with retry. Keep the card scrollable for small screens and large text. No sample artwork, fake delay, or remote fonts.
 
 ### Add and edit
 
@@ -132,7 +136,7 @@ The Lists destination lets a user create and remove named collections. Each list
 
 ### Context actions
 
-Touch and hold a media card/table row or a list card to open a bottom action sheet. Use the existing dark surface, restrained dusk accents, Lucide icons, readable metadata, and 48 dp actions. Tapping anywhere outside the sheet, Android Back, or Close dismisses it without navigating; keep the underlying view, filters, layout, and scroll position mounted.
+Touch and hold a media card/table row or a list card to open a bottom action sheet. Use the current palette’s surface, restrained dusk accents, Lucide icons, readable metadata, and 48 dp actions. Tapping anywhere outside the sheet, Android Back, or Close dismisses it without navigating; keep the underlying view, filters, layout, and scroll position mounted.
 
 Open context actions after a 200 ms hold. Animate sheet presentation with a short 140 ms ease-out fade and 24 dp rise, starting when the native modal is shown. Fade the scrim alongside the sheet; do not replay on status/membership updates. While pressed, media cards/rows and list cards show a subtle dusk wash and slight compression, without outlines or layout changes. Honor system reduced motion: show the sheet immediately and retain static press highlighting without compression. Press feedback clears on release/cancellation and must not interfere with reorder mode.
 

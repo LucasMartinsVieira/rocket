@@ -1,9 +1,9 @@
 import { Pressable, Text, View } from "react-native";
 import { formatCalendarDate } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
-import { actionStyles } from "../shared/actions.styles";
-import { styles } from "./styles";
+import { useActionStyles } from "../shared/actions.styles";
+import { useStyles } from "./styles";
 
 const dayMs = 86_400_000;
 const weekdayFormat = new Intl.DateTimeFormat(undefined, {
@@ -35,6 +35,9 @@ export function CalendarGrid({
   onMonthChange: (month: string) => void;
   onSelect: (day: string) => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const first = new Date(`${month}-01T00:00:00.000Z`);
   const next = new Date(first);
   next.setUTCMonth(first.getUTCMonth() + 1);
@@ -132,11 +135,22 @@ export function CalendarGrid({
                       styles.dayMark,
                       isToday && styles.today,
                       active && styles.selected,
-                      pressed && styles.pressed,
+                      pressed && !active && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.dayNumber}>{date.getUTCDate()}</Text>
-                    {count > 0 ? <View style={styles.dot} /> : null}
+                    <Text
+                      style={[
+                        styles.dayNumber,
+                        active && styles.selectedDayNumber,
+                      ]}
+                    >
+                      {date.getUTCDate()}
+                    </Text>
+                    {count > 0 ? (
+                      <View
+                        style={[styles.dot, active && styles.selectedDot]}
+                      />
+                    ) : null}
                   </View>
                 )}
               </Pressable>

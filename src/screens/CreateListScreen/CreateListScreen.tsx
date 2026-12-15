@@ -12,8 +12,8 @@ import { Icon, MEDIA_TYPE_ICONS } from "../../components/Icon";
 import { ListAccentPicker } from "../../components/ListAccentPicker";
 import { ListIconPicker } from "../../components/ListIconPicker";
 import { Cover } from "../../components/MediaUI";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { formStyles } from "../../components/shared/form.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useFormStyles } from "../../components/shared/form.styles";
 import {
   type CustomList,
   type ListAccent,
@@ -22,9 +22,9 @@ import {
   type MediaEntry,
   type MediaType,
 } from "../../model";
-import { palette } from "../../theme";
-import { pickerStyles } from "../shared/listEntryPicker.styles";
-import { styles } from "./styles";
+import { usePalette } from "../../themeContext";
+import { usePickerStyles } from "../shared/listEntryPicker.styles";
+import { useStyles } from "./styles";
 
 type Props = {
   entries: MediaEntry[];
@@ -46,6 +46,11 @@ export function CreateListScreen({
   onCreate,
   onCancel,
 }: Props) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const formStyles = useFormStyles();
+  const pickerStyles = usePickerStyles();
+  const actionStyles = useActionStyles();
   const [name, setName] = useState("");
   const [type, setType] = useState<MediaType>("Anime");
   const [description, setDescription] = useState("");
@@ -151,7 +156,7 @@ export function CreateListScreen({
               setError("");
             }}
             placeholder="e.g. Cyberpunk & Dystopia"
-            placeholderTextColor="#958DA1"
+            placeholderTextColor={palette.faint}
             maxLength={36}
             returnKeyType="next"
             style={styles.createListNameInput}
@@ -231,7 +236,7 @@ export function CreateListScreen({
             value={description}
             onChangeText={setDescription}
             placeholder="What belongs on this shelf?"
-            placeholderTextColor="#958DA1"
+            placeholderTextColor={palette.faint}
             multiline
             textAlignVertical="top"
             maxLength={240}
@@ -271,12 +276,12 @@ export function CreateListScreen({
           ) : null}
         </View>
         <View style={styles.entrySearchBox}>
-          <Icon name="search" size={20} color="#958DA1" />
+          <Icon name="search" size={20} color={palette.faint} />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder={`Filter ${type} titles…`}
-            placeholderTextColor="#958DA1"
+            placeholderTextColor={palette.faint}
             style={pickerStyles.entrySearchInput}
             returnKeyType="search"
             accessibilityLabel="Filter library titles"
@@ -288,7 +293,7 @@ export function CreateListScreen({
               accessibilityRole="button"
               accessibilityLabel="Clear title filter"
             >
-              <Icon name="x" size={18} color="#958DA1" />
+              <Icon name="x" size={18} color={palette.faint} />
             </Pressable>
           ) : null}
         </View>
@@ -341,7 +346,7 @@ export function CreateListScreen({
                     ]}
                   >
                     {selected ? (
-                      <Icon name="check" size={18} color="#FFFFFF" />
+                      <Icon name="check" size={18} color={palette.onViolet} />
                     ) : null}
                   </View>
                 </Pressable>
@@ -359,7 +364,7 @@ export function CreateListScreen({
         </View>
 
         <View style={styles.localStorageNote}>
-          <Icon name="lock" size={17} color="#D2BBFF" />
+          <Icon name="lock" size={17} color={palette.violetText} />
           <Text style={styles.localStorageText}>
             Lists are stored on this device. Deleting a list removes its
             groupings only; library titles stay intact.

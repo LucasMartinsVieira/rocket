@@ -1,13 +1,8 @@
 import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   listIdentity: {
     flex: 1,
     minWidth: 0,
@@ -129,7 +124,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.md,
   },
-  listViewLayoutButtonSelected: { backgroundColor: "#353534" },
+  listViewLayoutButtonSelected: { backgroundColor: palette.surfaceHighest },
   listViewAddButton: {
     width: 44,
     height: 44,
@@ -167,7 +162,7 @@ export const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 2 / 3,
     overflow: "hidden",
-    backgroundColor: "#0E0E0E",
+    backgroundColor: palette.surfaceInset,
     position: "relative",
   },
   listViewPosterPress: {
@@ -188,7 +183,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.xs,
     borderRadius: BORDER_RADIUS.lg,
-    backgroundColor: "#0E0E0EE8",
+    backgroundColor: `${palette.surfaceInset}E8`,
   },
   listViewStatusText: {
     fontSize: FONT_SIZES.micro,
@@ -203,7 +198,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#0E0E0EDC",
+    backgroundColor: `${palette.surfaceInset}DC`,
   },
   listViewCaption: {
     minHeight: 74,
@@ -294,7 +289,7 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.violet,
   },
   listViewEmptyAddText: {
-    color: "#FFFFFF",
+    color: palette.onViolet,
     fontSize: FONT_SIZES.label,
     fontWeight: FONT_WEIGHTS.semibold,
   },
@@ -332,4 +327,4 @@ export const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: palette.line,
   },
-});
+}));

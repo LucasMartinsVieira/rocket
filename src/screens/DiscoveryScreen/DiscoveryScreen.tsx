@@ -34,8 +34,8 @@ import { CreatorCredits } from "../../components/CreatorCredits";
 import { Icon, type IconName } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { RelatedTitles } from "../../components/RelatedTitles";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
 import { getCreatorWorks } from "../../creatorWorks";
 import {
   currentAnimeSeason,
@@ -61,8 +61,9 @@ import type {
   SeasonSelection,
   TenraiDiscoveryTitle,
 } from "../../providers/tenrai";
-import { palette, SPACING } from "../../theme";
-import { styles } from "./styles";
+import { SPACING } from "../../theme";
+import { usePalette } from "../../themeContext";
+import { useStyles } from "./styles";
 import { groupUpcomingReleases } from "./upcomingReleases";
 import { useDiscoveryRequest } from "./useDiscoveryRequest";
 
@@ -158,6 +159,9 @@ function Action({
   icon: IconName;
   onPress: () => void;
 }) {
+  const palette = usePalette();
+  const actionStyles = useActionStyles();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -186,6 +190,9 @@ function Header({
   onBack: () => void;
   onArchive?: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   return (
     <View style={styles.header}>
       <Pressable
@@ -222,6 +229,8 @@ function Notice({
   retry: () => void;
   onConfigure?: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   if (!error && cachedAt === undefined) return null;
   return (
     <>
@@ -253,6 +262,8 @@ function Notice({
 }
 
 function Loading() {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <ActivityIndicator
       style={styles.loading}
@@ -263,6 +274,7 @@ function Loading() {
 }
 
 function Empty({ text }: { text: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.empty}>
       <Text style={styles.meta}>{text}</Text>
@@ -271,6 +283,7 @@ function Empty({ text }: { text: string }) {
 }
 
 function RowGap() {
+  const styles = useStyles();
   return <View style={styles.rowGap} />;
 }
 
@@ -283,6 +296,7 @@ function ChartPicker<Chart extends string>({
   value: Chart;
   onChange: (chart: Chart) => void;
 }) {
+  const styles = useStyles();
   return (
     <ScrollView
       horizontal
@@ -316,6 +330,8 @@ function TitleCard({
   saved: boolean;
   onOpen: OpenTitle;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const facts =
     title.release?.label ??
     [
@@ -400,6 +416,8 @@ function TitleGrid({
   onConfigure: () => void;
   onBack: () => void;
 }) {
+  const styles = useStyles();
+  const layoutStyles = useLayoutStyles();
   const { width } = useWindowDimensions();
   const columns = width >= 720 ? 4 : 2;
   const cardWidth =
@@ -697,6 +715,8 @@ function SeasonArchive({
     seasons: readonly AnimeSeason[],
   ) => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const request = useDiscoveryRequest(getSeasonArchive);
   const [visibleYears, setVisibleYears] = useState(archivePageSize);
   const nextYear = currentAnimeSeason().year + 1;
@@ -833,6 +853,9 @@ function TitlePreview({
   loadingDetails = false,
   detailNotice,
 }: PreviewProps & { loadingDetails?: boolean; detailNotice?: ReactNode }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const [edition, setEdition] = useState<BookEdition | undefined>(
     title.bookEdition,
   );
@@ -1024,6 +1047,7 @@ function CreatorGridResults({
   entries,
   onTitle,
 }: CreatorGridProps & { role: string }) {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const columns = width >= 720 ? 4 : 2;
   const cardWidth =
@@ -1147,6 +1171,8 @@ export function CreatorBrowser({
   onAdd: (result: CatalogResult) => void;
   onRelated: (result: CatalogResult) => void;
 }) {
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
   const [routes, setRoutes] = useState<CreatorRoute[]>([
     { kind: "creator", credit },
   ]);
@@ -1230,6 +1256,7 @@ function Shelf({
   children?: ReactNode;
   onConfigure?: () => void;
 }) {
+  const styles = useStyles();
   return (
     <View>
       <View style={styles.shelfHeader}>
@@ -1281,6 +1308,7 @@ function Shelf({
 }
 
 export function DiscoveryScreen({
+  active = true,
   entries,
   onAdd,
   onOpenSaved,
@@ -1292,9 +1320,12 @@ export function DiscoveryScreen({
   onAdd: (result: CatalogResult) => void;
   onOpenSaved: (entry: MediaEntry) => void;
   onRelated: (result: CatalogResult) => void;
+  active?: boolean;
   onNested: (nested: boolean) => void;
   onConfigure: () => void;
 }) {
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const [routes, setRoutes] = useState<Route[]>([]);
   const [mangaChart, setMangaChart] = useState<MangaChart>("top");
@@ -1333,7 +1364,7 @@ export function DiscoveryScreen({
     return () => onNested(false);
   }, [canGoBack, onNested]);
   useEffect(() => {
-    if (!canGoBack) return;
+    if (!active || !canGoBack) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
@@ -1342,7 +1373,7 @@ export function DiscoveryScreen({
       },
     );
     return () => subscription.remove();
-  }, [canGoBack, goBack]);
+  }, [active, canGoBack, goBack]);
 
   return (
     <View style={layoutStyles.fill}>

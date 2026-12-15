@@ -1,24 +1,18 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   lookupMovieCard: {
     padding: SPACING.md,
     gap: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#201F1F",
+    backgroundColor: palette.surfaceRaised,
     borderLeftWidth: 3,
     borderLeftColor: "transparent",
   },
   lookupMovieRow: { flexDirection: "row", gap: SPACING.md },
   lookupMovieSelected: {
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
     borderLeftColor: palette.violetText,
   },
   lookupMovieCover: {
@@ -39,7 +33,7 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.compact,
-    backgroundColor: "#201F1F",
+    backgroundColor: palette.surfaceRaised,
   },
   lookupHeaderTitle: {
     flex: 1,
@@ -54,7 +48,7 @@ export const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.lg,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: palette.violetText,
+    backgroundColor: palette.accentSurface,
   },
   lookupContent: { padding: SPACING.lg, gap: SPACING.lg, flexGrow: 1 },
   lookupInline: {
@@ -73,7 +67,7 @@ export const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: BORDER_RADIUS.sm,
-    backgroundColor: "#EA6B00",
+    backgroundColor: palette.warmFill,
   },
   lookupConnectionText: {
     color: palette.muted,
@@ -87,7 +81,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.xs,
     borderRadius: BORDER_RADIUS.sm,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
   },
   lookupEndpointText: {
     color: palette.muted,
@@ -102,7 +96,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.sm,
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#201F1F",
+    backgroundColor: palette.surfaceRaised,
   },
   lookupSearchInput: {
     flex: 1,
@@ -122,7 +116,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.sm,
-    backgroundColor: "#353534",
+    backgroundColor: palette.surfaceHighest,
   },
   lookupQueryText: {
     color: palette.ink,
@@ -137,9 +131,10 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.compact,
     borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
   },
   lookupFilterSelected: { backgroundColor: palette.violet },
+  lookupFilterSelectedText: { color: palette.onViolet },
   lookupFilterText: {
     color: palette.ink,
     fontSize: FONT_SIZES.caption,
@@ -165,13 +160,13 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     gap: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#201F1F",
+    backgroundColor: palette.surfaceRaised,
   },
   lookupEmptyIcon: {
     width: 60,
     height: 60,
     borderRadius: BORDER_RADIUS.xl,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -195,11 +190,11 @@ export const styles = StyleSheet.create({
     gap: SPACING.md,
     borderTopWidth: 1,
     borderTopColor: palette.line,
-    backgroundColor: "#1C1B1B",
+    backgroundColor: palette.surface,
   },
   lookupTrayHeading: { gap: SPACING.xs },
   lookupTrayLabel: {
-    color: "#FFB68E",
+    color: palette.secondary,
     fontSize: FONT_SIZES.micro,
     fontWeight: FONT_WEIGHTS.semibold,
     letterSpacing: 0.4,
@@ -230,4 +225,4 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   lookupManualText: { color: palette.muted, fontSize: FONT_SIZES.caption },
-});
+}));

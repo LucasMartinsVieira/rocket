@@ -16,7 +16,7 @@ import {
 } from "../../components/MediaUI";
 import {
   getWideCoverGrid,
-  layoutStyles,
+  useLayoutStyles,
 } from "../../components/shared/layout.styles";
 import {
   type MediaEntry,
@@ -24,8 +24,8 @@ import {
   type MediaType,
   STATUSES,
 } from "../../model";
-import { palette } from "../../theme";
-import { styles } from "./styles";
+import { usePalette } from "../../themeContext";
+import { useStyles } from "./styles";
 
 type Layout = "covers" | "table";
 
@@ -58,6 +58,7 @@ const statusLabels: Record<MediaStatus | "All", string> = {
 };
 
 function CardRowSeparator() {
+  const styles = useStyles();
   return <View style={styles.cardRowSeparator} />;
 }
 
@@ -78,6 +79,9 @@ export function LibraryScreen({
   onOpen,
   onShowActions,
 }: Props) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
   const covers = layout === "covers";
   const wideGrid = wide ? getWideCoverGrid(width) : undefined;
   const columns = covers ? (wideGrid?.columns ?? 2) : 1;

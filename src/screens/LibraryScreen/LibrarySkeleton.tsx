@@ -1,14 +1,16 @@
 import { Text, View } from "react-native";
 import {
   getWideCoverGrid,
-  layoutStyles,
+  useLayoutStyles,
 } from "../../components/shared/layout.styles";
-import { skeletonStyles, styles } from "./styles";
+import { useSkeletonStyles, useStyles } from "./styles";
 
 const TYPE_CHIP_WIDTHS = [48, 72, 76, 78, 68];
 const STATUS_CHIP_WIDTHS = [96, 84, 108, 100];
 
 function FilterPlaceholders({ widths }: { widths: number[] }) {
+  const layoutStyles = useLayoutStyles();
+  const skeletonStyles = useSkeletonStyles();
   return (
     <View style={[layoutStyles.chipRail, skeletonStyles.filterRail]}>
       {widths.map((width) => (
@@ -25,6 +27,9 @@ export function LibrarySkeleton({
   wide: boolean;
   width: number;
 }) {
+  const styles = useStyles();
+  const skeletonStyles = useSkeletonStyles();
+  const layoutStyles = useLayoutStyles();
   const wideGrid = wide ? getWideCoverGrid(width) : undefined;
   const columns = wideGrid?.columns ?? 2;
   const slots = Array.from({ length: columns }, (_, index) => `slot-${index}`);

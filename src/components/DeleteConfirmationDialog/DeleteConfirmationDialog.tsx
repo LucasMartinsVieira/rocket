@@ -12,12 +12,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { CustomList, MediaEntry } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { Icon, MEDIA_TYPE_ICONS } from "../Icon";
 import { Cover } from "../MediaUI";
-import { actionStyles } from "../shared/actions.styles";
-import { dialogStyles } from "../shared/dialog.styles";
-import { styles } from "./styles";
+import { useActionStyles } from "../shared/actions.styles";
+import { useDialogStyles } from "../shared/dialog.styles";
+import { useStyles } from "./styles";
 
 type Target =
   | { kind: "entry"; entry: Pick<MediaEntry, "title" | "type" | "coverUri"> }
@@ -36,6 +36,10 @@ export function DeleteConfirmationDialog({
   onConfirm: () => Promise<void>;
   embedded?: boolean;
 }) {
+  const palette = usePalette();
+  const dialogStyles = useDialogStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);

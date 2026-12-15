@@ -24,7 +24,18 @@ function load(file) {
       require: (name) => {
         if (name === "react-native") return { StyleSheet };
         const target = path.resolve(path.dirname(file), `${name}.ts`);
-        assert.equal(target, path.resolve(__dirname, "../../src/theme.ts"));
+        if (name === "react") {
+          return {
+            createContext: (value) => ({ value }),
+            useContext: (context) => context.value,
+          };
+        }
+        const sourceRoot = path.resolve(__dirname, "../../src");
+        assert.ok(
+          ["theme.ts", "themeContext.ts"].some(
+            (file) => target === path.join(sourceRoot, file),
+          ),
+        );
         return load(target);
       },
     },
@@ -37,3 +48,7 @@ exports.loadStyleModule = (file, name) =>
   load(path.resolve(__dirname, "../../src", path.dirname(file), `${name}.ts`));
 exports.isStyleModule = (name) =>
   name === "./styles" || name.endsWith(".styles");
+
+exports.isThemeModule = (name) => name.endsWith("/themeContext");
+exports.loadThemeModule = (file, name) =>
+  load(path.resolve(__dirname, "../../src", path.dirname(file), `${name}.ts`));

@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   toggleButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -50,7 +44,7 @@ export const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHTS.semibold,
   },
   chipLabelCompact: { fontSize: FONT_SIZES.finePrint },
-  chipLabelSelected: { color: "#FFFFFF" },
+  chipLabelSelected: { color: palette.onViolet },
   statusChip: {
     minHeight: 44,
     paddingHorizontal: SPACING.snug,
@@ -58,9 +52,9 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.compact,
     borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: "#0E0E0E",
+    backgroundColor: palette.surfaceInset,
   },
-  statusChipSelected: { backgroundColor: "#29282A" },
+  statusChipSelected: { backgroundColor: palette.surfaceSelected },
   statusChipLabel: {
     color: palette.muted,
     fontSize: FONT_SIZES.caption,
@@ -100,7 +94,7 @@ export const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#141414",
+    backgroundColor: palette.surfaceCover,
     padding: SPACING.sm,
   },
   coverType: {
@@ -198,4 +192,4 @@ export const styles = StyleSheet.create({
     borderColor: palette.line,
   },
   tableCell: { width: 100, color: palette.muted, fontSize: FONT_SIZES.label },
-});
+}));

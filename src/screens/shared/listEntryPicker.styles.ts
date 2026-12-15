@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const pickerStyles = StyleSheet.create({
+export const usePickerStyles = createThemedStyles((palette) => ({
   entrySearchInput: {
     flex: 1,
     height: "100%",
@@ -28,7 +22,7 @@ export const pickerStyles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: "#2A2A2A",
+    borderBottomColor: palette.line,
   },
   createEntryRowUnselected: { opacity: 0.72 },
   createEntryPoster: {
@@ -36,7 +30,7 @@ export const pickerStyles = StyleSheet.create({
     height: 60,
     overflow: "hidden",
     borderRadius: BORDER_RADIUS.sm,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
   },
   createEntryInfo: { flex: 1, minWidth: 0, justifyContent: "center" },
   createEntryTitle: {
@@ -56,7 +50,7 @@ export const pickerStyles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.md,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#353534",
+    backgroundColor: palette.surfaceHighest,
   },
   entryCheckboxSelected: { backgroundColor: palette.violet },
   noMatchingEntries: {
@@ -77,8 +71,8 @@ export const pickerStyles = StyleSheet.create({
     backgroundColor: palette.ink,
   },
   createListSubmitText: {
-    color: "#131313",
+    color: palette.background,
     fontSize: FONT_SIZES.small,
     fontWeight: FONT_WEIGHTS.bold,
   },
-});
+}));

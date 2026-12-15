@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   meta: { color: palette.muted, fontSize: FONT_SIZES.label },
   scorePanel: {
     padding: SPACING.md,
@@ -37,4 +31,4 @@ export const styles = StyleSheet.create({
     fontSize: FONT_SIZES.title,
     fontWeight: FONT_WEIGHTS.bold,
   },
-});
+}));
