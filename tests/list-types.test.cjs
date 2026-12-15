@@ -188,8 +188,4 @@ test("entry details offer memberships only in lists of the entry type", () => {
     ids(ui.value("compatibleLists", { lists, detailEntry: { type: "Game" } })),
     [],
   );
-  assert.deepEqual(
-    ids(ui.value("compatibleLists", { lists, detailEntry: null })),
-    [],
-  );
 });

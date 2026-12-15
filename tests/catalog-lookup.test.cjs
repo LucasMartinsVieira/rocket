@@ -154,6 +154,7 @@ test("registered movie and game adapters page independently and route previews a
       "../../components/BookEditionControl": {
         BookEditionControl: "BookEditionControl",
       },
+      "../../components/RelatedTitles": { RelatedTitles: "RelatedTitles" },
       "../../components/CreatorCredits": { CreatorCredits: "CreatorCredits" },
       "../DiscoveryScreen": { CreatorBrowser: "CreatorBrowser" },
       "../../components/CatalogScores": { CatalogScores: scores.render },

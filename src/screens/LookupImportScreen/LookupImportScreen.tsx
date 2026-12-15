@@ -30,6 +30,7 @@ import { CatalogScores } from "../../components/CatalogScores";
 import { CreatorCredits } from "../../components/CreatorCredits";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
+import { RelatedTitles } from "../../components/RelatedTitles";
 import { actionStyles } from "../../components/shared/actions.styles";
 import { formStyles } from "../../components/shared/form.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
@@ -63,6 +64,10 @@ type Props = {
   editingEntryId?: string;
   onClose: () => void;
   onImport: (result: CatalogResult) => void;
+  onRelated: (
+    result: CatalogResult,
+    onImport: (result: CatalogResult) => void,
+  ) => void;
 };
 
 export function LookupImportScreen({
@@ -71,6 +76,7 @@ export function LookupImportScreen({
   editingEntryId,
   onClose,
   onImport,
+  onRelated,
 }: Props) {
   const [creator, setCreator] = useState<CreatorCredit>();
   const [query, setQuery] = useState("");
@@ -360,6 +366,12 @@ export function LookupImportScreen({
                         <Text style={styles.lookupIntroCopy} numberOfLines={4}>
                           {selected.summary || "No synopsis available."}
                         </Text>
+                        {visible ? (
+                          <RelatedTitles
+                            title={selected}
+                            onOpen={(result) => onRelated(result, onImport)}
+                          />
+                        ) : null}
                         {visible && bookWorkId ? (
                           <BookEditionControl
                             key={bookWorkId}
@@ -493,6 +505,12 @@ export function LookupImportScreen({
             credit={creator}
             entries={entries.filter(({ id }) => id !== editingEntryId)}
             onClose={() => setCreator(undefined)}
+            onRelated={(result) =>
+              onRelated(result, (related) => {
+                setCreator(undefined);
+                onImport(related);
+              })
+            }
             onAdd={(result) => {
               setCreator(undefined);
               onImport(result);

@@ -1,1 +1,6 @@
-export { CreatorBrowser, DiscoveryScreen } from "./DiscoveryScreen";
+export {
+  CatalogDetailsPreview,
+  CreatorBrowser,
+  CreatorGrid,
+  DiscoveryScreen,
+} from "./DiscoveryScreen";

@@ -159,6 +159,7 @@ test("Discovery renders MDBList scores in the opened title preview", () => {
       "../../catalogSearch": {},
       "../../creatorWorks": {},
       "../../components/BookEditionControl": {},
+      "../../components/RelatedTitles": { RelatedTitles: "RelatedTitles" },
       "../../components/CreatorCredits": {},
       "../../components/CatalogScores": { CatalogScores: scores.render },
       "../../components/Icon": {},

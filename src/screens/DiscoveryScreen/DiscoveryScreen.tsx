@@ -33,6 +33,7 @@ import { CatalogScores } from "../../components/CatalogScores";
 import { CreatorCredits } from "../../components/CreatorCredits";
 import { Icon, type IconName } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
+import { RelatedTitles } from "../../components/RelatedTitles";
 import { actionStyles } from "../../components/shared/actions.styles";
 import { layoutStyles } from "../../components/shared/layout.styles";
 import { getCreatorWorks } from "../../creatorWorks";
@@ -777,9 +778,10 @@ type PreviewProps = {
   onAdd: (result: CatalogResult) => void;
   onOpenSaved?: (entry: MediaEntry) => void;
   onCreator: (credit: CreatorCredit) => void;
+  onRelated: (title: CatalogResult) => void;
 };
 
-function CatalogDetailsPreview({
+export function CatalogDetailsPreview({
   entries,
   onConfigure,
   ...props
@@ -827,6 +829,7 @@ function TitlePreview({
   onAdd,
   onOpenSaved,
   onCreator,
+  onRelated,
   loadingDetails = false,
   detailNotice,
 }: PreviewProps & { loadingDetails?: boolean; detailNotice?: ReactNode }) {
@@ -961,6 +964,7 @@ function TitlePreview({
               </View>
             </View>
           ))}
+        <RelatedTitles title={title} onOpen={onRelated} />
         <Pressable
           accessibilityRole="link"
           style={[actionStyles.quietAction, styles.source]}
@@ -988,7 +992,7 @@ type CreatorGridProps = {
   onTitle: OpenTitle;
 };
 
-function CreatorGrid(props: CreatorGridProps) {
+export function CreatorGrid(props: CreatorGridProps) {
   const { credit, onBack } = props;
   const company = credit.source === "igdb";
   const [role, setRole] = useState(credit.roles[0] ?? "Author");
@@ -1135,11 +1139,13 @@ export function CreatorBrowser({
   entries,
   onClose,
   onAdd,
+  onRelated,
 }: {
   credit: CreatorCredit;
   entries: readonly MediaEntry[];
   onClose: () => void;
   onAdd: (result: CatalogResult) => void;
+  onRelated: (result: CatalogResult) => void;
 }) {
   const [routes, setRoutes] = useState<CreatorRoute[]>([
     { kind: "creator", credit },
@@ -1181,6 +1187,7 @@ export function CreatorBrowser({
                   onBack={goBack}
                   onAdd={onAdd}
                   onCreator={(credit) => push({ kind: "creator", credit })}
+                  onRelated={onRelated}
                 />
               )}
             </View>
@@ -1277,12 +1284,14 @@ export function DiscoveryScreen({
   entries,
   onAdd,
   onOpenSaved,
+  onRelated,
   onNested,
   onConfigure,
 }: {
   entries: MediaEntry[];
   onAdd: (result: CatalogResult) => void;
   onOpenSaved: (entry: MediaEntry) => void;
+  onRelated: (result: CatalogResult) => void;
   onNested: (nested: boolean) => void;
   onConfigure: () => void;
 }) {
@@ -1519,6 +1528,7 @@ export function DiscoveryScreen({
                 onAdd={onAdd}
                 onOpenSaved={onOpenSaved}
                 onCreator={openCreator}
+                onRelated={onRelated}
                 onConfigure={
                   route.title.type === "Book" ? undefined : onConfigure
                 }
@@ -1531,6 +1541,7 @@ export function DiscoveryScreen({
                 onAdd={onAdd}
                 onOpenSaved={onOpenSaved}
                 onCreator={openCreator}
+                onRelated={onRelated}
               />
             )}
           </View>

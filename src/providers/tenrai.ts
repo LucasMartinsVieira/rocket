@@ -21,6 +21,60 @@ const nameList = (value: unknown): string[] =>
     ? [...new Set(value.map((item) => text(row(item).name)).filter(Boolean))]
     : [];
 
+export function readRelatedTitles(response: Row) {
+  if (!Array.isArray(response.data))
+    throw new Error("Tenrai returned invalid related titles.");
+
+  const groups = new Map<string, Map<string, CatalogResult>>();
+  for (const group of response.data.map(row)) {
+    const relation = text(group.relation);
+    if (!relation || !Array.isArray(group.entry)) continue;
+
+    for (const entry of group.entry.map(row)) {
+      const { mal_id: id, type: kind } = entry;
+      const title = text(entry.name);
+      if (
+        (kind !== "anime" && kind !== "manga") ||
+        !Number.isSafeInteger(id) ||
+        Number(id) < 1 ||
+        !title
+      )
+        continue;
+
+      const key = `tenrai:${kind}:${id}`;
+      let titles = groups.get(relation);
+      if (!titles) {
+        titles = new Map();
+        groups.set(relation, titles);
+      }
+      if (titles.has(key)) continue;
+
+      const images = row(entry.images);
+      const coverUri =
+        [images.jpg, images.webp]
+          .map((image) => text(row(image).image_url))
+          .find((url) => url.startsWith("https://")) ?? "";
+      titles.set(key, {
+        id: key,
+        adapterId: `tenrai-${kind}`,
+        provider: "Tenrai",
+        sourceUrl: `https://myanimelist.net/${kind}/${id}`,
+        type: kind === "anime" ? "Anime" : "Manga",
+        title,
+        coverUri,
+        releaseYear: null,
+        creator: "",
+        summary: "",
+      });
+    }
+  }
+
+  return Array.from(groups, ([relation, titles]) => ({
+    relation,
+    titles: [...titles.values()],
+  }));
+}
+
 function creditedRoles(credit: Row) {
   const positions =
     credit.positions ?? credit.position ?? credit.role ?? credit.roles;

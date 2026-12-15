@@ -100,6 +100,7 @@ exports.mount = function mount(file, exportName, props, dependencies = {}) {
     {
       AbortController,
       URL,
+      __DEV__: false,
       exports,
       require: (name) => {
         if (isStyleModule(name)) return loadStyleModule(file, name);

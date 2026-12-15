@@ -1,1 +1,1 @@
-export { EntryDetailsModal, EntryFormModal } from "./EntryModals";
+export { EntryDetails, EntryFormModal } from "./EntryModals";

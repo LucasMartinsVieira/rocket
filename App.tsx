@@ -2,7 +2,9 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Modal,
   Pressable,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
@@ -11,7 +13,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { styles } from "./App.styles";
 import { restoredLibrary } from "./src/backup";
-import type { CatalogResult } from "./src/catalog";
+import type { CatalogResult, CreatorCredit } from "./src/catalog";
 import {
   ContextActionSheet,
   type ContextTarget,
@@ -38,6 +40,7 @@ import {
   type MediaType,
   openLibraryWorkId,
 } from "./src/model";
+import { findSavedRelatedTitle } from "./src/relatedTitles";
 import { calendarPlanRepository } from "./src/repositories/calendarPlanRepository";
 import { entryRepository } from "./src/repositories/entryRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
@@ -46,8 +49,12 @@ import { BackupRestoreScreen } from "./src/screens/BackupRestoreScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { CreateListScreen } from "./src/screens/CreateListScreen";
 import { CreditsScreen } from "./src/screens/CreditsScreen";
-import { DiscoveryScreen } from "./src/screens/DiscoveryScreen";
-import { EntryDetailsModal, EntryFormModal } from "./src/screens/EntryModals";
+import {
+  CatalogDetailsPreview,
+  CreatorGrid,
+  DiscoveryScreen,
+} from "./src/screens/DiscoveryScreen";
+import { EntryDetails, EntryFormModal } from "./src/screens/EntryModals";
 import { LibraryScreen, LibrarySkeleton } from "./src/screens/LibraryScreen";
 import { ListsScreen } from "./src/screens/ListsScreen";
 import { ListViewScreen } from "./src/screens/ListViewScreen";
@@ -58,6 +65,13 @@ import { palette } from "./src/theme";
 type Layout = "covers" | "table";
 type MainTab = "library" | "discovery" | "lists";
 
+type ImportTitle = (result: CatalogResult) => void;
+type DetailRoute = (
+  | { kind: "entry"; id: string }
+  | { kind: "preview"; title: CatalogResult }
+  | { kind: "creator"; credit: CreatorCredit }
+) & { onImport?: ImportTitle };
+
 const tabTitles: Record<MainTab, string> = {
   library: "Library",
   discovery: "Discovery",
@@ -67,7 +81,7 @@ const tabTitles: Record<MainTab, string> = {
 // Temporary: keep the loading skeleton visible during development testing.
 const DEV_LIBRARY_SKELETON_MIN_MS = 1000;
 
-function AppBody() {
+export function AppBody() {
   const [ready, setReady] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [plans, setPlans] = useState<CalendarPlan[]>([]);
@@ -96,7 +110,13 @@ function AppBody() {
   const [statusFilter, setStatusFilter] = useState<MediaStatus | "All">("All");
   const [search, setSearch] = useState("");
   const [editorVisible, setEditorVisible] = useState(false);
-  const [detailEntry, setDetailEntry] = useState<MediaEntry | null>(null);
+  const [detailRoutes, setDetailRoutes] = useState<DetailRoute[]>([]);
+  const [detailJournals, setDetailJournals] = useState<
+    Record<string, JournalEntry[]>
+  >({});
+  const [detailJournalDrafts, setDetailJournalDrafts] = useState<
+    Record<string, string>
+  >({});
   const [draft, setDraft] = useState<EntryDraft>(emptyDraft());
   const savingEntry = useRef(false);
   const [journal, setJournal] = useState<JournalEntry[]>([]);
@@ -219,15 +239,6 @@ function AppBody() {
   ) => {
     try {
       await listRepository.setMembership(mediaId, listId, included);
-      setDetailEntry((current) => {
-        if (!current || current.id !== mediaId) return current;
-        return {
-          ...current,
-          listIds: included
-            ? [...new Set([...current.listIds, listId])]
-            : current.listIds.filter((id) => id !== listId),
-        };
-      });
       await refresh();
     } catch (error) {
       Alert.alert(
@@ -260,7 +271,7 @@ function AppBody() {
   };
 
   const openEditor = (entry?: MediaEntry) => {
-    setDetailEntry(null);
+    setDetailRoutes([]);
     setFormError("");
     setDraft(entry ? { ...entry } : emptyDraft());
     setJournal([]);
@@ -300,32 +311,49 @@ function AppBody() {
     setPlans((current) => current.filter((plan) => plan.id !== id));
   };
 
-  const openDetails = async (entry: MediaEntry) => {
-    setDetailEntry(entry);
-    setJournalDraft("");
-    setJournal(await journalRepository.listForEntry(entry.id));
+  const popDetails = () => setDetailRoutes((routes) => routes.slice(0, -1));
+
+  const loadDetailJournal = async (id: string) => {
+    const items = await journalRepository.listForEntry(id);
+    setDetailJournals((current) => ({ ...current, [id]: items }));
   };
 
-  const changeDetailStatus = async (status: MediaStatus) => {
-    if (!detailEntry) return;
-    const id = detailEntry.id;
+  const openDetails = (entry: MediaEntry, onImport?: ImportTitle) => {
+    setDetailRoutes((routes) => [
+      ...routes,
+      { kind: "entry", id: entry.id, onImport },
+    ]);
+    void loadDetailJournal(entry.id).catch(() => {
+      Alert.alert("Could not load journal", "Open the title again to retry.");
+    });
+  };
+
+  const openRelated = (title: CatalogResult, onImport?: ImportTitle) => {
+    const saved = findSavedRelatedTitle(title, entries);
+    if (saved) openDetails(saved, onImport);
+    else
+      setDetailRoutes((routes) => [
+        ...routes,
+        { kind: "preview", title, onImport },
+      ]);
+  };
+
+  const changeDetailStatus = async (id: string, status: MediaStatus) => {
     try {
       await entryRepository.setStatus(id, status);
-      setDetailEntry((current) =>
-        current?.id === id ? { ...current, status } : current,
-      );
       await refresh();
     } catch {
       Alert.alert("Could not update status", "Try changing the status again.");
     }
   };
 
-  const addJournalEntry = async () => {
-    if (!detailEntry || !journalDraft.trim()) return;
+  const addJournalEntry = async (id: string) => {
+    const body = detailJournalDrafts[id]?.trim();
+    if (!body) return;
     try {
-      await journalRepository.create(detailEntry.id, journalDraft);
-      setJournal(await journalRepository.listForEntry(detailEntry.id));
-      setJournalDraft("");
+      await journalRepository.create(id, body);
+      await loadDetailJournal(id);
+      setDetailJournalDrafts((current) => ({ ...current, [id]: "" }));
     } catch {
       Alert.alert(
         "Could not save journal entry",
@@ -334,14 +362,9 @@ function AppBody() {
     }
   };
 
-  const changeDetailRating = async (rating: number | null) => {
-    if (!detailEntry) return;
-    const id = detailEntry.id;
+  const changeDetailRating = async (id: string, rating: number | null) => {
     try {
       await entryRepository.setRating(id, rating);
-      setDetailEntry((current) =>
-        current?.id === id ? { ...current, rating } : current,
-      );
       await refresh();
     } catch {
       Alert.alert("Could not save rating", "Try again.");
@@ -434,11 +457,12 @@ function AppBody() {
     setEditorVisible(false);
   };
 
-  const deleteDetailEntry = async () => {
-    if (!detailEntry) return;
-    await removeTitle(detailEntry.id);
+  const deleteDetailEntry = async (id: string) => {
+    await removeTitle(id);
     await refresh();
-    setDetailEntry(null);
+    setDetailRoutes((routes) =>
+      routes.filter((route) => route.kind !== "entry" || route.id !== id),
+    );
   };
 
   if (!ready) {
@@ -514,7 +538,9 @@ function AppBody() {
             setPlans(backup.plans);
             setLists(library.lists);
             setListEntryOrder(library.order);
-            setDetailEntry(null);
+            setDetailRoutes([]);
+            setDetailJournals({});
+            setDetailJournalDrafts({});
             setEditorVisible(false);
             setCreatingList(false);
             setViewingListId(null);
@@ -638,7 +664,8 @@ function AppBody() {
         <DiscoveryScreen
           entries={entries}
           onAdd={openCatalogDraft}
-          onOpenSaved={(entry) => void openDetails(entry)}
+          onOpenSaved={openDetails}
+          onRelated={openRelated}
           onNested={setDiscoveryNested}
           onConfigure={() => setSettingsPage("providers")}
         />
@@ -786,42 +813,9 @@ function AppBody() {
         </View>
       ) : null}
 
-      <EntryDetailsModal
-        detailEntry={detailEntry}
-        backLabel={
-          calendarOpen
-            ? "Back to calendar"
-            : tab === "discovery"
-              ? "Back to Discovery"
-              : undefined
-        }
-        plans={plans.filter((plan) => plan.mediaId === detailEntry?.id)}
-        onSavePlan={savePlan}
-        onRemovePlan={removePlan}
-        onClose={() => setDetailEntry(null)}
-        onEdit={openEditor}
-        journal={journal}
-        journalDraft={journalDraft}
-        setJournalDraft={setJournalDraft}
-        onChangeStatus={(status) => void changeDetailStatus(status)}
-        onChangeRating={changeDetailRating}
-        lists={lists}
-        onToggleList={(listId, included) =>
-          detailEntry &&
-          void changeListMembership(detailEntry.id, listId, included)
-        }
-        onOpenLists={() => {
-          setDetailEntry(null);
-          setCalendarOpen(false);
-          setCreatingList(false);
-          setViewingListId(null);
-          setTab("lists");
-        }}
-        onAddJournal={() => void addJournalEntry()}
-        onRemove={deleteDetailEntry}
-      />
       <EntryFormModal
         visible={editorVisible}
+        onRelated={openRelated}
         entries={entries}
         onClose={() => setEditorVisible(false)}
         onSave={() => void saveCurrentEntry()}
@@ -837,6 +831,116 @@ function AppBody() {
         setJournalDraft={setJournalDraft}
         formError={formError}
       />
+      <Modal
+        visible={detailRoutes.length > 0}
+        animationType="slide"
+        onRequestClose={popDetails}
+      >
+        <SafeAreaView style={layoutStyles.screen} edges={["top", "bottom"]}>
+          <View style={layoutStyles.fill}>
+            {detailRoutes.map((route, index) => {
+              const active = index === detailRoutes.length - 1;
+              const entry =
+                route.kind === "entry"
+                  ? entries.find(({ id }) => id === route.id)
+                  : undefined;
+              const openTitle = (title: CatalogResult) =>
+                openRelated(title, route.onImport);
+              return (
+                <View
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Layers retain their position until popped.
+                  key={`${index}-${route.kind}-${entry?.id ?? ""}`}
+                  style={[StyleSheet.absoluteFill, layoutStyles.screen]}
+                  pointerEvents={active ? "auto" : "none"}
+                  accessibilityElementsHidden={!active}
+                  importantForAccessibility={
+                    active ? "auto" : "no-hide-descendants"
+                  }
+                >
+                  {entry ? (
+                    <EntryDetails
+                      detailEntry={entry}
+                      backLabel={
+                        index > 0
+                          ? "Back to previous title"
+                          : editorVisible
+                            ? "Back to lookup"
+                            : calendarOpen
+                              ? "Back to calendar"
+                              : tab === "discovery"
+                                ? "Back to Discovery"
+                                : undefined
+                      }
+                      plans={plans.filter((plan) => plan.mediaId === entry.id)}
+                      onSavePlan={savePlan}
+                      onRemovePlan={removePlan}
+                      onClose={popDetails}
+                      onEdit={openEditor}
+                      journal={detailJournals[entry.id] ?? []}
+                      journalDraft={detailJournalDrafts[entry.id] ?? ""}
+                      setJournalDraft={(value) =>
+                        setDetailJournalDrafts((current) => ({
+                          ...current,
+                          [entry.id]: value,
+                        }))
+                      }
+                      onChangeStatus={(status) =>
+                        void changeDetailStatus(entry.id, status)
+                      }
+                      onChangeRating={(rating) =>
+                        changeDetailRating(entry.id, rating)
+                      }
+                      lists={lists}
+                      onToggleList={(listId, included) =>
+                        void changeListMembership(entry.id, listId, included)
+                      }
+                      onOpenLists={() => {
+                        setDetailRoutes([]);
+                        setCalendarOpen(false);
+                        setEditorVisible(false);
+                        setCreatingList(false);
+                        setViewingListId(null);
+                        setTab("lists");
+                      }}
+                      onAddJournal={() => void addJournalEntry(entry.id)}
+                      onRemove={() => deleteDetailEntry(entry.id)}
+                      onRelated={openTitle}
+                    />
+                  ) : route.kind === "creator" ? (
+                    <CreatorGrid
+                      credit={route.credit}
+                      entries={entries}
+                      onBack={popDetails}
+                      onTitle={openTitle}
+                    />
+                  ) : route.kind === "preview" ? (
+                    <CatalogDetailsPreview
+                      title={route.title}
+                      entries={entries}
+                      saved={findSavedRelatedTitle(route.title, entries)}
+                      onBack={popDetails}
+                      onAdd={(result) => {
+                        setDetailRoutes([]);
+                        (route.onImport ?? openCatalogDraft)(result);
+                      }}
+                      onOpenSaved={(saved) =>
+                        openDetails(saved, route.onImport)
+                      }
+                      onCreator={(credit) =>
+                        setDetailRoutes((routes) => [
+                          ...routes,
+                          { kind: "creator", credit, onImport: route.onImport },
+                        ])
+                      }
+                      onRelated={openTitle}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </SafeAreaView>
+      </Modal>
       {deletingList ? (
         <DeleteConfirmationDialog
           visible
