@@ -597,9 +597,8 @@ export function ListViewScreen({
                         styles.listViewStatusText,
                         {
                           color:
-                            entry.status === "Completed"
-                              ? palette.completedText
-                              : palette.statuses[entry.status],
+                            palette.statusText[entry.status] ??
+                            palette.statuses[entry.status],
                         },
                       ]}
                       numberOfLines={1}

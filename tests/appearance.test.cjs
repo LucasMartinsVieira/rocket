@@ -179,7 +179,7 @@ test("key text and controls keep readable contrast in both palettes", () => {
       ["Save failure", palette.error, palette.errorSurface],
       ...Object.entries(palette.statuses).map(([status, color]) => [
         status,
-        status === "Completed" ? palette.completedText : color,
+        palette.statusText[status] ?? color,
         palette.background,
       ]),
     ];

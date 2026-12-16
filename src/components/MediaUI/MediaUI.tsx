@@ -71,10 +71,7 @@ export function StatusPill({ status }: { status: MediaStatus }) {
         style={[
           styles.cardStatusText,
           {
-            color:
-              status === "Completed"
-                ? palette.completedText
-                : palette.statuses[status],
+            color: palette.statusText[status] ?? palette.statuses[status],
           },
         ]}
       >

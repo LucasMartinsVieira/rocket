@@ -107,7 +107,7 @@ export const darkPalette = {
     Dropped: "#EF6B64",
     Revisiting: "#2DD4BF",
   } satisfies Record<MediaStatus, string>,
-  completedText: "#D2BBFF",
+  statusText: { Completed: "#D2BBFF" } as Partial<Record<MediaStatus, string>>,
 };
 
 export type Palette = typeof darkPalette;
@@ -165,9 +165,9 @@ export const lightPalette: Palette = {
     Planned: "#655C6E",
     "In Progress": "#904000",
     Completed: "#6535B3",
-    Paused: "#6B5200",
+    Paused: "#B48700",
     Dropped: "#A02A32",
     Revisiting: "#126159",
   },
-  completedText: "#552993",
+  statusText: { Completed: "#552993", Paused: "#665000" },
 };
