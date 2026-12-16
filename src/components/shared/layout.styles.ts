@@ -1,5 +1,5 @@
-import { StyleSheet } from "react-native";
-import { FONT_SIZES, FONT_WEIGHTS, palette, SPACING } from "../../theme";
+import { FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
 const minimumWideCoverWidth = 160;
 const coverGap = SPACING.lg;
@@ -14,7 +14,7 @@ export function getWideCoverGrid(windowWidth: number) {
   return { columns, cardWidth };
 }
 
-export const layoutStyles = StyleSheet.create({
+export const useLayoutStyles = createThemedStyles((palette) => ({
   screen: { flex: 1, backgroundColor: palette.background },
   chipRail: {
     gap: SPACING.sm,
@@ -55,4 +55,4 @@ export const layoutStyles = StyleSheet.create({
     fontSize: FONT_SIZES.body,
     fontWeight: FONT_WEIGHTS.bold,
   },
-});
+}));

@@ -1,13 +1,8 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "./src/theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "./src/theme";
+import { createThemedStyles } from "./src/themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
+  hidden: { display: "none" },
   loading: {
     flex: 1,
     backgroundColor: palette.background,
@@ -39,7 +34,7 @@ export const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: BORDER_RADIUS.xl,
-    backgroundColor: "#D2BBFF",
+    backgroundColor: palette.accentSurface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -62,13 +57,13 @@ export const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: SPACING.lg,
     borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: "#E5E2E1",
+    backgroundColor: palette.ink,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 10,
   },
   floatingAddText: {
-    color: "#131313",
+    color: palette.background,
     fontSize: FONT_SIZES.small,
     fontWeight: FONT_WEIGHTS.semibold,
   },
@@ -112,4 +107,4 @@ export const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.pill,
     backgroundColor: palette.surfaceHighest,
   },
-});
+}));

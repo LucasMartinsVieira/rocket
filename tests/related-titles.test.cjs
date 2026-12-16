@@ -208,7 +208,8 @@ test("related navigation keeps the source mounted and only fills a draft on expl
     "AppBody",
     {},
     {
-      "expo-status-bar": { StatusBar: "StatusBar" },
+      "./src/AppearanceProvider": {},
+      "./src/screens/AppearanceScreen": {},
       "react-native": {
         View: "View",
         Pressable: "Pressable",
@@ -224,7 +225,6 @@ test("related navigation keeps the source mounted and only fills a draft on expl
       "./src/components/Icon": { Icon: "Icon" },
       "./src/components/MediaUI": { BottomTab: "BottomTab" },
       "./src/model": model,
-      "./src/theme": { palette: {} },
       "./src/relatedTitles": related,
       "./src/repositories/calendarPlanRepository": {
         calendarPlanRepository: { list: async () => [] },

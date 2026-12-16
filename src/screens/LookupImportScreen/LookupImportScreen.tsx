@@ -31,27 +31,27 @@ import { CreatorCredits } from "../../components/CreatorCredits";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { RelatedTitles } from "../../components/RelatedTitles";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { formStyles } from "../../components/shared/form.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
-import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useFormStyles } from "../../components/shared/form.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
+import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
 import {
   formatDuration,
   type MediaEntry,
   openLibraryWorkId,
 } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { CreatorBrowser } from "../DiscoveryScreen";
-import { styles } from "./styles";
+import { useStyles } from "./styles";
 
 const filters = [
-  { id: "all", label: "All Providers", color: "#D2BBFF" },
-  { id: "mdblist-movie", label: "Movies (MDBList)", color: "#FFB68E" },
-  { id: "mdblist-show", label: "TV Shows (MDBList)", color: "#FFB68E" },
-  { id: "books", label: "Books (Open Library)", color: "#C5C6C8" },
-  { id: "tenrai-anime", label: "Anime (Tenrai)", color: "#D2BBFF" },
-  { id: "tenrai-manga", label: "Manga (Tenrai)", color: "#D2BBFF" },
-  { id: "igdb", label: "Games (IGDB)", color: "#FFDBC9" },
+  { id: "all", label: "All Providers", color: "violetText" },
+  { id: "mdblist-movie", label: "Movies (MDBList)", color: "secondary" },
+  { id: "mdblist-show", label: "TV Shows (MDBList)", color: "secondary" },
+  { id: "books", label: "Books (Open Library)", color: "neutralAccent" },
+  { id: "tenrai-anime", label: "Anime (Tenrai)", color: "violetText" },
+  { id: "tenrai-manga", label: "Manga (Tenrai)", color: "violetText" },
+  { id: "igdb", label: "Games (IGDB)", color: "warmMuted" },
 ] as const satisfies readonly {
   id: CatalogFilter;
   label: string;
@@ -78,6 +78,12 @@ export function LookupImportScreen({
   onImport,
   onRelated,
 }: Props) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
+  const mediaStyles = useMediaStyles();
+  const formStyles = useFormStyles();
   const [creator, setCreator] = useState<CreatorCredit>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CatalogFilter>("all");
@@ -284,10 +290,17 @@ export function LookupImportScreen({
                   <View
                     style={[
                       mediaStyles.statusDot,
-                      { backgroundColor: item.color },
+                      { backgroundColor: palette[item.color] },
                     ]}
                   />
-                  <Text style={styles.lookupFilterText}>{item.label}</Text>
+                  <Text
+                    style={[
+                      styles.lookupFilterText,
+                      filter === item.id && styles.lookupFilterSelectedText,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -464,7 +477,7 @@ export function LookupImportScreen({
           <View style={styles.lookupTray}>
             <View style={styles.lookupTrayHeading}>
               <View style={styles.lookupInline}>
-                <Icon name="sparkles" size={14} color="#FFB68E" />
+                <Icon name="sparkles" size={14} color={palette.secondary} />
                 <Text style={styles.lookupTrayLabel}>IMPORT PREVIEW</Text>
               </View>
               <Text style={styles.lookupTrayTitle}>

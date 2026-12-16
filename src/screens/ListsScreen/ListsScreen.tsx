@@ -3,16 +3,12 @@ import { useReducedMotion } from "react-native-reanimated";
 import { Icon } from "../../components/Icon";
 import { MediaTypeFilter } from "../../components/MediaTypeFilter";
 import { Cover } from "../../components/MediaUI";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
-import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
-import {
-  type CustomList,
-  LIST_ACCENT_COLOR,
-  type MediaEntry,
-  type MediaType,
-} from "../../model";
-import { styles } from "./styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
+import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
+import type { CustomList, MediaEntry, MediaType } from "../../model";
+import { usePalette } from "../../themeContext";
+import { useStyles } from "./styles";
 
 type Props = {
   lists: CustomList[];
@@ -35,6 +31,11 @@ export function ListsScreen({
   onDelete,
   onShowActions,
 }: Props) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const layoutStyles = useLayoutStyles();
+  const mediaStyles = useMediaStyles();
+  const actionStyles = useActionStyles();
   const reducedMotion = useReducedMotion();
   const visibleLists = lists.filter(
     (list) => typeFilter === "All" || list.type === typeFilter,
@@ -102,7 +103,7 @@ export function ListsScreen({
                         <Icon
                           name={list.icon}
                           size={20}
-                          color={LIST_ACCENT_COLOR[list.accent]}
+                          color={palette.listAccents[list.accent]}
                         />
                         <Text style={styles.collectionName} numberOfLines={1}>
                           {list.name}

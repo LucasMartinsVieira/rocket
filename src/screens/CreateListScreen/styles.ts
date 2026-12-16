@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   createListScreen: { flex: 1 },
   createListScroll: { flex: 1 },
   createListContent: {
@@ -48,7 +42,7 @@ export const styles = StyleSheet.create({
     fontSize: FONT_SIZES.label,
     fontWeight: FONT_WEIGHTS.semibold,
   },
-  requiredMark: { color: "#FF7A17" },
+  requiredMark: { color: palette.warm },
   optionalMark: {
     color: palette.faint,
     fontSize: FONT_SIZES.finePrint,
@@ -72,11 +66,11 @@ export const styles = StyleSheet.create({
     gap: SPACING.compact,
   },
   createValidationText: {
-    color: "#FFB68E",
+    color: palette.secondary,
     fontSize: FONT_SIZES.finePrint,
     fontWeight: FONT_WEIGHTS.semibold,
   },
-  createValidationError: { color: "#FFB4AB" },
+  createValidationError: { color: palette.error },
   createConstraintText: { color: palette.faint, fontSize: FONT_SIZES.micro },
   createDescriptionInput: {
     minHeight: 94,
@@ -106,7 +100,7 @@ export const styles = StyleSheet.create({
     paddingVertical: SPACING.xs,
     borderRadius: BORDER_RADIUS.lg,
     backgroundColor: palette.violet,
-    color: "#FFFFFF",
+    color: palette.onViolet,
     fontSize: FONT_SIZES.micro,
     fontWeight: FONT_WEIGHTS.semibold,
   },
@@ -139,7 +133,7 @@ export const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: SPACING.snug,
     borderRadius: BORDER_RADIUS.md,
-    backgroundColor: "#0E0E0E",
+    backgroundColor: palette.surfaceInset,
   },
   localStorageText: {
     flex: 1,
@@ -161,4 +155,4 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   discardListText: { color: palette.faint, fontSize: FONT_SIZES.caption },
-});
+}));

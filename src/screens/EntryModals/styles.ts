@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   planRow: {
     minHeight: 44,
     flexDirection: "row",
@@ -101,7 +95,7 @@ export const styles = StyleSheet.create({
     width: 180,
     padding: SPACING.xs,
     borderRadius: BORDER_RADIUS.lg,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
     zIndex: 8,
   },
   factRail: {
@@ -131,7 +125,7 @@ export const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.lg,
     backgroundColor: palette.surface,
   },
-  formStatusOptionSelected: { backgroundColor: "#353534" },
+  formStatusOptionSelected: { backgroundColor: palette.surfaceHighest },
   formStatusText: {
     flexShrink: 1,
     color: palette.muted,
@@ -200,7 +194,7 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   journalDate: {
-    color: "#FF7A17",
+    color: palette.warm,
     fontSize: FONT_SIZES.caption,
     fontWeight: FONT_WEIGHTS.semibold,
     marginBottom: SPACING.xs,
@@ -217,7 +211,7 @@ export const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.lg,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E7CDD2",
+    borderColor: palette.dangerBorder,
   },
   removeButtonText: {
     color: palette.red,
@@ -225,9 +219,9 @@ export const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHTS.bold,
   },
   fieldError: {
-    color: "#FFB4AB",
+    color: palette.error,
     fontSize: FONT_SIZES.caption,
     lineHeight: 17,
     marginTop: SPACING.compact,
   },
-});
+}));

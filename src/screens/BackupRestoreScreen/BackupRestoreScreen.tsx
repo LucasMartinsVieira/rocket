@@ -25,12 +25,12 @@ import {
   shareBackupFile,
 } from "../../backupFiles";
 import { Icon, type IconName } from "../../components/Icon";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { dialogStyles } from "../../components/shared/dialog.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useDialogStyles } from "../../components/shared/dialog.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
 import { backupRepository } from "../../repositories/backupRepository";
-import { palette } from "../../theme";
-import { styles } from "./styles";
+import { usePalette } from "../../themeContext";
+import { useStyles } from "./styles";
 
 type Selection = { name: string; backup: LibraryBackup };
 type RestoreState =
@@ -84,12 +84,17 @@ function Button({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const color =
     tone === "light"
       ? palette.primaryText
       : tone === "neutral"
         ? palette.ink
-        : "#FFFFFF";
+        : tone === "danger"
+          ? palette.onDanger
+          : palette.onViolet;
   return (
     <Pressable
       accessibilityRole="button"
@@ -123,6 +128,9 @@ function Badge({
   icon: IconName;
   tone?: "violet" | "amber" | "danger" | "success";
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const dialogStyles = useDialogStyles();
   return (
     <View
       style={[
@@ -160,6 +168,7 @@ function Heading({
   icon: IconName;
   tone?: "amber" | "danger";
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.backupRow}>
       <Badge icon={icon} tone={tone} />
@@ -180,6 +189,7 @@ function Heading({
 }
 
 function FileCard({ name, detail }: { name: string; detail: string }) {
+  const styles = useStyles();
   return (
     <View style={[styles.backupRow, styles.backupInset]}>
       <Badge icon="braces" />
@@ -200,6 +210,8 @@ function Note({
   message: string;
   tone?: "amber" | "success";
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={[styles.backupRow, styles.backupInset]}>
       <Icon
@@ -236,6 +248,10 @@ export function BackupRestoreScreen({
   onLibrary: () => void;
   onRestored: (backup: LibraryBackup) => void;
 }) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const dialogStyles = useDialogStyles();
   const [state, setState] = useState<RestoreState>({ kind: "home" });
   const [snapshot, setSnapshot] = useState<BackupExport | null>(null);
   const [confirm, setConfirm] = useState(false);

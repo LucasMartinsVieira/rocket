@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   contextOverlay: {
     flex: 1,
     justifyContent: "flex-end",
@@ -106,4 +100,4 @@ export const styles = StyleSheet.create({
     backgroundColor: palette.errorWash,
     marginTop: SPACING.xs,
   },
-});
+}));

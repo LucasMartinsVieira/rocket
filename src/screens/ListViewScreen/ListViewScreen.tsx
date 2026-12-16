@@ -21,26 +21,25 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "../../components/Icon";
 import { ListAccentPicker } from "../../components/ListAccentPicker";
 import { ListIconPicker } from "../../components/ListIconPicker";
-import { Cover, statusColor } from "../../components/MediaUI";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { dialogStyles } from "../../components/shared/dialog.styles";
-import { formStyles } from "../../components/shared/form.styles";
+import { Cover } from "../../components/MediaUI";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useDialogStyles } from "../../components/shared/dialog.styles";
+import { useFormStyles } from "../../components/shared/form.styles";
 import {
   getWideCoverGrid,
-  layoutStyles,
+  useLayoutStyles,
 } from "../../components/shared/layout.styles";
-import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
-import {
-  type CustomList,
-  LIST_ACCENT_COLOR,
-  type ListAccent,
-  type ListIcon,
-  type MediaEntry,
-  type MediaType,
+import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
+import type {
+  CustomList,
+  ListAccent,
+  ListIcon,
+  MediaEntry,
+  MediaType,
 } from "../../model";
-import { palette } from "../../theme";
-import { pickerStyles } from "../shared/listEntryPicker.styles";
-import { styles } from "./styles";
+import { usePalette } from "../../themeContext";
+import { usePickerStyles } from "../shared/listEntryPicker.styles";
+import { useStyles } from "./styles";
 
 type Props = {
   list: CustomList;
@@ -84,6 +83,7 @@ const typeNames: Record<MediaType, string> = {
 };
 
 function CoverRowSeparator() {
+  const styles = useStyles();
   return <View style={styles.listViewGridSeparator} />;
 }
 
@@ -101,6 +101,14 @@ export function ListViewScreen({
   onChangeAccent,
   onChangeIcon,
 }: Props) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
+  const mediaStyles = useMediaStyles();
+  const dialogStyles = useDialogStyles();
+  const formStyles = useFormStyles();
+  const pickerStyles = usePickerStyles();
   const [appearancePicker, setAppearancePicker] = useState<
     "icon" | "accent" | null
   >(null);
@@ -344,7 +352,7 @@ export function ListViewScreen({
                   <View
                     style={[
                       styles.localListDot,
-                      { backgroundColor: LIST_ACCENT_COLOR[list.accent] },
+                      { backgroundColor: palette.listAccents[list.accent] },
                     ]}
                   />
                   <Text style={styles.localListTagText}>LOCAL LIST</Text>
@@ -392,7 +400,7 @@ export function ListViewScreen({
                   <Icon
                     name={list.icon}
                     size={24}
-                    color={LIST_ACCENT_COLOR[list.accent]}
+                    color={palette.listAccents[list.accent]}
                   />
                   <Text
                     style={[styles.listViewTitle, styles.listIdentityTitle]}
@@ -414,7 +422,7 @@ export function ListViewScreen({
                   <Icon
                     name="pencil"
                     size={18}
-                    color={LIST_ACCENT_COLOR[list.accent]}
+                    color={palette.listAccents[list.accent]}
                   />
                 </Pressable>
               </View>
@@ -460,12 +468,12 @@ export function ListViewScreen({
 
             <View style={styles.listViewToolbar}>
               <View style={styles.listViewSearch}>
-                <Icon name="search" size={20} color="#958DA1" />
+                <Icon name="search" size={20} color={palette.faint} />
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
                   placeholder="Filter this list…"
-                  placeholderTextColor="#958DA1"
+                  placeholderTextColor={palette.faint}
                   style={pickerStyles.entrySearchInput}
                   returnKeyType="search"
                   accessibilityLabel="Filter titles in this list"
@@ -477,7 +485,7 @@ export function ListViewScreen({
                     accessibilityRole="button"
                     accessibilityLabel="Clear list filter"
                   >
-                    <Icon name="x" size={18} color="#958DA1" />
+                    <Icon name="x" size={18} color={palette.faint} />
                   </Pressable>
                 ) : null}
               </View>
@@ -495,7 +503,7 @@ export function ListViewScreen({
                   <Icon
                     name="grid"
                     size={18}
-                    color={layout === "covers" ? "#E5E2E1" : "#958DA1"}
+                    color={layout === "covers" ? palette.ink : palette.faint}
                   />
                 </Pressable>
                 <Pressable
@@ -511,7 +519,7 @@ export function ListViewScreen({
                   <Icon
                     name="list"
                     size={18}
-                    color={layout === "table" ? "#E5E2E1" : "#958DA1"}
+                    color={layout === "table" ? palette.ink : palette.faint}
                   />
                 </Pressable>
               </View>
@@ -521,7 +529,7 @@ export function ListViewScreen({
                 accessibilityRole="button"
                 accessibilityLabel="Add titles to list"
               >
-                <Icon name="plus" size={21} color="#D2BBFF" />
+                <Icon name="plus" size={21} color={palette.violetText} />
               </Pressable>
             </View>
 
@@ -581,13 +589,17 @@ export function ListViewScreen({
                     <View
                       style={[
                         mediaStyles.statusDot,
-                        { backgroundColor: statusColor(entry.status) },
+                        { backgroundColor: palette.statuses[entry.status] },
                       ]}
                     />
                     <Text
                       style={[
                         styles.listViewStatusText,
-                        { color: statusColor(entry.status) },
+                        {
+                          color:
+                            palette.statusText[entry.status] ??
+                            palette.statuses[entry.status],
+                        },
                       ]}
                       numberOfLines={1}
                     >
@@ -600,7 +612,7 @@ export function ListViewScreen({
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${entry.title} from ${list.name}`}
                   >
-                    <Icon name="minus" size={20} color="#CCC3D8" />
+                    <Icon name="minus" size={20} color={palette.muted} />
                   </Pressable>
                 </View>
                 <Pressable
@@ -662,7 +674,7 @@ export function ListViewScreen({
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${entry.title} from ${list.name}`}
               >
-                <Icon name="minus" size={20} color="#CCC3D8" />
+                <Icon name="minus" size={20} color={palette.muted} />
               </Pressable>
             </View>
           )
@@ -683,7 +695,7 @@ export function ListViewScreen({
                 style={styles.listViewEmptyAdd}
                 accessibilityRole="button"
               >
-                <Icon name="plus" size={16} color="#FFFFFF" />
+                <Icon name="plus" size={16} color={palette.onViolet} />
                 <Text style={styles.listViewEmptyAddText}>Add titles</Text>
               </Pressable>
             ) : null}
@@ -877,7 +889,7 @@ export function ListViewScreen({
               accessibilityRole="button"
               accessibilityLabel="Close title picker"
             >
-              <Icon name="x" size={22} color="#E5E2E1" />
+              <Icon name="x" size={22} color={palette.ink} />
             </Pressable>
             <Text style={layoutStyles.modalTitle}>
               Add {typeNames[list.type]}
@@ -887,12 +899,12 @@ export function ListViewScreen({
             </Text>
           </View>
           <View style={styles.pickerSearchBox}>
-            <Icon name="search" size={20} color="#958DA1" />
+            <Icon name="search" size={20} color={palette.faint} />
             <TextInput
               value={pickerSearch}
               onChangeText={setPickerSearch}
               placeholder={`Filter ${list.type} titles…`}
-              placeholderTextColor="#958DA1"
+              placeholderTextColor={palette.faint}
               style={pickerStyles.entrySearchInput}
               accessibilityLabel="Search library titles"
             />
@@ -946,7 +958,7 @@ export function ListViewScreen({
                       ]}
                     >
                       {included ? (
-                        <Icon name="check" size={18} color="#FFFFFF" />
+                        <Icon name="check" size={18} color={palette.onViolet} />
                       ) : null}
                     </View>
                   </Pressable>

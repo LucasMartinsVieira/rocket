@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -34,7 +28,7 @@ export const styles = StyleSheet.create({
   error: { color: palette.error, fontSize: FONT_SIZES.small },
   save: {
     minHeight: 48,
-    backgroundColor: palette.violetText,
+    backgroundColor: palette.accentSurface,
     borderRadius: BORDER_RADIUS.pill,
     alignItems: "center",
     justifyContent: "center",
@@ -44,4 +38,4 @@ export const styles = StyleSheet.create({
     fontSize: FONT_SIZES.body,
     fontWeight: FONT_WEIGHTS.semibold,
   },
-});
+}));

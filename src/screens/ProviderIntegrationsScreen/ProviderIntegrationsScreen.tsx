@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -10,10 +10,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Icon } from "../../components/Icon";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
-import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
+import { Icon, type IconName } from "../../components/Icon";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
+import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
 import {
   deleteProviderCredential,
   getProviderCredential,
@@ -22,9 +22,9 @@ import {
   saveProviderCredential,
 } from "../../providerCredentials";
 import { parseIgdbCredentials } from "../../providers/igdb";
-import { palette } from "../../theme";
-import { providerCardStyles } from "../shared/providerCards.styles";
-import { styles } from "./styles";
+import { usePalette } from "../../themeContext";
+import { useProviderCardStyles } from "../shared/providerCards.styles";
+import { useStyles } from "./styles";
 
 const PROVIDERS = [
   {
@@ -33,8 +33,8 @@ const PROVIDERS = [
     platform: "Movies & TV Shows",
     keyless: false,
     label: "Personal API key",
-    icon: <Icon name="clapperboard" size={21} color="#D2BBFF" />,
-    color: "#D2BBFF",
+    icon: "clapperboard",
+    color: "violetText",
   },
   {
     id: "igdb",
@@ -42,28 +42,34 @@ const PROVIDERS = [
     platform: "Games archive",
     keyless: false,
     label: "Twitch Client Secret",
-    icon: <Icon name="gamepad" size={21} color="#FFB68E" />,
-    color: "#FFB68E",
+    icon: "gamepad",
+    color: "secondary",
   },
   {
     id: "tenrai",
     name: "Tenrai",
     platform: "Anime & manga",
     keyless: true,
-    icon: <Icon name="book" size={21} color="#D2BBFF" />,
-    color: "#D2BBFF",
+    icon: "book",
+    color: "violetText",
   },
   {
     id: "books",
     name: "Open Library",
     platform: "Books & editions",
     keyless: true,
-    icon: <Icon name="library" size={21} color="#CCC3D8" />,
-    color: "#CCC3D8",
+    icon: "library",
+    color: "muted",
   },
 ] as const;
 
 export function ProviderIntegrationsScreen() {
+  const palette = usePalette();
+  const providerCardStyles = useProviderCardStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
+  const layoutStyles = useLayoutStyles();
+  const mediaStyles = useMediaStyles();
   const [available, setAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -260,8 +266,8 @@ export function ProviderIntegrationsScreen() {
     platform: string;
     keyless: boolean;
     label?: string;
-    icon: ReactNode;
-    color: string;
+    icon: IconName;
+    color: "violetText" | "secondary" | "muted";
   }) => {
     const configured = configuredIds.includes(provider.id);
     const revealedValue = revealedValues[provider.id];
@@ -269,7 +275,13 @@ export function ProviderIntegrationsScreen() {
     return (
       <View key={provider.id} style={providerCardStyles.providerCard}>
         <View style={styles.providerCardHeading}>
-          <View style={styles.providerIcon}>{provider.icon}</View>
+          <View style={styles.providerIcon}>
+            <Icon
+              name={provider.icon}
+              size={21}
+              color={palette[provider.color]}
+            />
+          </View>
           <View style={styles.providerHeadingCopy}>
             <Text style={providerCardStyles.providerName}>{provider.name}</Text>
             <Text style={styles.providerSubtitle}>{provider.platform}</Text>
@@ -333,7 +345,7 @@ export function ProviderIntegrationsScreen() {
               value={editingValue}
               onChangeText={setEditingValue}
               placeholder="Paste your API key or token"
-              placeholderTextColor="#958DA1"
+              placeholderTextColor={palette.faint}
               style={styles.providerSecretInput}
               secureTextEntry
               autoCapitalize="none"
@@ -484,7 +496,10 @@ export function ProviderIntegrationsScreen() {
         </View>
       ) : null}
       {loading ? (
-        <ActivityIndicator color="#D2BBFF" style={styles.providerLoading} />
+        <ActivityIndicator
+          color={palette.violetText}
+          style={styles.providerLoading}
+        />
       ) : null}
       {error ? (
         <Text style={styles.providerError} accessibilityRole="alert">
@@ -527,7 +542,7 @@ export function ProviderIntegrationsScreen() {
             accessibilityLabel="Purge all saved provider credentials"
           >
             <View style={mediaStyles.mediaTypeFact}>
-              <Icon name="trash" size={18} color="#FFB4AB" />
+              <Icon name="trash" size={18} color={palette.error} />
               <Text style={styles.providerPurgeText}>
                 Purge all saved credentials
               </Text>

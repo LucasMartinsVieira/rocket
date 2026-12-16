@@ -1,16 +1,10 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   settingsBody: {
     gap: SPACING.md,
-    flex: 1,
+    paddingBottom: SPACING.lg,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
   },
@@ -29,7 +23,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BORDER_RADIUS.lg,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: palette.line,
   },
   settingsLinkCopy: { flex: 1, gap: SPACING.xs },
   settingsLinkTitle: {
@@ -42,4 +36,4 @@ export const styles = StyleSheet.create({
     fontSize: FONT_SIZES.finePrint,
     lineHeight: 15,
   },
-});
+}));

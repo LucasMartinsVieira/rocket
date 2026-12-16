@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   section: {
     borderTopWidth: 1,
     borderTopColor: palette.line,
@@ -36,4 +30,4 @@ export const styles = StyleSheet.create({
   meta: { color: palette.muted, fontSize: FONT_SIZES.label },
   group: { marginTop: SPACING.md },
   pressed: { backgroundColor: palette.surface },
-});
+}));

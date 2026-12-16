@@ -4,11 +4,11 @@ import type { CatalogResult } from "../../catalog";
 import type { MediaEntry } from "../../model";
 import { getRelatedTitles, relatedTitlePath } from "../../relatedTitles";
 import { useDiscoveryRequest } from "../../screens/DiscoveryScreen/useDiscoveryRequest";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
 import { Cover } from "../MediaUI";
-import { actionStyles } from "../shared/actions.styles";
-import { styles } from "./styles";
+import { useActionStyles } from "../shared/actions.styles";
+import { useStyles } from "./styles";
 
 export function RelatedTitles({
   title,
@@ -17,6 +17,9 @@ export function RelatedTitles({
   title: Pick<MediaEntry, "type" | "sourceUrl">;
   onOpen: (title: CatalogResult) => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const path = relatedTitlePath(title);
   const [expandedPath, setExpandedPath] = useState("");
   const expanded = !!path && path === expandedPath;

@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const dialogStyles = StyleSheet.create({
+export const useDialogStyles = createThemedStyles((palette) => ({
   contextRemoveText: {
     color: palette.error,
     fontSize: FONT_SIZES.body,
@@ -42,4 +36,4 @@ export const dialogStyles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: SPACING.md,
   },
-});
+}));

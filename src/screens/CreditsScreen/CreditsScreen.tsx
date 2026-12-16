@@ -1,7 +1,7 @@
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
-import { providerCardStyles } from "../shared/providerCards.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
+import { useProviderCardStyles } from "../shared/providerCards.styles";
 
 const sources = [
   {
@@ -32,6 +32,9 @@ const sources = [
 ];
 
 export function CreditsScreen() {
+  const layoutStyles = useLayoutStyles();
+  const providerCardStyles = useProviderCardStyles();
+  const actionStyles = useActionStyles();
   return (
     <ScrollView
       style={layoutStyles.fill}

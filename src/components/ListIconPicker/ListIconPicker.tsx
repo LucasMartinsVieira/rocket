@@ -1,8 +1,8 @@
 import { Pressable, View } from "react-native";
 import { LIST_ICONS, type ListIcon } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
-import { styles } from "./styles";
+import { useStyles } from "./styles";
 
 export function ListIconPicker({
   value,
@@ -13,6 +13,8 @@ export function ListIconPicker({
   onChange: (icon: ListIcon) => void;
   disabled?: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <View style={styles.listIconGrid}>
       {LIST_ICONS.map((icon) => (

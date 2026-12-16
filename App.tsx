@@ -1,7 +1,7 @@
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  BackHandler,
   Modal,
   Pressable,
   StyleSheet,
@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { styles } from "./App.styles";
+import { useStyles } from "./App.styles";
+import { AppearanceProvider } from "./src/AppearanceProvider";
 import { restoredLibrary } from "./src/backup";
 import type { CatalogResult, CreatorCredit } from "./src/catalog";
 import {
@@ -21,8 +22,8 @@ import {
 import { DeleteConfirmationDialog } from "./src/components/DeleteConfirmationDialog";
 import { Icon } from "./src/components/Icon";
 import { BottomTab, isUsableImageUrl } from "./src/components/MediaUI";
-import { actionStyles } from "./src/components/shared/actions.styles";
-import { layoutStyles } from "./src/components/shared/layout.styles";
+import { useActionStyles } from "./src/components/shared/actions.styles";
+import { useLayoutStyles } from "./src/components/shared/layout.styles";
 import {
   type CalendarPlan,
   CREATOR_ROLE,
@@ -45,6 +46,7 @@ import { calendarPlanRepository } from "./src/repositories/calendarPlanRepositor
 import { entryRepository } from "./src/repositories/entryRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
 import { listRepository } from "./src/repositories/listRepository";
+import { AppearanceScreen } from "./src/screens/AppearanceScreen";
 import { BackupRestoreScreen } from "./src/screens/BackupRestoreScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { CreateListScreen } from "./src/screens/CreateListScreen";
@@ -60,7 +62,7 @@ import { ListsScreen } from "./src/screens/ListsScreen";
 import { ListViewScreen } from "./src/screens/ListViewScreen";
 import { ProviderIntegrationsScreen } from "./src/screens/ProviderIntegrationsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
-import { palette } from "./src/theme";
+import { usePalette } from "./src/themeContext";
 
 type Layout = "covers" | "table";
 type MainTab = "library" | "discovery" | "lists";
@@ -82,6 +84,10 @@ const tabTitles: Record<MainTab, string> = {
 const DEV_LIBRARY_SKELETON_MIN_MS = 1000;
 
 export function AppBody() {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const [ready, setReady] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [plans, setPlans] = useState<CalendarPlan[]>([]);
@@ -100,8 +106,19 @@ export function AppBody() {
     id: string;
   } | null>(null);
   const [settingsPage, setSettingsPage] = useState<
-    "settings" | "providers" | "credits" | "backup" | null
+    "settings" | "appearance" | "providers" | "credits" | "backup" | null
   >(null);
+  useEffect(() => {
+    if (!settingsPage || settingsPage === "backup") return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        setSettingsPage(settingsPage === "settings" ? null : "settings");
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [settingsPage]);
   const [layout, setLayout] = useState<Layout>("covers");
   const [typeFilter, setTypeFilter] = useState<MediaType | "All">("All");
   const [listTypeFilter, setListTypeFilter] = useState<MediaType | "All">(
@@ -468,7 +485,6 @@ export function AppBody() {
   if (!ready) {
     return (
       <SafeAreaView style={layoutStyles.screen} edges={["top", "bottom"]}>
-        <StatusBar style="light" />
         <View
           style={layoutStyles.fill}
           accessible
@@ -519,47 +535,43 @@ export function AppBody() {
 
   if (settingsPage === "backup") {
     return (
-      <>
-        <StatusBar style="light" />
-        <BackupRestoreScreen
-          titleCount={entries.length}
-          listCount={lists.length}
-          onBack={() => setSettingsPage("settings")}
-          onLibrary={() => {
-            setTab("library");
-            setSearch("");
-            setTypeFilter("All");
-            setStatusFilter("All");
-            setSettingsPage(null);
-          }}
-          onRestored={(backup) => {
-            const library = restoredLibrary(backup);
-            setEntries(library.entries);
-            setPlans(backup.plans);
-            setLists(library.lists);
-            setListEntryOrder(library.order);
-            setDetailRoutes([]);
-            setDetailJournals({});
-            setDetailJournalDrafts({});
-            setEditorVisible(false);
-            setCreatingList(false);
-            setViewingListId(null);
-            setDeletingList(null);
-            setContextSelection(null);
-            setDraft(emptyDraft());
-            setJournal([]);
-            setJournalDraft("");
-            setFormError("");
-          }}
-        />
-      </>
+      <BackupRestoreScreen
+        titleCount={entries.length}
+        listCount={lists.length}
+        onBack={() => setSettingsPage("settings")}
+        onLibrary={() => {
+          setTab("library");
+          setSearch("");
+          setTypeFilter("All");
+          setStatusFilter("All");
+          setSettingsPage(null);
+        }}
+        onRestored={(backup) => {
+          const library = restoredLibrary(backup);
+          setEntries(library.entries);
+          setPlans(backup.plans);
+          setLists(library.lists);
+          setListEntryOrder(library.order);
+          setDetailRoutes([]);
+          setDetailJournals({});
+          setDetailJournalDrafts({});
+          setEditorVisible(false);
+          setCreatingList(false);
+          setViewingListId(null);
+          setDeletingList(null);
+          setContextSelection(null);
+          setDraft(emptyDraft());
+          setJournal([]);
+          setJournalDraft("");
+          setFormError("");
+        }}
+      />
     );
   }
 
   const showMainChrome = tab !== "discovery" || !discoveryNested;
   return (
     <SafeAreaView style={layoutStyles.screen} edges={["top", "bottom"]}>
-      <StatusBar style="light" />
       <View
         style={
           !calendarOpen && (showMainChrome || settingsPage)
@@ -591,7 +603,9 @@ export function AppBody() {
                   ? "Provider Integrations"
                   : settingsPage === "credits"
                     ? "Credits"
-                    : "Settings"}
+                    : settingsPage === "appearance"
+                      ? "Appearance"
+                      : "Settings"}
               </Text>
             </View>
           ) : (
@@ -645,33 +659,36 @@ export function AppBody() {
               accessibilityRole="button"
               accessibilityLabel="Settings"
             >
-              <Icon name="settingsAlt" size={22} color={palette.background} />
+              <Icon
+                name="settingsAlt"
+                size={22}
+                color={palette.headerActionInk}
+              />
             </Pressable>
           </View>
         ) : null}
       </View>
-      {settingsPage === "providers" ? (
-        <ProviderIntegrationsScreen />
-      ) : settingsPage === "credits" ? (
-        <CreditsScreen />
-      ) : settingsPage === "settings" ? (
-        <SettingsScreen
-          onOpenProviderIntegrations={() => setSettingsPage("providers")}
-          onOpenCredits={() => setSettingsPage("credits")}
-          onOpenBackup={() => setSettingsPage("backup")}
-        />
-      ) : tab === "discovery" ? (
-        <DiscoveryScreen
-          entries={entries}
-          onAdd={openCatalogDraft}
-          onOpenSaved={openDetails}
-          onRelated={openRelated}
-          onNested={setDiscoveryNested}
-          onConfigure={() => setSettingsPage("providers")}
-        />
-      ) : tab === "library" ? (
-        <>
-          <View style={calendarOpen ? { display: "none" } : layoutStyles.fill}>
+      {settingsPage !== "providers" && settingsPage !== "credits" ? (
+        <View
+          style={
+            settingsPage || calendarOpen ? styles.hidden : layoutStyles.fill
+          }
+          accessibilityElementsHidden={!!settingsPage}
+          importantForAccessibility={
+            settingsPage ? "no-hide-descendants" : "auto"
+          }
+        >
+          {tab === "discovery" ? (
+            <DiscoveryScreen
+              active={!settingsPage}
+              entries={entries}
+              onAdd={openCatalogDraft}
+              onOpenSaved={openDetails}
+              onRelated={openRelated}
+              onNested={setDiscoveryNested}
+              onConfigure={() => setSettingsPage("providers")}
+            />
+          ) : tab === "library" ? (
             <LibraryScreen
               entries={shownEntries}
               totalCount={entries.length}
@@ -691,91 +708,97 @@ export function AppBody() {
                 setContextSelection({ kind: "entry", id: entry.id })
               }
             />
-          </View>
-          {!calendarOpen ? (
-            <Pressable
-              onPress={() => openEditor()}
-              style={styles.floatingAdd}
-              accessibilityRole="button"
-              accessibilityLabel="Add title"
-            >
-              <Text style={styles.floatingAddText}>＋ Add title</Text>
-            </Pressable>
-          ) : null}
-        </>
-      ) : creatingList ? (
-        <CreateListScreen
-          entries={entries}
-          lists={lists}
-          onCreate={createCustomList}
-          onCancel={() => setCreatingList(false)}
+          ) : creatingList ? (
+            <CreateListScreen
+              entries={entries}
+              lists={lists}
+              onCreate={createCustomList}
+              onCancel={() => setCreatingList(false)}
+            />
+          ) : viewingList ? (
+            <ListViewScreen
+              list={viewingList}
+              entries={(() => {
+                const members = entries.filter((entry) =>
+                  entry.listIds.includes(viewingList.id),
+                );
+                const positions = new Map(
+                  (listEntryOrder[viewingList.id] ?? []).map((id, index) => [
+                    id,
+                    index,
+                  ]),
+                );
+                return members.sort(
+                  (a, b) =>
+                    (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+                    (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+                );
+              })()}
+              allEntries={entries}
+              wide={wide}
+              onOpenEntry={(entry) => void openDetails(entry)}
+              onShowEntryActions={(entry) =>
+                setContextSelection({ kind: "entry", id: entry.id })
+              }
+              onToggleMembership={(entry, included) =>
+                void changeListMembership(entry.id, viewingList.id, included)
+              }
+              onRemoveMembership={(entry) =>
+                confirmRemoveFromList(viewingList, entry)
+              }
+              onDeleteList={() => confirmDeleteList(viewingList)}
+              onReorder={(orderedIds) =>
+                saveListOrder(viewingList.id, orderedIds)
+              }
+              onChangeAccent={async (accent) => {
+                await listRepository.setAccent(viewingList.id, accent);
+                setLists((current) =>
+                  current.map((list) =>
+                    list.id === viewingList.id ? { ...list, accent } : list,
+                  ),
+                );
+              }}
+              onChangeIcon={async (icon) => {
+                try {
+                  await listRepository.setIcon(viewingList.id, icon);
+                  await refresh();
+                } catch {
+                  Alert.alert("Could not change icon", "Try again.");
+                }
+              }}
+            />
+          ) : (
+            <ListsScreen
+              lists={lists}
+              entries={entries}
+              typeFilter={listTypeFilter}
+              setTypeFilter={setListTypeFilter}
+              onCreatePress={() => setCreatingList(true)}
+              onOpen={(list) => {
+                setViewingListId(list.id);
+              }}
+              onDelete={confirmDeleteList}
+              onShowActions={(list) =>
+                setContextSelection({ kind: "list", id: list.id })
+              }
+            />
+          )}
+        </View>
+      ) : null}
+      {settingsPage === "providers" ? (
+        <ProviderIntegrationsScreen />
+      ) : settingsPage === "credits" ? (
+        <CreditsScreen />
+      ) : settingsPage === "appearance" ? (
+        <AppearanceScreen />
+      ) : settingsPage === "settings" ? (
+        <SettingsScreen
+          onOpenAppearance={() => setSettingsPage("appearance")}
+          onOpenProviderIntegrations={() => setSettingsPage("providers")}
+          onOpenCredits={() => setSettingsPage("credits")}
+          onOpenBackup={() => setSettingsPage("backup")}
         />
-      ) : viewingList ? (
-        <ListViewScreen
-          list={viewingList}
-          entries={(() => {
-            const members = entries.filter((entry) =>
-              entry.listIds.includes(viewingList.id),
-            );
-            const positions = new Map(
-              (listEntryOrder[viewingList.id] ?? []).map((id, index) => [
-                id,
-                index,
-              ]),
-            );
-            return members.sort(
-              (a, b) =>
-                (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-                (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-            );
-          })()}
-          allEntries={entries}
-          wide={wide}
-          onOpenEntry={(entry) => void openDetails(entry)}
-          onShowEntryActions={(entry) =>
-            setContextSelection({ kind: "entry", id: entry.id })
-          }
-          onToggleMembership={(entry, included) =>
-            void changeListMembership(entry.id, viewingList.id, included)
-          }
-          onRemoveMembership={(entry) =>
-            confirmRemoveFromList(viewingList, entry)
-          }
-          onDeleteList={() => confirmDeleteList(viewingList)}
-          onReorder={(orderedIds) => saveListOrder(viewingList.id, orderedIds)}
-          onChangeAccent={async (accent) => {
-            await listRepository.setAccent(viewingList.id, accent);
-            setLists((current) =>
-              current.map((list) =>
-                list.id === viewingList.id ? { ...list, accent } : list,
-              ),
-            );
-          }}
-          onChangeIcon={async (icon) => {
-            try {
-              await listRepository.setIcon(viewingList.id, icon);
-              await refresh();
-            } catch {
-              Alert.alert("Could not change icon", "Try again.");
-            }
-          }}
-        />
-      ) : (
-        <ListsScreen
-          lists={lists}
-          entries={entries}
-          typeFilter={listTypeFilter}
-          setTypeFilter={setListTypeFilter}
-          onCreatePress={() => setCreatingList(true)}
-          onOpen={(list) => {
-            setViewingListId(list.id);
-          }}
-          onDelete={confirmDeleteList}
-          onShowActions={(list) =>
-            setContextSelection({ kind: "list", id: list.id })
-          }
-        />
-      )}
+      ) : null}
       {calendarOpen ? (
         <CalendarScreen
           plans={plans}
@@ -811,6 +834,17 @@ export function AppBody() {
             onPress={() => setTab("lists")}
           />
         </View>
+      ) : null}
+
+      {tab === "library" && !calendarOpen && !settingsPage ? (
+        <Pressable
+          onPress={() => openEditor()}
+          style={styles.floatingAdd}
+          accessibilityRole="button"
+          accessibilityLabel="Add title"
+        >
+          <Text style={styles.floatingAddText}>＋ Add title</Text>
+        </Pressable>
       ) : null}
 
       <EntryFormModal
@@ -1004,7 +1038,9 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AppBody />
+        <AppearanceProvider>
+          <AppBody />
+        </AppearanceProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

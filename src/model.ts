@@ -181,13 +181,6 @@ export function formatDuration(
             : "episodes";
   return `${value} ${unit}`;
 }
-export const LIST_ACCENT_COLOR: Record<ListAccent, string> = {
-  Dusk: "#7C3AED",
-  Sunset: "#EA6B00",
-  Silver: "#C5C6C8",
-  Amber: "#FFB68E",
-  Alert: "#FFB4AB",
-};
 export type CustomList = {
   id: string;
   name: string;
@@ -211,15 +204,6 @@ export const CREATOR_ROLE: Record<MediaType, string> = {
   "TV Show": "Creator or writer",
   Book: "Author",
   Game: "Developer",
-};
-
-export const TYPE_COLOR: Record<MediaType, string> = {
-  Anime: "#A0A3A8",
-  Manga: "#A0A3A8",
-  Movie: "#A0A3A8",
-  "TV Show": "#A0A3A8",
-  Book: "#A0A3A8",
-  Game: "#A0A3A8",
 };
 
 export function emptyDraft(): EntryDraft {

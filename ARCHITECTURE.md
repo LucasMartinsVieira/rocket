@@ -24,6 +24,10 @@ Rocket is an offline-first Android media library built with React Native and Exp
 - **Lists have a fixed media type.** SQLite triggers enforce compatible membership. A title's type can change after its incompatible memberships are removed. Retained memberships keep their order; new memberships append.
 - **Schema changes must preserve existing user data.** Update the migration and row mapping as needed, and check whether the change affects backup export or older backup imports. Test upgrades from an existing database, not only creation of an empty one.
 
+## Appearance
+
+The app root loads the device’s appearance preference from the SQLite key-value store before rendering the library. It provides the resolved palette to screens and modals without changing their component identity. The Follow device option resolves against the OS color scheme. Library JSON backups contain library data and leave the device’s appearance preference in place.
+
 ## Catalog lookup and backups
 
 - **Catalog lookup:** [`src/catalogSearch.ts`](src/catalogSearch.ts) coordinates search, pagination, and preview through the adapters in [`src/providers/`](src/providers/). Import fills a draft for review; it does not save a title by itself. Provider credentials live separately in SecureStore through [`src/providerCredentials.ts`](src/providerCredentials.ts).

@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   deleteScroll: {
     flexGrow: 0,
     width: "100%",
@@ -129,4 +123,4 @@ export const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: FONT_WEIGHTS.semibold,
   },
-});
+}));

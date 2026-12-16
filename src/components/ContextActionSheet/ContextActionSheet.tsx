@@ -25,14 +25,14 @@ import {
   type MediaStatus,
   STATUSES,
 } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { DeleteConfirmationDialog } from "../DeleteConfirmationDialog";
 import { Icon } from "../Icon";
-import { Cover, statusColor } from "../MediaUI";
-import { actionStyles } from "../shared/actions.styles";
-import { dialogStyles } from "../shared/dialog.styles";
-import { mediaStyles } from "../shared/mediaPresentation.styles";
-import { styles } from "./styles";
+import { Cover } from "../MediaUI";
+import { useActionStyles } from "../shared/actions.styles";
+import { useDialogStyles } from "../shared/dialog.styles";
+import { useMediaStyles } from "../shared/mediaPresentation.styles";
+import { useStyles } from "./styles";
 
 export type ContextTarget =
   | { kind: "entry"; entry: MediaEntry }
@@ -57,6 +57,11 @@ export function ContextActionSheet({
   onDuplicate: () => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const dialogStyles = useDialogStyles();
+  const actionStyles = useActionStyles();
+  const mediaStyles = useMediaStyles();
   const [deleting, setDeleting] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [listsOpen, setListsOpen] = useState(false);
@@ -250,7 +255,7 @@ export function ContextActionSheet({
                   <View
                     style={[
                       mediaStyles.statusDot,
-                      { backgroundColor: statusColor(entry.status) },
+                      { backgroundColor: palette.statuses[entry.status] },
                     ]}
                   />
                   <Text style={mediaStyles.statusSelectorText}>
@@ -285,7 +290,7 @@ export function ContextActionSheet({
                         <View
                           style={[
                             mediaStyles.statusDot,
-                            { backgroundColor: statusColor(status) },
+                            { backgroundColor: palette.statuses[status] },
                           ]}
                         />
                         <Text style={mediaStyles.statusOptionText}>

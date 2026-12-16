@@ -12,15 +12,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { BookEdition } from "../../model";
 import type { BookEditionPage, BookLanguage } from "../../providers/books";
 import { catalogAdapters } from "../../providers/registry";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
 import { Chip, Cover } from "../MediaUI";
-import { actionStyles } from "../shared/actions.styles";
-import { formStyles } from "../shared/form.styles";
-import { layoutStyles } from "../shared/layout.styles";
-import { styles } from "./styles";
+import { useActionStyles } from "../shared/actions.styles";
+import { useFormStyles } from "../shared/form.styles";
+import { useLayoutStyles } from "../shared/layout.styles";
+import { useStyles } from "./styles";
 
 export function BookEditionInfo({ edition }: { edition: BookEdition }) {
+  const styles = useStyles();
   const facts = [edition.language, edition.publisher, edition.format].filter(
     Boolean,
   );
@@ -66,6 +67,11 @@ function EditionPicker({
   onChange,
   onClose,
 }: Props & { onClose: () => void }) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
+  const formStyles = useFormStyles();
   const [page, setPage] = useState<BookEditionPage>();
   const [filteredPage, setFilteredPage] = useState<BookEditionPage>();
   const [indexedLanguages, setIndexedLanguages] = useState<BookLanguage[]>([]);
@@ -388,6 +394,8 @@ function EditionPicker({
 }
 
 export function BookEditionControl(props: Props) {
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.control}>

@@ -1,20 +1,44 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { useAppearanceSettings } from "../../AppearanceProvider";
+import { APPEARANCE_LABELS } from "../../appearance";
 import { Icon } from "../../components/Icon";
-import { styles } from "./styles";
+import { usePalette } from "../../themeContext";
+import { useStyles } from "./styles";
 
 type Props = {
+  onOpenAppearance: () => void;
   onOpenProviderIntegrations: () => void;
   onOpenCredits: () => void;
   onOpenBackup: () => void;
 };
 
 export function SettingsScreen({
+  onOpenAppearance,
   onOpenProviderIntegrations,
   onOpenCredits,
   onOpenBackup,
 }: Props) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const { preference } = useAppearanceSettings();
+  const appearanceLabel = APPEARANCE_LABELS[preference];
   return (
-    <View style={styles.settingsBody}>
+    <ScrollView contentContainerStyle={styles.settingsBody}>
+      <Pressable
+        onPress={onOpenAppearance}
+        style={styles.settingsLink}
+        accessibilityRole="button"
+        accessibilityLabel={`Appearance, ${appearanceLabel}`}
+      >
+        <View style={styles.settingsLinkIcon}>
+          <Icon name="moon" size={21} color={palette.violetText} />
+        </View>
+        <View style={styles.settingsLinkCopy}>
+          <Text style={styles.settingsLinkTitle}>Appearance</Text>
+          <Text style={styles.settingsLinkSubtitle}>{appearanceLabel}</Text>
+        </View>
+        <Icon name="chevronRight" size={20} color={palette.faint} />
+      </Pressable>
       <Pressable
         onPress={onOpenProviderIntegrations}
         style={styles.settingsLink}
@@ -22,7 +46,7 @@ export function SettingsScreen({
         accessibilityLabel="Provider Integrations"
       >
         <View style={styles.settingsLinkIcon}>
-          <Icon name="settings" size={21} color="#D2BBFF" />
+          <Icon name="settings" size={21} color={palette.violetText} />
         </View>
         <View style={styles.settingsLinkCopy}>
           <Text style={styles.settingsLinkTitle}>Provider Integrations</Text>
@@ -30,7 +54,7 @@ export function SettingsScreen({
             Manage credentials stored on this device
           </Text>
         </View>
-        <Icon name="chevronRight" size={20} color="#958DA1" />
+        <Icon name="chevronRight" size={20} color={palette.faint} />
       </Pressable>
       <Pressable
         onPress={onOpenBackup}
@@ -39,7 +63,7 @@ export function SettingsScreen({
         accessibilityLabel="Backup & Restore"
       >
         <View style={styles.settingsLinkIcon}>
-          <Icon name="archiveRestore" size={21} color="#D2BBFF" />
+          <Icon name="archiveRestore" size={21} color={palette.violetText} />
         </View>
         <View style={styles.settingsLinkCopy}>
           <Text style={styles.settingsLinkTitle}>Backup & Restore</Text>
@@ -47,7 +71,7 @@ export function SettingsScreen({
             Export or restore a local library snapshot
           </Text>
         </View>
-        <Icon name="chevronRight" size={20} color="#958DA1" />
+        <Icon name="chevronRight" size={20} color={palette.faint} />
       </Pressable>
       <Pressable
         onPress={onOpenCredits}
@@ -56,7 +80,7 @@ export function SettingsScreen({
         accessibilityLabel="Credits"
       >
         <View style={styles.settingsLinkIcon}>
-          <Icon name="book" size={21} color="#D2BBFF" />
+          <Icon name="book" size={21} color={palette.violetText} />
         </View>
         <View style={styles.settingsLinkCopy}>
           <Text style={styles.settingsLinkTitle}>Credits</Text>
@@ -64,8 +88,8 @@ export function SettingsScreen({
             Data sources and provider attribution
           </Text>
         </View>
-        <Icon name="chevronRight" size={20} color="#958DA1" />
+        <Icon name="chevronRight" size={20} color={palette.faint} />
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }

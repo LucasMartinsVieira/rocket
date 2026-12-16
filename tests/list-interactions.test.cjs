@@ -7,7 +7,9 @@ const ts = require("typescript");
 const { mount } = require("./helpers/native-ui.cjs");
 const {
   isStyleModule,
+  isThemeModule,
   loadStyleModule,
+  loadThemeModule,
 } = require("./helpers/style-modules.cjs");
 
 // Inspect rendered JSX and invoke handlers without claiming native touch testing.
@@ -50,6 +52,7 @@ function load(file, reducedMotion = false) {
     exports,
     require: (name) => {
       if (isStyleModule(name)) return loadStyleModule(file, name);
+      if (isThemeModule(name)) return loadThemeModule(file, name);
       assert.ok(name in dependencies, `Unexpected dependency ${name}`);
       return dependencies[name];
     },

@@ -1,13 +1,7 @@
-import { StyleSheet } from "react-native";
-import {
-  BORDER_RADIUS,
-  FONT_SIZES,
-  FONT_WEIGHTS,
-  palette,
-  SPACING,
-} from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   libraryHeading: {
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.snug,
@@ -114,9 +108,9 @@ export const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHTS.semibold,
   },
   tableTitle: { flex: 1 },
-});
+}));
 
-export const skeletonStyles = StyleSheet.create({
+export const useSkeletonStyles = createThemedStyles((palette) => ({
   count: {
     width: 48,
     height: 10,
@@ -182,4 +176,4 @@ export const skeletonStyles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.pill,
     backgroundColor: palette.surfaceRaised,
   },
-});
+}));

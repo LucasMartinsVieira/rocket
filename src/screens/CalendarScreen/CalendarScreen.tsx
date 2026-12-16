@@ -4,16 +4,16 @@ import { CalendarGrid } from "../../components/CalendarGrid";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { type PlanChanges, PlanEditor } from "../../components/PlanEditor";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
 import {
   type CalendarPlan,
   type MediaEntry,
   todayCalendarDate,
 } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { PlanTitlePicker } from "./PlanTitlePicker";
-import { styles } from "./styles";
+import { useStyles } from "./styles";
 
 const agendaDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
@@ -35,6 +35,10 @@ export function CalendarScreen({
   onBack: () => void;
   onOpenEntry: (entry: MediaEntry) => void;
 }) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   const today = todayCalendarDate();
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));

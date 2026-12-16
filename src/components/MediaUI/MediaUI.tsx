@@ -1,29 +1,12 @@
 import { useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import {
-  type MediaEntry,
-  type MediaStatus,
-  type MediaType,
-  TYPE_COLOR,
-} from "../../model";
-import { palette } from "../../theme";
+import type { MediaEntry, MediaStatus, MediaType } from "../../model";
+import { usePalette } from "../../themeContext";
 import { Icon, type IconName, MEDIA_TYPE_ICONS } from "../Icon";
-import { formStyles } from "../shared/form.styles";
-import { mediaStyles } from "../shared/mediaPresentation.styles";
-import { styles } from "./styles";
-
-export function statusColor(status: MediaStatus) {
-  const colors: Record<MediaStatus, string> = {
-    Planned: "#958DA1",
-    "In Progress": "#FF7A17",
-    Completed: "#7C3AED",
-    Paused: "#FACC15",
-    Dropped: "#EF6B64",
-    Revisiting: "#2DD4BF",
-  };
-  return colors[status];
-}
+import { useFormStyles } from "../shared/form.styles";
+import { useMediaStyles } from "../shared/mediaPresentation.styles";
+import { useStyles } from "./styles";
 
 export function StatusChip({
   label,
@@ -36,6 +19,9 @@ export function StatusChip({
   selected: boolean;
   onPress: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const mediaStyles = useMediaStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -47,7 +33,9 @@ export function StatusChip({
       <View
         style={[
           mediaStyles.statusDot,
-          { backgroundColor: status ? statusColor(status) : palette.faint },
+          {
+            backgroundColor: status ? palette.statuses[status] : palette.faint,
+          },
         ]}
       />
       <Text
@@ -63,20 +51,30 @@ export function StatusChip({
 }
 
 export function StatusPill({ status }: { status: MediaStatus }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const mediaStyles = useMediaStyles();
   return (
     <View
       style={[
         styles.cardStatus,
-        { backgroundColor: `${statusColor(status)}22` },
+        { backgroundColor: `${palette.statuses[status]}22` },
       ]}
     >
       <View
         style={[
           mediaStyles.statusDot,
-          { backgroundColor: statusColor(status) },
+          { backgroundColor: palette.statuses[status] },
         ]}
       />
-      <Text style={[styles.cardStatusText, { color: statusColor(status) }]}>
+      <Text
+        style={[
+          styles.cardStatusText,
+          {
+            color: palette.statusText[status] ?? palette.statuses[status],
+          },
+        ]}
+      >
         {status}
       </Text>
     </View>
@@ -94,6 +92,7 @@ export function Chip({
   onPress: () => void;
   compact?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -136,6 +135,8 @@ export function FormField({
   keyboardType?: "number-pad";
   autoCapitalize?: "none" | "sentences";
 }) {
+  const palette = usePalette();
+  const formStyles = useFormStyles();
   return (
     <View style={formStyles.formField}>
       <Text style={formStyles.fieldLabel}>{label}</Text>
@@ -166,6 +167,8 @@ export function Cover({
   title?: string;
   large?: boolean;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   const [failed, setFailed] = useState("");
   if (uri && isUsableImageUrl(uri) && uri !== failed) {
     return (
@@ -181,19 +184,17 @@ export function Cover({
     <View
       style={[
         styles.coverFallback,
-        { backgroundColor: `${TYPE_COLOR[type]}18` },
+        { backgroundColor: `${palette.quiet}18` },
         large && styles.coverLarge,
       ]}
     >
       <Icon
         name={MEDIA_TYPE_ICONS[type]}
-        color={TYPE_COLOR[type]}
+        color={palette.quiet}
         size={large ? 36 : 24}
         accessible={false}
       />
-      <Text style={[styles.coverType, { color: TYPE_COLOR[type] }]}>
-        {type}
-      </Text>
+      <Text style={[styles.coverType, { color: palette.quiet }]}>{type}</Text>
       {title ? (
         <Text style={styles.coverFallbackTitle} numberOfLines={2}>
           {title}
@@ -214,6 +215,8 @@ export function MediaCard({
   onLongPress?: () => void;
   width?: number;
 }) {
+  const styles = useStyles();
+  const mediaStyles = useMediaStyles();
   const reducedMotion = useReducedMotion();
   return (
     <Pressable
@@ -266,6 +269,8 @@ export function MediaRow({
   onLongPress?: () => void;
   wide?: boolean;
 }) {
+  const styles = useStyles();
+  const mediaStyles = useMediaStyles();
   const reducedMotion = useReducedMotion();
   if (wide)
     return (
@@ -353,6 +358,8 @@ export function ToggleButton({
   active: boolean;
   onPress: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -384,6 +391,8 @@ export function BottomTab({
   active: boolean;
   onPress: () => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -391,7 +400,11 @@ export function BottomTab({
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
     >
-      <Icon name={icon} size={22} color={active ? "#D2BBFF" : "#958DA1"} />
+      <Icon
+        name={icon}
+        size={22}
+        color={active ? palette.violetText : palette.faint}
+      />
       <Text
         style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}
       >

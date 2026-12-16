@@ -18,13 +18,13 @@ import {
   MAX_PLAN_LABEL_LENGTH,
   todayCalendarDate,
 } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { CalendarGrid } from "../CalendarGrid";
 import { Icon } from "../Icon";
-import { actionStyles } from "../shared/actions.styles";
-import { formStyles } from "../shared/form.styles";
-import { layoutStyles } from "../shared/layout.styles";
-import { styles } from "./styles";
+import { useActionStyles } from "../shared/actions.styles";
+import { useFormStyles } from "../shared/form.styles";
+import { useLayoutStyles } from "../shared/layout.styles";
+import { useStyles } from "./styles";
 
 export type PlanChanges = {
   onSavePlan: (
@@ -48,6 +48,11 @@ export function PlanEditor({
   initialDay?: string;
   onClose: (savedDay?: string) => void;
 }) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
+  const formStyles = useFormStyles();
   const today = todayCalendarDate();
   const [day, setDay] = useState(plan?.day ?? initialDay ?? today);
   const [month, setMonth] = useState(day.slice(0, 7));

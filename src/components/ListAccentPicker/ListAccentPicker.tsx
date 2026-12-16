@@ -1,7 +1,8 @@
 import { Pressable, Text, View } from "react-native";
-import { LIST_ACCENT_COLOR, LIST_ACCENTS, type ListAccent } from "../../model";
-import { actionStyles } from "../shared/actions.styles";
-import { styles } from "./styles";
+import { LIST_ACCENTS, type ListAccent } from "../../model";
+import { usePalette } from "../../themeContext";
+import { useActionStyles } from "../shared/actions.styles";
+import { useStyles } from "./styles";
 
 export function ListAccentPicker({
   value,
@@ -12,6 +13,9 @@ export function ListAccentPicker({
   disabled?: boolean;
   onChange: (accent: ListAccent) => void;
 }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const actionStyles = useActionStyles();
   return (
     <View
       style={styles.choices}
@@ -37,7 +41,7 @@ export function ListAccentPicker({
             <View
               style={[
                 styles.swatch,
-                { backgroundColor: LIST_ACCENT_COLOR[accent] },
+                { backgroundColor: palette.listAccents[accent] },
                 chosen && styles.swatchSelected,
               ]}
             />

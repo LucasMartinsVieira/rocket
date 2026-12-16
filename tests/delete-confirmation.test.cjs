@@ -6,7 +6,9 @@ const { test } = require("node:test");
 const ts = require("typescript");
 const {
   isStyleModule,
+  isThemeModule,
   loadStyleModule,
+  loadThemeModule,
 } = require("./helpers/style-modules.cjs");
 
 function dialog(props) {
@@ -86,6 +88,7 @@ function dialog(props) {
       exports,
       require: (name) => {
         if (isStyleModule(name)) return loadStyleModule(file, name);
+        if (isThemeModule(name)) return loadThemeModule(file, name);
         assert.ok(name in deps, name);
         return deps[name];
       },

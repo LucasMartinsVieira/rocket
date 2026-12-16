@@ -18,19 +18,14 @@ import {
 } from "../../components/BookEditionControl";
 import { DeleteConfirmationDialog } from "../../components/DeleteConfirmationDialog";
 import { Icon, MEDIA_TYPE_ICONS } from "../../components/Icon";
-import {
-  Cover,
-  FormField,
-  isUsableImageUrl,
-  statusColor,
-} from "../../components/MediaUI";
+import { Cover, FormField, isUsableImageUrl } from "../../components/MediaUI";
 import { type PlanChanges, PlanEditor } from "../../components/PlanEditor";
 import { RatingStars } from "../../components/RatingStars";
 import { RelatedTitles } from "../../components/RelatedTitles";
-import { actionStyles } from "../../components/shared/actions.styles";
-import { formStyles } from "../../components/shared/form.styles";
-import { layoutStyles } from "../../components/shared/layout.styles";
-import { mediaStyles } from "../../components/shared/mediaPresentation.styles";
+import { useActionStyles } from "../../components/shared/actions.styles";
+import { useFormStyles } from "../../components/shared/form.styles";
+import { useLayoutStyles } from "../../components/shared/layout.styles";
+import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
 import {
   type CalendarPlan,
   CREATOR_ROLE,
@@ -47,9 +42,9 @@ import {
   openLibraryWorkId,
   STATUSES,
 } from "../../model";
-import { palette } from "../../theme";
+import { usePalette } from "../../themeContext";
 import { LookupImportScreen } from "../LookupImportScreen";
-import { styles } from "./styles";
+import { useStyles } from "./styles";
 
 export function EntryDetails({
   detailEntry,
@@ -88,6 +83,12 @@ export function EntryDetails({
   onRemove: () => Promise<void>;
   onRelated: (result: CatalogResult) => void;
 }) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const actionStyles = useActionStyles();
+  const styles = useStyles();
+  const formStyles = useFormStyles();
+  const mediaStyles = useMediaStyles();
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [journalComposerOpen, setJournalComposerOpen] = useState(false);
   const [managingLists, setManagingLists] = useState(false);
@@ -149,7 +150,7 @@ export function EntryDetails({
             <View
               style={[
                 mediaStyles.statusDot,
-                { backgroundColor: statusColor(detailEntry.status) },
+                { backgroundColor: palette.statuses[detailEntry.status] },
               ]}
             />
             <Text style={mediaStyles.statusSelectorText}>
@@ -180,7 +181,7 @@ export function EntryDetails({
                   <View
                     style={[
                       mediaStyles.statusDot,
-                      { backgroundColor: statusColor(status) },
+                      { backgroundColor: palette.statuses[status] },
                     ]}
                   />
                   <Text style={mediaStyles.statusOptionText}>{status}</Text>
@@ -506,6 +507,12 @@ export function EntryFormModal({
   setJournalDraft: (value: string) => void;
   formError: string;
 }) {
+  const palette = usePalette();
+  const layoutStyles = useLayoutStyles();
+  const actionStyles = useActionStyles();
+  const styles = useStyles();
+  const formStyles = useFormStyles();
+  const mediaStyles = useMediaStyles();
   const [lookupVisible, setLookupVisible] = useState(false);
   const bookWorkId = openLibraryWorkId(draft);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -744,7 +751,7 @@ export function EntryFormModal({
                   <View
                     style={[
                       mediaStyles.statusDot,
-                      { backgroundColor: statusColor(status) },
+                      { backgroundColor: palette.statuses[status] },
                     ]}
                   />
                   <Text

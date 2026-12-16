@@ -8,6 +8,5 @@ export {
   MediaRow,
   StatusChip,
   StatusPill,
-  statusColor,
   ToggleButton,
 } from "./MediaUI";

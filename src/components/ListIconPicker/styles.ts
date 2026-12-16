@@ -1,7 +1,7 @@
-import { StyleSheet } from "react-native";
-import { BORDER_RADIUS, palette, SPACING } from "../../theme";
+import { BORDER_RADIUS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
+export const useStyles = createThemedStyles((palette) => ({
   listIconGrid: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   listIconChoice: {
     width: 52,
@@ -17,4 +17,4 @@ export const styles = StyleSheet.create({
     borderColor: palette.violetText,
     backgroundColor: palette.violetWash,
   },
-});
+}));
