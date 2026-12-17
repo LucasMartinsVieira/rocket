@@ -1,7 +1,12 @@
+import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Icon } from "../../components/Icon";
 import { useActionStyles } from "../../components/shared/actions.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
+import { usePalette } from "../../themeContext";
 import { useProviderCardStyles } from "../shared/providerCards.styles";
+import { lucideLicense } from "./lucideLicense";
+import { styles } from "./styles";
 
 const sources = [
   {
@@ -32,14 +37,45 @@ const sources = [
 ];
 
 export function CreditsScreen() {
+  const [licenseExpanded, setLicenseExpanded] = useState(false);
   const layoutStyles = useLayoutStyles();
   const providerCardStyles = useProviderCardStyles();
   const actionStyles = useActionStyles();
+  const palette = usePalette();
   return (
     <ScrollView
       style={layoutStyles.fill}
       contentContainerStyle={providerCardStyles.providersBody}
     >
+      <View style={providerCardStyles.providerCard}>
+        <Text
+          style={providerCardStyles.providerName}
+          accessibilityRole="header"
+        >
+          Open-source licenses
+        </Text>
+        <Pressable
+          onPress={() => setLicenseExpanded((expanded) => !expanded)}
+          style={styles.licenseToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: licenseExpanded }}
+        >
+          <Text style={[actionStyles.quietActionText, styles.licenseLabel]}>
+            Lucide and Feather icons
+          </Text>
+          <Icon
+            name={licenseExpanded ? "chevronDown" : "chevronRight"}
+            size={20}
+            color={palette.violetText}
+            accessible={false}
+          />
+        </Pressable>
+        {licenseExpanded ? (
+          <Text selectable style={providerCardStyles.vaultDescription}>
+            {lucideLicense}
+          </Text>
+        ) : null}
+      </View>
       <Text style={providerCardStyles.vaultTitle}>Data sources & credits</Text>
       {sources.map((source) => (
         <View key={source.name} style={providerCardStyles.providerCard}>

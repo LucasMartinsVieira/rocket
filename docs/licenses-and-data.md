@@ -8,6 +8,8 @@ title: Licenses and data sources
 
 Rocket’s source code is [MIT-licensed](https://github.com/LucasMartinsVieira/rocket/blob/main/LICENSE). Third-party dependencies come with their own license notices. The MIT license does not grant rights to metadata, descriptions, cover art, or other material retrieved from external catalogs. Each provider’s terms and any applicable rights held by the original owners still apply.
 
+Rocket uses Lucide icons under the ISC license and Feather-derived icons under the MIT license. Both notices are available in **Settings → Credits → Open-source licenses** and in the [Lucide and Feather license text](landing/lucide-license.txt).
+
 | Provider | Terms and content rights |
 | --- | --- |
 | **MDBList** | The [API documentation](https://docs.mdblist.com/docs/api) describes personal keys for personal scripts and self-hosted tools. The [terms](https://mdblist.com/terms/) require compliance with third-party provider terms. Confirm permission for distributed access and long-term offline retention of imported metadata and artwork before distributing this integration. |
