@@ -377,6 +377,28 @@ button {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  [data-landing-intro="down"] {
+    --intro-offset: -30px;
+    animation: landing-intro 460ms ease-out;
+  }
+
+  [data-landing-intro="up"] {
+    --intro-offset: 30px;
+    animation: landing-intro 560ms ease-out;
+  }
+
+  @keyframes landing-intro {
+    from {
+      opacity: 0.4;
+      transform: translateY(var(--intro-offset));
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   [data-scroll-reveal].scroll-revealed {
     animation: landing-reveal 320ms ease-out;
   }
