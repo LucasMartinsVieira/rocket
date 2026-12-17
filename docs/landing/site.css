@@ -399,10 +399,6 @@ button {
     }
   }
 
-  [data-scroll-reveal].scroll-revealed {
-    animation: landing-reveal 320ms ease-out;
-  }
-
   .feature-panel-enter {
     animation: landing-reveal 300ms ease-out;
   }
