@@ -2,7 +2,7 @@
 title: Development
 ---
 
-[Documentation home](index.md)
+[Documentation home](guides.md)
 
 # Development
 

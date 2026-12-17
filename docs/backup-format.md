@@ -2,7 +2,7 @@
 title: Rocket backup format v4
 ---
 
-[Documentation home](index.md)
+[Documentation home](guides.md)
 
 # Rocket backup format v4
 

@@ -2,7 +2,7 @@
 title: Licenses and data sources
 ---
 
-[Documentation home](index.md)
+[Documentation home](guides.md)
 
 # Licenses and data sources
 
