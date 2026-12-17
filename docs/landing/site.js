@@ -29,11 +29,19 @@ const tablist = document.querySelector("[data-feature-tabs]");
 const panels = [...document.querySelectorAll("[data-feature]")];
 
 function selectTab(selectedTab, moveFocus = false) {
+  const previousTab = tablist.querySelector('[aria-selected="true"]');
+  if (previousTab === selectedTab) return;
+
   for (const [index, tab] of tabs.entries()) {
     const selected = tab === selectedTab;
+    const panel = panels[index];
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
-    panels[index].hidden = !selected;
+    panel.hidden = !selected;
+    panel.classList.toggle(
+      "feature-panel-enter",
+      selected && previousTab !== null,
+    );
   }
 
   if (moveFocus) selectedTab.focus();
@@ -87,3 +95,40 @@ tablist.addEventListener("keydown", (event) => {
   event.preventDefault();
   selectTab(tabs[nextIndex], true);
 });
+
+if (
+  "IntersectionObserver" in window &&
+  window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+) {
+  window.addEventListener(
+    "pageshow",
+    () => {
+      const initialScrollY = window.scrollY;
+
+      function startScrollReveal() {
+        if (window.scrollY === initialScrollY) return;
+        window.removeEventListener("scroll", startScrollReveal);
+
+        const scrollReveal = new IntersectionObserver(
+          (entries, observer) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              entry.target.classList.add("scroll-revealed");
+              observer.unobserve(entry.target);
+            }
+          },
+          { rootMargin: "0px 0px -24px" },
+        );
+
+        for (const element of document.querySelectorAll(
+          "[data-scroll-reveal]",
+        )) {
+          scrollReveal.observe(element);
+        }
+      }
+
+      window.addEventListener("scroll", startScrollReveal, { passive: true });
+    },
+    { once: true },
+  );
+}

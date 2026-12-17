@@ -8,6 +8,7 @@
   --accent: #c4aef5;
   --accent-ink: #220c4c;
   --gutter: clamp(1.25rem, 4vw, 3rem);
+  --nav-min-height: 4.5rem;
   font-family: system-ui, sans-serif;
   line-height: 1.55;
   background: var(--canvas);
@@ -91,7 +92,7 @@ button {
 }
 
 .site-nav {
-  min-height: 4.5rem;
+  min-height: var(--nav-min-height);
   padding: 0.25rem var(--gutter);
   display: flex;
   align-items: center;
@@ -154,11 +155,11 @@ button {
 }
 
 .hero {
-  min-height: 76svh;
+  min-height: calc(100svh - var(--nav-min-height) - 1px - 1rem);
   display: grid;
   align-content: center;
   justify-items: center;
-  padding-block: clamp(4.5rem, 12vw, 9rem);
+  padding-block: clamp(1rem, 4svh, 3.5rem);
   text-align: center;
 }
 
@@ -375,6 +376,28 @@ button {
   font-size: 0.875rem;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  [data-scroll-reveal].scroll-revealed {
+    animation: landing-reveal 320ms ease-out;
+  }
+
+  .feature-panel-enter {
+    animation: landing-reveal 300ms ease-out;
+  }
+
+  @keyframes landing-reveal {
+    from {
+      opacity: 0.75;
+      transform: translateY(10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
 @media (max-width: 42rem) {
   .showcase:not([hidden]):has(.app-shot) {
     grid-template-columns: minmax(0, 1fr);
@@ -397,5 +420,33 @@ button {
   }
   .media-types li:nth-child(4) .media-separator {
     display: none;
+  }
+}
+
+@media (max-width: 36rem) and (max-height: 40rem) {
+  .hero {
+    padding-block: 1rem;
+  }
+
+  .app-icon {
+    width: 3.5rem;
+    height: auto;
+    margin-bottom: 1rem;
+  }
+
+  .hero h1 {
+    font-size: 3rem;
+  }
+
+  .hero-description {
+    margin-top: 0.875rem;
+  }
+
+  .hero .actions {
+    margin-top: 1.375rem;
+  }
+
+  .media-types {
+    margin-top: 1.625rem;
   }
 }
