@@ -2,7 +2,7 @@
 title: Backup and restore
 ---
 
-[Documentation home](guides.md)
+[Documentation home](docs.md)
 
 # Backup and restore
 

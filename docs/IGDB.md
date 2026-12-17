@@ -2,7 +2,7 @@
 title: IGDB game lookup
 ---
 
-[Documentation home](guides.md)
+[Documentation home](docs.md)
 
 # IGDB game lookup
 

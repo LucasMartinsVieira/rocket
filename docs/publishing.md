@@ -2,11 +2,11 @@
 title: Publishing the documentation
 ---
 
-[Documentation home](guides.md)
+[Documentation home](docs.md)
 
 # Publishing the documentation
 
-GitHub Pages hosts static websites from a repository. Rocket publishes its landing page from `docs/index.html`. GitHub Pages uses Jekyll to turn the Markdown guides in `docs/` into web pages with the theme in `docs/_config.yml`. Android APKs can be attached separately to GitHub Releases.
+GitHub Pages hosts static websites from a repository. Rocket publishes its landing page from `docs/index.html`. GitHub Pages uses Jekyll to render the Markdown guides with the shared layout in `docs/_layouts/guide.html`. Android APKs can be attached separately to GitHub Releases.
 
 ## Enable Pages once
 
@@ -20,18 +20,26 @@ You don't need a custom workflow or an Expo build. If the site doesn't appear, c
 
 ## Preview locally
 
-From the repository root, run:
+For a preview with working documentation links, set up Jekyll using [GitHub’s local preview guide](https://docs.github.com/en/pages/setting-up-a-github-pages-site-with-jekyll/testing-your-github-pages-site-locally-with-jekyll). Then run this from the repository root:
+
+```sh
+bundle exec jekyll serve --source docs --baseurl /rocket
+```
+
+Open [the landing page](http://localhost:4000/rocket/) or [Docs](http://localhost:4000/rocket/docs.html). Jekyll generates `docs.html` from `docs/docs.md`.
+
+For a quick landing-page-only preview, run:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
-Open [localhost:8000](http://localhost:8000) to preview the landing page. To preview the rendered guides and project subpath, follow [GitHub’s Jekyll preview guide](https://docs.github.com/en/pages/setting-up-a-github-pages-site-with-jekyll/testing-your-github-pages-site-locally-with-jekyll) and run `bundle exec jekyll serve --source docs --baseurl /rocket` from the repository root once the GitHub Pages gem is configured. Open [localhost:4000/rocket/](http://localhost:4000/rocket/).
+Open [localhost:8000](http://localhost:8000). This server serves the source files directly, so links to Jekyll-generated pages return a 404.
 
 ## Update the site
 
 Edit the landing page in `docs/index.html` and its styles and script in `docs/landing/`. To add a screenshot, put the image in `docs/landing/` and replace its comment in `docs/index.html` with an image using the `app-shot` class, descriptive alt text, and the image’s actual width and height. The page places the image next to the feature copy on wider screens.
 
-To add a guide, create a Markdown file with a `title` in its front matter and link it from `docs/guides.md`. GitHub Pages rebuilds the site when these changes reach `main`.
+To add a guide, create a Markdown file with a `title` in its front matter. Add its title and published URL to the matching section in `docs/_data/guides.yml` to list it on the Docs page and in the guide navigation. GitHub Pages rebuilds the site when these changes reach `main`.
 
 Assume the published site is public. Don't put personal backups, test credentials, signing keys, or private screenshots under `docs/`.

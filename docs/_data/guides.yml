@@ -1,0 +1,33 @@
+- title: Using Rocket
+  pages:
+    - title: Getting started
+      url: /getting-started.html
+      description: Install Rocket and add your first title.
+      icon: book-open
+      featured: true
+    - title: Library and lists
+      url: /library.html
+      description: Browse, filter, take notes, and reorder lists.
+      icon: list
+    - title: Catalog lookup
+      url: /catalog-lookup.html
+      description: Find titles online and set up optional provider credentials.
+      icon: list-filter
+    - title: Backup and restore
+      url: /backup-and-restore.html
+      description: Export a copy of your library or restore it on another device.
+      icon: download
+- title: Project guides
+  pages:
+    - title: Development
+      url: /development.html
+    - title: Publishing the site
+      url: /publishing.html
+    - title: JSON backup format
+      url: /backup-format.html
+    - title: Licenses and data sources
+      url: /licenses-and-data.html
+    - title: IGDB game lookup
+      url: /IGDB.html
+    - title: Tenrai catalog lookup
+      url: /TENRAI.html

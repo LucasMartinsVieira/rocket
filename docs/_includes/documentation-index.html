@@ -1,0 +1,43 @@
+{% assign featured_guide = site.data.guides.first.pages | where: 'featured', true | first %}
+<main class="wrap docs-index" id="main">
+    <div class="docs-intro">
+        <div class="docs-overview">
+            {{ content }}
+        </div>
+        <a class="docs-start" href="{{ featured_guide.url | relative_url }}">
+            <svg class="icon" aria-hidden="true" focusable="false">
+                <use href="{{ '/landing/icons.svg' | relative_url }}#{{ featured_guide.icon }}"></use>
+            </svg>
+            <span class="docs-link-title">{{ featured_guide.title | escape }}</span>
+            <span class="docs-link-description">{{ featured_guide.description | escape }}</span>
+        </a>
+    </div>
+    <div class="docs-directory">
+        {% for group in site.data.guides %}
+            {% assign group_id = group.title | slugify %}
+            <section aria-labelledby="docs-{{ group_id }}">
+                <h2 id="docs-{{ group_id }}">{{ group.title | escape }}</h2>
+                <ul class="docs-link-list">
+                    {% for guide in group.pages %}
+                        {% unless guide.featured %}
+                            <li>
+                                <a href="{{ guide.url | relative_url }}">
+                                    {% if guide.icon %}
+                                        <svg class="icon" aria-hidden="true" focusable="false">
+                                            <use href="{{ '/landing/icons.svg' | relative_url }}#{{ guide.icon }}"></use>
+                                        </svg>
+                                    {% endif %}
+                                    <span class="docs-link-title">{{ guide.title | escape }}</span>
+                                    {% if guide.description %}
+                                        <span class="docs-link-description">{{ guide.description | escape }}</span>
+                                    {% endif %}
+                                </a>
+                            </li>
+                        {% endunless %}
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endfor %}
+    </div>
+    <a class="docs-source" href="https://github.com/LucasMartinsVieira/rocket">View the source or report a problem on GitHub</a>
+</main>
