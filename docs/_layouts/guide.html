@@ -13,7 +13,16 @@
         <a class="skip-link" href="#main">Skip to content</a>
         <header class="site-header">
             <nav class="site-nav" aria-label="Main navigation">
-                <a class="wordmark" href="{{ '/' | relative_url }}">Rocket</a>
+                <a class="wordmark" href="{{ '/' | relative_url }}">
+                    <img
+                        class="wordmark-icon"
+                        src="{{ '/landing/rocket-icon.png' | relative_url }}"
+                        width="32"
+                        height="32"
+                        alt=""
+                    />
+                    <span>Rocket</span>
+                </a>
                 <div class="nav-links">
                     <a href="{{ '/' | relative_url }}#features">Features</a>
                     {% if page.documentation_index %}
