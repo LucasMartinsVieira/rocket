@@ -23,6 +23,169 @@
 body {
   margin: 0;
 }
+
+.landing-page > :is(.site-header, main, .footer) {
+  position: relative;
+  z-index: 1;
+}
+
+.starfield {
+  --star-tile-height: 640px;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--canvas);
+}
+
+.starfield-layer {
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--star-tile-height));
+  background-size: var(--star-tile-width) var(--star-tile-height);
+}
+
+.starfield-far {
+  --star-tile-width: 360px;
+  --star-white: rgb(255 255 255 / 28%);
+  --star-lavender: rgb(196 174 245 / 35%);
+  background-image:
+    radial-gradient(
+      circle at 43px 38px,
+      var(--star-white) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 171px 88px,
+      var(--star-lavender) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 319px 133px,
+      var(--star-white) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 105px 221px,
+      var(--star-white) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 246px 304px,
+      var(--star-white) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 21px 329px,
+      var(--star-lavender) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 340px 405px,
+      var(--star-white) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 144px 467px,
+      var(--star-white) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 68px 556px,
+      var(--star-white) 0.5px,
+      transparent 0.7px
+    ),
+    radial-gradient(
+      circle at 265px 611px,
+      var(--star-lavender) 0.5px,
+      transparent 0.7px
+    );
+}
+
+.starfield-mid {
+  --star-tile-width: 480px;
+  --star-white: rgb(255 255 255 / 40%);
+  --star-lavender: rgb(196 174 245 / 48%);
+  background-image:
+    radial-gradient(
+      circle at 374px 39px,
+      var(--star-white) 0.7px,
+      transparent 1px
+    ),
+    radial-gradient(
+      circle at 89px 121px,
+      var(--star-lavender) 0.7px,
+      transparent 1px
+    ),
+    radial-gradient(
+      circle at 259px 202px,
+      var(--star-white) 0.7px,
+      transparent 1px
+    ),
+    radial-gradient(
+      circle at 441px 291px,
+      var(--star-white) 0.7px,
+      transparent 1px
+    ),
+    radial-gradient(
+      circle at 146px 350px,
+      var(--star-lavender) 0.7px,
+      transparent 1px
+    ),
+    radial-gradient(
+      circle at 24px 423px,
+      var(--star-white) 0.7px,
+      transparent 1px
+    ),
+    radial-gradient(
+      circle at 335px 495px,
+      var(--star-lavender) 0.7px,
+      transparent 1px
+    ),
+    radial-gradient(
+      circle at 190px 583px,
+      var(--star-white) 0.7px,
+      transparent 1px
+    );
+}
+
+.starfield-near {
+  --star-tile-width: 660px;
+  --star-white: rgb(255 255 255 / 52%);
+  --star-lavender: rgb(196 174 245 / 60%);
+  background-image:
+    radial-gradient(
+      circle at 124px 63px,
+      var(--star-lavender) 0.9px,
+      transparent 1.25px
+    ),
+    radial-gradient(
+      circle at 503px 142px,
+      var(--star-white) 0.9px,
+      transparent 1.25px
+    ),
+    radial-gradient(
+      circle at 292px 258px,
+      var(--star-white) 0.9px,
+      transparent 1.25px
+    ),
+    radial-gradient(
+      circle at 54px 371px,
+      var(--star-white) 0.9px,
+      transparent 1.25px
+    ),
+    radial-gradient(
+      circle at 603px 448px,
+      var(--star-lavender) 0.9px,
+      transparent 1.25px
+    ),
+    radial-gradient(
+      circle at 393px 561px,
+      var(--star-white) 0.9px,
+      transparent 1.25px
+    );
+}
+
 img {
   display: block;
   max-width: 100%;
@@ -352,7 +515,7 @@ button {
 
 .download {
   border-block: 1px solid var(--line);
-  background: var(--panel);
+  background: color-mix(in srgb, var(--panel) 75%, transparent);
   padding-block: clamp(3.5rem, 8vw, 6.5rem);
 }
 
@@ -375,6 +538,10 @@ button {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .starfield-layer {
+    will-change: transform;
+  }
+
   [data-landing-intro="down"] {
     --intro-offset: -30px;
     animation: landing-intro 460ms ease-out;
