@@ -2,7 +2,7 @@
 title: Catalog lookup
 ---
 
-[Documentation home](index.md)
+[Documentation home](docs.md)
 
 # Catalog lookup
 
