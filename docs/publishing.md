@@ -20,13 +20,20 @@ You don't need a custom workflow or an Expo build. If the site doesn't appear, c
 
 ## Preview locally
 
-For a preview with working documentation links, set up Jekyll using [GitHub’s local preview guide](https://docs.github.com/en/pages/setting-up-a-github-pages-site-with-jekyll/testing-your-github-pages-site-locally-with-jekyll). Then run this from the repository root:
+For a preview with working documentation links, install Ruby and Bundler. From the repository root, install the gems listed in Rocket’s `Gemfile`:
 
 ```sh
-bundle exec jekyll serve --source docs --baseurl /rocket
+bundle config set --local path vendor/bundle
+bundle install
 ```
 
-Open [the landing page](http://localhost:4000/rocket/) or [Docs](http://localhost:4000/rocket/docs.html). Jekyll generates `docs.html` from `docs/docs.md`.
+Start the preview server from the repository root:
+
+```sh
+bundle exec jekyll serve --source docs --baseurl /rocket --host 127.0.0.1
+```
+
+Open [the landing page](http://127.0.0.1:4000/rocket/) or [Docs](http://127.0.0.1:4000/rocket/docs.html). Jekyll generates `docs.html` from `docs/docs.md` and rebuilds when you save changes.
 
 For a quick landing-page-only preview, run:
 
