@@ -6,6 +6,8 @@
 
 [Website](https://lucasmartinsvieira.github.io/rocket/) · [Getting started](https://lucasmartinsvieira.github.io/rocket/getting-started.html) · [Docs](https://lucasmartinsvieira.github.io/rocket/docs.html) · [GitHub Releases](https://github.com/LucasMartinsVieira/rocket/releases)
 
+<img src="docs/landing/screenshots/library.png" alt="Rocket’s Library cover view showing The Odyssey in progress and Frankenstein planned." width="320">
+
 ## What you can do
 
 - **Track what you watch, read, and play.** Set a status, give a title a personal rating, and record optional start and end dates.
