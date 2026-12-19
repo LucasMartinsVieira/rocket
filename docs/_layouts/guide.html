@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content="{{ site.description | escape }}" />
+        <title>{{ page.title | escape }} · {{ site.title | escape }}</title>
+        <link rel="icon" href="{{ '/landing/rocket-icon.png' | relative_url }}" type="image/png" />
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Caprasimo&amp;text=Rocket&amp;display=swap"
+        />
+        <link rel="stylesheet" href="{{ '/landing/site.css' | relative_url }}" />
+        <link rel="stylesheet" href="{{ '/landing/guides.css' | relative_url }}" />
+    </head>
+    <body class="documentation-page">
+        <a class="skip-link" href="#main">Skip to content</a>
+        <header class="site-header">
+            <nav class="site-nav" aria-label="Main navigation">
+                <a class="wordmark" href="{{ '/' | relative_url }}">
+                    <img
+                        class="wordmark-icon"
+                        src="{{ '/landing/rocket-icon.png' | relative_url }}"
+                        width="32"
+                        height="32"
+                        alt=""
+                    />
+                    <span>Rocket</span>
+                </a>
+                <div class="nav-links">
+                    <a href="{{ '/' | relative_url }}#features">Features</a>
+                    {% if page.documentation_index %}
+                        <a class="accent" href="{{ '/docs.html' | relative_url }}" aria-current="page">Docs</a>
+                    {% else %}
+                        <a class="accent" href="{{ '/docs.html' | relative_url }}">Docs</a>
+                    {% endif %}
+                    <a href="{{ '/' | relative_url }}#download">Download</a>
+                </div>
+            </nav>
+        </header>
+        {% if page.documentation_index %}
+            {% include documentation-index.html %}
+        {% else %}
+        <main class="wrap guide-layout" id="main">
+            <article class="guide-content">
+                {{ content }}
+            </article>
+            <nav class="guide-sidebar" aria-label="Documentation">
+                <a class="guide-overview-link" href="{{ '/docs.html' | relative_url }}">
+                    <svg class="icon" aria-hidden="true" focusable="false">
+                        <use href="{{ '/landing/icons.svg' | relative_url }}#arrow-left"></use>
+                    </svg>
+                    <span>Documentation overview</span>
+                </a>
+                {% for group in site.data.guides %}
+                    <div class="guide-group">
+                        <h2 class="guide-group-title">{{ group.title | escape }}</h2>
+                        <ul>
+                            {% for guide in group.pages %}
+                                <li>
+                                    {% if page.url == guide.url %}
+                                        <a href="{{ guide.url | relative_url }}" aria-current="page">{{ guide.title | escape }}</a>
+                                    {% else %}
+                                        <a href="{{ guide.url | relative_url }}">{{ guide.title | escape }}</a>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endfor %}
+            </nav>
+        </main>
+        {% endif %}
+        <footer class="wrap footer guide-footer">
+            <div>
+                <p>Rocket is open source under the MIT License.</p>
+                <p>
+                    It is an unofficial client and is not affiliated with,
+                    endorsed by, or sponsored by MDBList, Tenrai, Open Library,
+                    or IGDB.
+                </p>
+            </div>
+            <nav aria-label="Project links">
+                <a href="{{ '/' | relative_url }}">Rocket home</a>
+                <a href="{{ '/licenses-and-data.html' | relative_url }}">Licenses and data sources</a>
+            </nav>
+        </footer>
+    </body>
+</html>

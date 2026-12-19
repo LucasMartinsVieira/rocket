@@ -2,7 +2,7 @@
 title: Tenrai catalog lookup
 ---
 
-[Documentation home](index.md)
+[Documentation home](docs.md)
 
 # Tenrai integration
 

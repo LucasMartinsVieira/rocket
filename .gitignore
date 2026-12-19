@@ -3,6 +3,11 @@
 # dependencies
 node_modules/
 
+# Local Jekyll preview
+/.bundle/
+/vendor/bundle/
+/_site/
+
 # Expo
 .expo/
 dist/

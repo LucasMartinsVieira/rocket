@@ -2,7 +2,7 @@
 title: Getting started
 ---
 
-[Documentation home](index.md)
+[Documentation home](docs.md)
 
 # Getting started
 

@@ -2,7 +2,7 @@
 title: Library and lists
 ---
 
-[Documentation home](index.md)
+[Documentation home](docs.md)
 
 # Library and lists
 

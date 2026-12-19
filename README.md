@@ -4,7 +4,9 @@
 
 **Your personal media library for Android.** Keep track of anime, manga, movies, TV shows, books, and games in one place. Rocket stores your library on your device, so you can add titles, organize lists, and write notes offline without an account.
 
-[Getting started](https://lucasmartinsvieira.github.io/rocket/getting-started.html) · [User guide](https://lucasmartinsvieira.github.io/rocket/) · [GitHub Releases](https://github.com/LucasMartinsVieira/rocket/releases)
+[Website](https://lucasmartinsvieira.github.io/rocket/) · [Getting started](https://lucasmartinsvieira.github.io/rocket/getting-started.html) · [Docs](https://lucasmartinsvieira.github.io/rocket/docs.html) · [GitHub Releases](https://github.com/LucasMartinsVieira/rocket/releases)
+
+<img src="docs/landing/screenshots/library.png" alt="Rocket’s Library cover view showing The Odyssey in progress and Frankenstein planned." width="320">
 
 ## What you can do
 

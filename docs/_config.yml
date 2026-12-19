@@ -1,3 +1,10 @@
 title: Rocket
 description: An offline-first personal media library for Android.
-theme: jekyll-theme-minimal
+plugins:
+  - jekyll-relative-links
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: guide
