@@ -9,93 +9,58 @@
         />
         <title>Rocket · Your personal media library for Android</title>
         <link rel="icon" href="./landing/rocket-icon.png" type="image/png" />
-        <link
-            rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Caprasimo&amp;text=Rocket&amp;display=swap"
-        />
         <link rel="stylesheet" href="./landing/site.css" />
         <script src="./landing/site.js" defer></script>
     </head>
     <body class="landing-page">
-        <div class="starfield" aria-hidden="true">
-            <div
-                class="starfield-layer starfield-far"
-                data-parallax-speed="0.08"
-            ></div>
-            <div
-                class="starfield-layer starfield-mid"
-                data-parallax-speed="0.18"
-            ></div>
-            <div
-                class="starfield-layer starfield-near"
-                data-parallax-speed="0.30"
-            ></div>
-        </div>
         <a class="skip-link" href="#main">Skip to content</a>
-        <header class="site-header" data-landing-intro="down">
-            <nav class="site-nav" aria-label="Main navigation">
+        <header>
+            <nav class="wrap site-nav" aria-label="Main navigation">
                 <a class="wordmark" href="./">
-                    <img
-                        class="wordmark-icon"
-                        src="./landing/rocket-icon.png"
-                        width="32"
-                        height="32"
-                        alt=""
-                    />
-                    <span>Rocket</span>
+                    <img src="./landing/rocket.svg" width="36" height="36" alt="" />
+                    Rocket
                 </a>
-                <button
-                    class="menu-toggle"
-                    type="button"
-                    aria-controls="nav-links"
-                    aria-expanded="false"
-                    hidden
-                >
-                    <svg
-                        class="icon menu-open-icon"
-                        aria-hidden="true"
-                        focusable="false"
-                    >
-                        <use href="./landing/icons.svg#menu"></use></svg
-                    ><svg
-                        class="icon menu-close-icon"
-                        aria-hidden="true"
-                        focusable="false"
-                    >
-                        <use href="./landing/icons.svg#x"></use></svg
-                    >Menu
-                </button>
-                <div class="nav-links" id="nav-links">
+                <div class="nav-links">
                     <a href="#features">Features</a>
                     <a href="./docs.html">Docs</a>
-                    <a class="accent" href="#download">Download</a>
+                    <a class="source" href="https://github.com/LucasMartinsVieira/rocket" aria-label="Rocket on GitHub">
+                        <svg class="icon" aria-hidden="true">
+                            <use href="./landing/icons.svg#github"></use>
+                        </svg>
+                        <span>GitHub</span>
+                        <svg class="icon" aria-hidden="true">
+                            <use href="./landing/icons.svg#arrow-up-right"></use>
+                        </svg>
+                    </a>
                 </div>
             </nav>
         </header>
         <main id="main">
-            <section
-                class="hero wrap"
-                aria-labelledby="hero-heading"
-                data-landing-intro="up"
-            >
-                <h1 id="hero-heading">Rocket</h1>
-                <p class="hero-description">
-                    An offline-first personal media library for Android. Keep
-                    track of what you watch, read, and play in one place.
-                </p>
-                <div class="actions">
-                    <a class="button button-primary" href="#download"
-                        >Download for Android</a
-                    >
-                    <a
-                        class="button button-link"
-                        href="https://github.com/LucasMartinsVieira/rocket"
-                        ><svg class="icon" aria-hidden="true" focusable="false">
-                            <use href="./landing/icons.svg#github"></use></svg
-                        >View on GitHub</a
-                    >
+            <section class="hero" aria-labelledby="hero-heading">
+                <div class="wrap">
+                    <h1 id="hero-heading">Your personal<br />media library.</h1>
+                    <p class="hero-description">
+                        Track what you watch, read, and play in one place.
+                        Rocket works offline. No account required.
+                    </p>
+                    <div class="actions">
+                        <a class="button button-primary" href="#download">
+                            <svg class="icon" aria-hidden="true">
+                                <use href="./landing/icons.svg#android"></use>
+                            </svg>
+                            Download for Android
+                        </a>
+                        <a class="button button-secondary" href="./docs.html">
+                            <svg class="icon" aria-hidden="true">
+                                <use href="./landing/icons.svg#book-open"></use>
+                            </svg>
+                            Read docs
+                        </a>
+                    </div>
                 </div>
-                <ul class="media-types" aria-label="Supported media categories">
+            </section>
+            <div class="formats">
+                <ul class="wrap media-types" aria-label="Supported media categories">
                     <li>
                         <svg class="icon" aria-hidden="true" focusable="false">
                             <use href="./landing/icons.svg#sparkles"></use>
@@ -118,7 +83,7 @@
                         <svg class="icon" aria-hidden="true" focusable="false">
                             <use href="./landing/icons.svg#tv"></use>
                         </svg>
-                        <span>TV Shows</span>
+                        <span>TV shows</span>
                     </li>
                     <li>
                         <svg class="icon" aria-hidden="true" focusable="false">
@@ -133,15 +98,13 @@
                         <span>Games</span>
                     </li>
                 </ul>
-            </section>
+            </div>
 
-            <section
-                class="section wrap"
-                id="features"
-                aria-labelledby="features-heading"
-            >
-                <h2 id="features-heading">Keep your library in order.</h2>
-                <div class="feature-tabs" data-feature-tabs hidden></div>
+            <section class="section wrap" id="features" aria-labelledby="features-heading">
+                <div class="section-header">
+                    <h2 id="features-heading">Inside Rocket</h2>
+                    <div class="feature-tabs" data-feature-tabs hidden></div>
+                </div>
 
                 <section class="showcase" id="tracking" data-feature="Tracking">
                     <img
@@ -154,7 +117,7 @@
                         alt="Rocket’s Library cover view showing The Odyssey in progress and Frankenstein planned."
                     />
                     <div class="feature-copy">
-                        <h3 class="feature-label">Tracking</h3>
+                        <h3>Keep track of your library</h3>
                         <dl class="feature-list">
                             <div>
                                 <dt>
@@ -166,7 +129,7 @@
                                         <use
                                             href="./landing/icons.svg#list-checks"
                                         ></use></svg
-                                    >Keep track of every title
+                                    >Set a status
                                 </dt>
                                 <dd>
                                     Mark titles as Planned, In Progress,
@@ -225,7 +188,7 @@
                         alt="Rocket’s Lists screen showing Classic Literature and Silent Movies, each with two titles."
                     />
                     <div class="feature-copy">
-                        <h3 class="feature-label">Lists</h3>
+                        <h3>Organize titles into lists</h3>
                         <dl class="feature-list">
                             <div>
                                 <dt>
@@ -237,7 +200,7 @@
                                         <use
                                             href="./landing/icons.svg#list"
                                         ></use></svg
-                                    >Make lists for your media
+                                    >Choose your own order
                                 </dt>
                                 <dd>
                                     Group titles of the same media type, pick an
@@ -287,7 +250,7 @@
                 <section
                     class="showcase"
                     id="backup"
-                    data-feature="Backup &amp; Restore"
+                    data-feature="Backup"
                 >
                     <img
                         class="app-shot"
@@ -299,7 +262,7 @@
                         alt="Rocket’s Backup &amp; Restore screen with options to export a JSON backup or restore from a file."
                     />
                     <div class="feature-copy">
-                        <h3 class="feature-label">Backup &amp; Restore</h3>
+                        <h3>Back up and restore</h3>
                         <dl class="feature-list">
                             <div>
                                 <dt>
@@ -365,70 +328,65 @@
                 id="discovery"
                 aria-labelledby="discovery-heading"
             >
-                <h2 id="discovery-heading">
-                    Discover what to watch, read, or play next.
-                </h2>
+                <h2 id="discovery-heading">Look up a title</h2>
                 <p class="section-intro">
-                    Browse online catalogs and bring the details of a title you
-                    find into your library.
+                    Search online catalogs to fill in the details, then review them
+                    before saving. You can always add a title by hand offline.
                 </p>
-                <div class="showcase">
-                    <!-- Discovery screenshot goes here. -->
-                    <dl class="feature-list">
-                        <div>
-                            <dt>
-                                <svg
-                                    class="icon"
-                                    aria-hidden="true"
-                                    focusable="false"
-                                >
-                                    <use
-                                        href="./landing/icons.svg#tv-minimal-play"
-                                    ></use></svg
-                                >Anime and manga
-                            </dt>
-                            <dd>
-                                Explore seasonal anime lineups and browse
-                                top-ranked, popular, and currently publishing
-                                manga.
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>
-                                <svg
-                                    class="icon"
-                                    aria-hidden="true"
-                                    focusable="false"
-                                >
-                                    <use
-                                        href="./landing/icons.svg#clapperboard"
-                                    ></use></svg
-                                >Movies, TV shows, and books
-                            </dt>
-                            <dd>
-                                Explore weekly movie and TV charts, or look up
-                                books by title, author, or ISBN.
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>
-                                <svg
-                                    class="icon"
-                                    aria-hidden="true"
-                                    focusable="false"
-                                >
-                                    <use
-                                        href="./landing/icons.svg#gamepad-2"
-                                    ></use></svg
-                                >Games
-                            </dt>
-                            <dd>
-                                Browse most-visited games, see what players want
-                                to play, or check upcoming releases.
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
+                <dl class="feature-list">
+                    <div>
+                        <dt>
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                focusable="false"
+                            >
+                                <use
+                                    href="./landing/icons.svg#tv-minimal-play"
+                                ></use></svg
+                            >Anime and manga
+                        </dt>
+                        <dd>
+                            Explore seasonal anime lineups and browse
+                            top-ranked, popular, and currently publishing
+                            manga.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                focusable="false"
+                            >
+                                <use
+                                    href="./landing/icons.svg#clapperboard"
+                                ></use></svg
+                            >Movies, TV shows, and books
+                        </dt>
+                        <dd>
+                            Explore weekly movie and TV charts, or look up
+                            books by title, author, or ISBN.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>
+                            <svg
+                                class="icon"
+                                aria-hidden="true"
+                                focusable="false"
+                            >
+                                <use
+                                    href="./landing/icons.svg#gamepad-2"
+                                ></use></svg
+                            >Games
+                        </dt>
+                        <dd>
+                            Browse most-visited games, see what players want
+                            to play, or check upcoming releases.
+                        </dd>
+                    </div>
+                </dl>
                 <p class="section-note">
                     Catalogs require internet access. Movie, TV, and game charts
                     require <a href="./catalog-lookup.html">provider setup</a>.
@@ -441,7 +399,7 @@
                 aria-labelledby="download-heading"
             >
                 <div class="wrap download-inner">
-                    <h2 id="download-heading">Get Rocket for Android.</h2>
+                    <h2 id="download-heading">Get Rocket for Android</h2>
                     <p>
                         Look under Assets on the latest release for the Android
                         APK. The installation guide also explains how to build
@@ -451,8 +409,12 @@
                         <a
                             class="button button-primary"
                             href="https://github.com/LucasMartinsVieira/rocket/releases/latest"
-                            >View latest release</a
                         >
+                            <svg class="icon" aria-hidden="true">
+                                <use href="./landing/icons.svg#download"></use>
+                            </svg>
+                            View latest release
+                        </a>
                         <a
                             class="button button-secondary"
                             href="./getting-started.html#install-rocket-on-android"
@@ -472,7 +434,7 @@
                 </p>
             </div>
             <nav aria-label="Project links">
-                <a href="./docs.html">Docs</a>
+                <a href="./docs.html">Documentation</a>
                 <a href="./licenses-and-data.html">Licenses and data sources</a>
             </nav>
         </footer>

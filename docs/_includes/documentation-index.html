@@ -1,43 +1,53 @@
-{% assign featured_guide = site.data.guides.first.pages | where: 'featured', true | first %}
-<main class="wrap docs-index" id="main">
+<main id="main">
     <div class="docs-intro">
-        <div class="docs-overview">
+        <div class="wrap">
             {{ content }}
+            <search class="docs-search" hidden>
+                <svg class="icon" aria-hidden="true">
+                    <use href="{{ '/landing/icons.svg' | relative_url }}#search"></use>
+                </svg>
+                <input type="search" aria-label="Search documentation" placeholder="Search guides…" aria-controls="directory" />
+                <button type="button" aria-label="Clear search" hidden>
+                    <svg class="icon" aria-hidden="true">
+                        <use href="{{ '/landing/icons.svg' | relative_url }}#x"></use>
+                    </svg>
+                </button>
+            </search>
         </div>
-        <a class="docs-start" href="{{ featured_guide.url | relative_url }}">
-            <svg class="icon" aria-hidden="true" focusable="false">
-                <use href="{{ '/landing/icons.svg' | relative_url }}#{{ featured_guide.icon }}"></use>
-            </svg>
-            <span class="docs-link-title">{{ featured_guide.title | escape }}</span>
-            <span class="docs-link-description">{{ featured_guide.description | escape }}</span>
-        </a>
     </div>
-    <div class="docs-directory">
-        {% for group in site.data.guides %}
-            {% assign group_id = group.title | slugify %}
-            <section aria-labelledby="docs-{{ group_id }}">
-                <h2 id="docs-{{ group_id }}">{{ group.title | escape }}</h2>
-                <ul class="docs-link-list">
-                    {% for guide in group.pages %}
-                        {% unless guide.featured %}
-                            <li>
+    <div class="wrap docs-index">
+        <p class="search-status" role="status"></p>
+        <div class="docs-directory" id="directory">
+            {% for group in site.data.guides %}
+                {% assign group_id = group.title | slugify %}
+                <section aria-labelledby="docs-{{ group_id }}">
+                    <h2 id="docs-{{ group_id }}">{{ group.title | escape }}</h2>
+                    <ul class="docs-link-list">
+                        {% for guide in group.pages %}
+                            {% assign article = site.pages | where: 'url', guide.url | first %}
+                            <li data-search="{{ article.content | markdownify | strip_html | normalize_whitespace | escape_once }}">
                                 <a href="{{ guide.url | relative_url }}">
                                     {% if guide.icon %}
-                                        <svg class="icon" aria-hidden="true" focusable="false">
+                                        <svg class="icon" aria-hidden="true">
                                             <use href="{{ '/landing/icons.svg' | relative_url }}#{{ guide.icon }}"></use>
                                         </svg>
                                     {% endif %}
-                                    <span class="docs-link-title">{{ guide.title | escape }}</span>
-                                    {% if guide.description %}
-                                        <span class="docs-link-description">{{ guide.description | escape }}</span>
-                                    {% endif %}
+                                    <span>
+                                        {{ guide.title | escape }}
+                                        {% if guide.description %}
+                                            <span class="docs-description">{{ guide.description | escape }}</span>
+                                        {% endif %}
+                                    </span>
+                                    <svg class="icon chevron" aria-hidden="true">
+                                        <use href="{{ '/landing/icons.svg' | relative_url }}#chevron-right"></use>
+                                    </svg>
                                 </a>
                             </li>
-                        {% endunless %}
-                    {% endfor %}
-                </ul>
-            </section>
-        {% endfor %}
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endfor %}
+        </div>
     </div>
-    <a class="docs-source" href="https://github.com/LucasMartinsVieira/rocket">View the source or report a problem on GitHub</a>
 </main>
+<script src="{{ '/landing/guides.js' | relative_url }}" defer></script>

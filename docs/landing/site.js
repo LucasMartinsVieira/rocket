@@ -1,30 +1,3 @@
-const menuToggle = document.querySelector(".menu-toggle");
-const navLinks = document.getElementById("nav-links");
-
-function setMenuExpanded(expanded) {
-  menuToggle.setAttribute("aria-expanded", String(expanded));
-}
-
-menuToggle.hidden = false;
-menuToggle.addEventListener("click", () => {
-  setMenuExpanded(menuToggle.getAttribute("aria-expanded") !== "true");
-});
-
-navLinks.addEventListener("click", (event) => {
-  if (event.target.closest("a")) setMenuExpanded(false);
-});
-
-menuToggle.closest("nav").addEventListener("keydown", (event) => {
-  if (
-    event.key === "Escape" &&
-    menuToggle.offsetWidth &&
-    menuToggle.getAttribute("aria-expanded") === "true"
-  ) {
-    setMenuExpanded(false);
-    menuToggle.focus();
-  }
-});
-
 const tablist = document.querySelector("[data-feature-tabs]");
 const panels = [...document.querySelectorAll("[data-feature]")];
 
@@ -58,7 +31,6 @@ const tabs = panels.map((panel) => {
   panel.setAttribute("role", "tabpanel");
   panel.setAttribute("aria-labelledby", tab.id);
   panel.tabIndex = 0;
-  panel.querySelector(".feature-label").hidden = true;
 
   tab.addEventListener("click", () => selectTab(tab));
   return tab;
@@ -95,45 +67,3 @@ tablist.addEventListener("keydown", (event) => {
   event.preventDefault();
   selectTab(tabs[nextIndex], true);
 });
-
-const starfield = document.querySelector(".starfield");
-const starLayers = [...starfield.querySelectorAll("[data-parallax-speed]")].map(
-  (element) => ({ element, speed: Number(element.dataset.parallaxSpeed) }),
-);
-const starTileHeight = Number.parseFloat(
-  getComputedStyle(starfield).getPropertyValue("--star-tile-height"),
-);
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let starFrame = null;
-
-function updateStarfield() {
-  starFrame = null;
-  const scrollY = Math.max(0, window.scrollY);
-
-  for (const { element, speed } of starLayers) {
-    // The pattern repeats every tile, so the fixed layers always cover the viewport.
-    const offset = (scrollY * speed) % starTileHeight;
-    element.style.transform = `translate3d(0, ${-offset}px, 0)`;
-  }
-}
-
-function requestStarfieldUpdate() {
-  if (starFrame === null) starFrame = requestAnimationFrame(updateStarfield);
-}
-
-function syncStarfieldMotion() {
-  if (reducedMotion.matches) {
-    window.removeEventListener("scroll", requestStarfieldUpdate);
-    if (starFrame !== null) cancelAnimationFrame(starFrame);
-    starFrame = null;
-    for (const { element } of starLayers)
-      element.style.removeProperty("transform");
-    return;
-  }
-
-  window.addEventListener("scroll", requestStarfieldUpdate, { passive: true });
-  requestStarfieldUpdate();
-}
-
-reducedMotion.addEventListener("change", syncStarfieldMotion);
-syncStarfieldMotion();
