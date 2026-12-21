@@ -6,35 +6,39 @@
         <meta name="description" content="{{ site.description | escape }}" />
         <title>{{ page.title | escape }} · {{ site.title | escape }}</title>
         <link rel="icon" href="{{ '/landing/rocket-icon.png' | relative_url }}" type="image/png" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link
             rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Caprasimo&amp;text=Rocket&amp;display=swap"
+            href="https://fonts.googleapis.com/css2?family=Caprasimo&amp;family=Inter:wght@400..700&amp;display=swap"
         />
         <link rel="stylesheet" href="{{ '/landing/site.css' | relative_url }}" />
         <link rel="stylesheet" href="{{ '/landing/guides.css' | relative_url }}" />
     </head>
     <body class="documentation-page">
         <a class="skip-link" href="#main">Skip to content</a>
-        <header class="site-header">
-            <nav class="site-nav" aria-label="Main navigation">
+        <header>
+            <nav class="wrap site-nav" aria-label="Main navigation">
                 <a class="wordmark" href="{{ '/' | relative_url }}">
-                    <img
-                        class="wordmark-icon"
-                        src="{{ '/landing/rocket-icon.png' | relative_url }}"
-                        width="32"
-                        height="32"
-                        alt=""
-                    />
-                    <span>Rocket</span>
+                    <img src="{{ '/landing/rocket.svg' | relative_url }}" width="36" height="36" alt="" />
+                    Rocket
                 </a>
                 <div class="nav-links">
                     <a href="{{ '/' | relative_url }}#features">Features</a>
                     {% if page.documentation_index %}
-                        <a class="accent" href="{{ '/docs.html' | relative_url }}" aria-current="page">Docs</a>
+                        <a class="current" href="{{ '/docs.html' | relative_url }}" aria-current="page">Docs</a>
                     {% else %}
-                        <a class="accent" href="{{ '/docs.html' | relative_url }}">Docs</a>
+                        <a class="current" href="{{ '/docs.html' | relative_url }}">Docs</a>
                     {% endif %}
-                    <a href="{{ '/' | relative_url }}#download">Download</a>
+                    <a class="source" href="https://github.com/LucasMartinsVieira/rocket" aria-label="Rocket on GitHub">
+                        <svg class="icon" aria-hidden="true">
+                            <use href="{{ '/landing/icons.svg' | relative_url }}#github"></use>
+                        </svg>
+                        <span>GitHub</span>
+                        <svg class="icon" aria-hidden="true">
+                            <use href="{{ '/landing/icons.svg' | relative_url }}#arrow-up-right"></use>
+                        </svg>
+                    </a>
                 </div>
             </nav>
         </header>
@@ -46,12 +50,6 @@
                 {{ content }}
             </article>
             <nav class="guide-sidebar" aria-label="Documentation">
-                <a class="guide-overview-link" href="{{ '/docs.html' | relative_url }}">
-                    <svg class="icon" aria-hidden="true" focusable="false">
-                        <use href="{{ '/landing/icons.svg' | relative_url }}#arrow-left"></use>
-                    </svg>
-                    <span>Documentation overview</span>
-                </a>
                 {% for group in site.data.guides %}
                     <div class="guide-group">
                         <h2 class="guide-group-title">{{ group.title | escape }}</h2>
@@ -82,6 +80,7 @@
             </div>
             <nav aria-label="Project links">
                 <a href="{{ '/' | relative_url }}">Rocket home</a>
+                <a href="{{ '/' | relative_url }}#download">Download</a>
                 <a href="{{ '/licenses-and-data.html' | relative_url }}">Licenses and data sources</a>
             </nav>
         </footer>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>Rocket</title>
+  <defs>
+    <linearGradient id="hull" x1="0" y1="0" x2="0.25" y2="1">
+      <stop stop-color="#fffaff"/>
+      <stop offset="1" stop-color="#ceb6ff"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0.18" y2="1">
+      <stop stop-color="#ded0ff"/>
+      <stop offset="1" stop-color="#9964f4"/>
+    </linearGradient>
+    <linearGradient id="pages" x1="0" y1="0" x2="0.4" y2="1">
+      <stop stop-color="#bf9bff"/>
+      <stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff0ba"/>
+      <stop offset="0.55" stop-color="#ffad75"/>
+      <stop offset="1" stop-color="#ff6277"/>
+    </linearGradient>
+    <g id="wing">
+      <path fill="url(#pages)" d="M33.2 50C20 60 13 73 10 86Q9 89 12 88C24 84 33 85 43 89C36 74 34 63 33.2 50Z"/>
+      <path fill="#7842e3" d="M10 94C25 89 38 92 49 100L51 109C39 102 23 100 8 104Q5 105 6 102L7 97Q7.5 95 10 94Z"/>
+    </g>
+  </defs>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(128 0) scale(-1 1)"/>
+  <path fill="url(#hull)" fill-rule="evenodd" d="M62 6Q64 4 66 6C91 28 95 56 82 85Q81 87 79 87H49Q47 87 46 85C33 56 37 28 62 6ZM56 38Q56 34 60 36L78 47Q81 49 78 51L60 62Q56 64 56 60Z"/>
+  <path fill="url(#shade)" d="M64 5Q65 5 66 6C91 28 95 56 82 85Q81 87 79 87H64V59.56L78 51Q81 49 78 47L64 38.44Z"/>
+  <path fill="url(#flame)" d="M53 94Q64 91 75 94C75 104 69 117 64 124C59 117 53 104 53 94Z"/>
+</svg>
