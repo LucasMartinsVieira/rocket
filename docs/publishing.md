@@ -45,7 +45,9 @@ Open [localhost:8000](http://localhost:8000). This server serves the source file
 
 ## Update the site
 
-Edit the landing page in `docs/index.html` and its styles and script in `docs/landing/`. To add a screenshot, put the image in `docs/landing/` and replace its comment in `docs/index.html` with an image using the `app-shot` class, descriptive alt text, and the image’s actual width and height. The page places the image next to the feature copy on wider screens.
+Edit the landing page in `docs/index.html` and its styles and script in `docs/landing/`. Keep one `app-shot` image in each feature panel, with descriptive alt text and the image’s actual width and height. Store the images in `docs/landing/screenshots/`. The script groups the screenshots into an interactive stack. Without JavaScript, each screenshot stays with its description.
+
+The Android download section reads the latest GitHub release. When it has a single uploaded APK, the page shows the version, publication date, file size, and a direct download link. If the release information is unavailable or the APK is ambiguous, the button opens the latest release on GitHub.
 
 To add a guide, create a Markdown file with a `title` in its front matter. Add its title and published URL to the matching section in `docs/_data/guides.yml` to list it on the Docs page and in the guide navigation. GitHub Pages rebuilds the site when these changes reach `main`.
 

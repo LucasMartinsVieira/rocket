@@ -192,13 +192,23 @@ body > header {
 }
 
 .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   display: grid;
   align-items: center;
   min-height: max(33rem, 44vw);
   padding-block: 3rem 7rem;
-  background:
-    #010107 url("./launch-rocket-small.webp") center bottom / 100% auto
-    no-repeat;
+  background: #010107;
+}
+
+.launch-art {
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1902 / 827;
+  background: url("./launch-rocket-small.webp") center / cover no-repeat;
 }
 
 .hero h1 {
@@ -306,14 +316,77 @@ body > header {
   font-size: clamp(2rem, 3.5vw, 3rem);
   font-weight: 600;
   letter-spacing: -0.055em;
+  text-wrap: balance;
 }
 
 .section-header {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: end;
   gap: 1.5rem;
+}
+
+#features:has(.phone-stack:not([hidden])) {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  column-gap: 6%;
+  row-gap: 2rem;
+}
+
+.app-shot {
+  width: min(100%, 17rem);
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid #48464f;
+  border-radius: 1.5rem;
+}
+
+.phone-stack:not([hidden]),
+.discovery-preview {
+  background: radial-gradient(ellipse, #392157 0%, transparent 70%);
+}
+
+.phone-stack:not([hidden]) {
+  grid-row: span 2;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+
+.phone-stack button,
+.discovery-preview .app-shot {
+  background: #050507;
+  border-radius: 13% / 6.5%;
+  border: 1px solid #73717c;
+  box-shadow: 0 12px 30px #0009;
+}
+
+.phone-stack button {
+  grid-area: 1 / 1;
+  width: 43%;
+  padding: 1%;
+  cursor: pointer;
+  transform: translate(-63%, 3%) rotate(-9deg) scale(0.84);
+  filter: brightness(0.7);
+}
+
+.phone-stack .next-phone {
+  transform: translate(63%, 3%) rotate(9deg) scale(0.84);
+}
+
+.phone-stack button:hover,
+.phone-stack button:focus-visible {
+  filter: none;
+  border-color: var(--accent);
+}
+
+.phone-stack button[aria-pressed="true"] {
+  z-index: 1;
+  transform: none;
+  filter: none;
+  cursor: default;
 }
 
 .feature-tabs:not([hidden]) {
@@ -347,7 +420,7 @@ body > header {
   color: var(--accent-ink);
 }
 
-.showcase:not([hidden]) {
+.showcase:has(> .app-shot) {
   display: grid;
   grid-template-columns: 2fr 3fr;
   gap: 8%;
@@ -356,12 +429,10 @@ body > header {
   margin: 4rem auto 0;
 }
 
-.app-shot {
-  width: min(100%, 17rem);
-  height: auto;
-  margin-inline: auto;
-  border: 1px solid #48464f;
-  border-radius: 1.5rem;
+.phone-stack .app-shot {
+  width: 100%;
+  border: none;
+  border-radius: 11% / 5.5%;
 }
 
 .feature-copy h3 {
@@ -387,7 +458,7 @@ body > header {
   letter-spacing: -0.02em;
 }
 
-.feature-list dt .icon {
+.feature-list .icon {
   color: var(--accent);
 }
 
@@ -402,22 +473,127 @@ body > header {
   font-size: 1.0625rem;
 }
 
-#discovery .feature-list {
+#discovery {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6%;
-  margin-top: 1.5rem;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 4%;
+  align-items: center;
 }
 
-.section-note {
+.discovery-preview .app-shot {
+  width: min(85%, 18.5rem);
+  padding: 0.375rem;
+}
+
+.discovery-preview {
+  margin: 0;
+  text-align: center;
+}
+
+.discovery-preview figcaption {
   margin-top: 1rem;
   font-size: 0.875rem;
+  color: var(--muted);
 }
 
-.landing-page .section-note a {
+#discovery .feature-list {
+  margin-block: 1rem;
+}
+
+#discovery .feature-list > div {
+  padding-block: 0.75rem;
+}
+
+.text-link:not([hidden]) {
   display: inline-flex;
   align-items: center;
+  gap: 0.5rem;
   min-height: 44px;
+  text-decoration: none;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+.privacy-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2.5rem;
+  list-style: none;
+  margin: 3rem 0 0;
+  padding: 0;
+}
+
+.privacy-list .icon {
+  width: 1.875rem;
+  height: 1.875rem;
+  color: var(--accent);
+}
+
+.privacy-list h3 {
+  margin-block: 1rem 0.625rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+#faq {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 2rem 8%;
+}
+
+#faq h2 {
+  max-width: 15ch;
+  margin-bottom: 1rem;
+}
+
+#faq details {
+  border-bottom: 1px solid var(--line);
+}
+
+#faq details:first-child {
+  border-top: 1px solid var(--line);
+}
+
+#faq details[open] {
+  padding-bottom: 1.25rem;
+}
+
+#faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.25rem;
+  list-style: none;
+  cursor: pointer;
+  font-size: clamp(1rem, 1.5vw, 1.125rem);
+  font-weight: 550;
+}
+
+#faq summary::-webkit-details-marker {
+  display: none;
+}
+
+#faq summary:hover {
+  color: var(--accent);
+}
+
+#faq summary::after {
+  content: "";
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  background:
+    linear-gradient(var(--accent) 0 0) center / 100% 2px no-repeat,
+    linear-gradient(var(--accent) 0 0) center / 2px 100% no-repeat;
+}
+
+#faq details[open] summary::after {
+  background-size:
+    100% 2px,
+    0 0;
 }
 
 .download {
@@ -432,12 +608,59 @@ body > header {
 }
 
 .download .actions {
-  grid-area: 1 / 2 / 3;
   align-self: center;
   margin-top: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Align the light with the stars and engine as the hero artwork crops. */
+  .launch-art::before,
+  .launch-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+
+  .launch-art::before {
+    background-image: radial-gradient(
+      ellipse 3.5% 8% at 77.5% 51.5%,
+      #ffdb9eaa,
+      transparent
+    );
+    animation: shimmer 2.2s ease-in-out 2;
+  }
+
+  .launch-art::after {
+    background-image:
+      radial-gradient(ellipse 1.1% 2.5% at 60.2% 16%, #f4dfff, transparent),
+      radial-gradient(ellipse 0.9% 2% at 97% 29.5%, #f4dfff, transparent),
+      radial-gradient(ellipse 0.35% 0.8% at 44.9% 33%, #fff, transparent);
+    animation: shimmer 1.8s 600ms ease-in-out 2;
+  }
+
+  @keyframes shimmer {
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .phone-stack button {
+    transition:
+      transform 360ms ease,
+      filter 250ms ease;
+  }
+
+  @supports (animation-timeline: view()) {
+    .phone-stack,
+    .discovery-preview,
+    .privacy-list {
+      animation: landing-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+
   .feature-panel-enter {
     animation: landing-reveal 200ms ease-out;
   }
@@ -451,6 +674,10 @@ body > header {
 }
 
 @media (max-width: 70rem) {
+  .privacy-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   :root {
     --gutter: 5vw;
   }
@@ -470,9 +697,25 @@ body > header {
 }
 
 @media (max-width: 56rem) {
-  .hero {
-    background-size: 115% auto;
-    background-position-x: 25%;
+  #features:has(.phone-stack:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phone-stack:not([hidden]) {
+    grid-row: auto;
+    width: min(100%, 35rem);
+    justify-self: center;
+  }
+
+  .section-header {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .launch-art {
+    width: 115%;
+    left: -3.75%;
   }
 
   .hero-description {
@@ -490,13 +733,25 @@ body > header {
     gap: 0.5rem;
   }
 
-  #discovery .feature-list {
+  #discovery {
     grid-template-columns: 1fr;
-    gap: 0;
+    gap: 2rem;
+  }
+
+  .discovery-preview {
+    grid-row: 1;
   }
 }
 
 @media (max-width: 46rem) {
+  #faq {
+    grid-template-columns: 1fr;
+  }
+
+  #faq h2 {
+    max-width: none;
+  }
+
   :root {
     --gutter: max(1rem, 6vw);
   }
@@ -534,11 +789,15 @@ body > header {
     display: none;
   }
 
+  .launch-art {
+    width: 170%;
+    left: auto;
+    right: 0;
+  }
+
   .hero {
     min-height: auto;
     padding-block: 2.75rem 69vw;
-    background-size: 170% auto;
-    background-position-x: right;
   }
 
   .hero h1 {
@@ -570,7 +829,7 @@ body > header {
     border: 0;
   }
 
-  .showcase:not([hidden]) {
+  .showcase:has(> .app-shot) {
     grid-template-columns: 1fr;
     gap: 2rem;
     margin-top: 2.5rem;
@@ -582,6 +841,30 @@ body > header {
 
   .feature-tabs button {
     padding-inline: 0.875rem;
+  }
+}
+
+@media (max-width: 36rem) {
+  .privacy-list {
+    grid-template-columns: auto;
+    gap: 1.75rem;
+    margin-top: 2rem;
+  }
+
+  .privacy-list li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5rem 1rem;
+  }
+
+  .privacy-list .icon {
+    grid-row: span 2;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .privacy-list h3 {
+    margin: 0;
   }
 }
 
