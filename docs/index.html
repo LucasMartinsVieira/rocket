@@ -18,18 +18,18 @@
         <link rel="stylesheet" href="./landing/site.css" />
         <script src="./landing/site.js" defer></script>
     </head>
-    <body class="landing-page">
+    <body class="landing-page" id="top">
         <a class="skip-link" href="#main">Skip to content</a>
         <header>
             <nav class="wrap site-nav" aria-label="Main navigation">
-                <a class="wordmark" href="./">
+                <a class="wordmark" href="#top" aria-label="Rocket home">
                     <img
                         src="./landing/rocket.svg"
                         width="36"
                         height="36"
                         alt=""
                     />
-                    Rocket
+                    <span>Rocket</span>
                 </a>
                 <div class="nav-links">
                     <a href="#features">Features</a>
@@ -50,6 +50,12 @@
                         </svg>
                     </a>
                 </div>
+                <a class="button button-primary" href="#download">
+                    <svg class="icon" aria-hidden="true">
+                        <use href="./landing/icons.svg#download"></use>
+                    </svg>
+                    Download
+                </a>
             </nav>
         </header>
         <main id="main">
@@ -341,6 +347,12 @@
                         </dl>
                     </div>
                 </section>
+                <a class="button button-primary feature-cta" href="#download">
+                    <svg class="icon" aria-hidden="true">
+                        <use href="./landing/icons.svg#android"></use>
+                    </svg>
+                    Get Rocket for free
+                </a>
             </section>
 
             <section
@@ -566,21 +578,16 @@
                 aria-labelledby="download-heading"
             >
                 <div class="wrap download-inner">
-                    <div>
-                        <h2 id="download-heading">Get Rocket for Android</h2>
-                        <p id="release-info">
-                            Find the APK under Assets on GitHub. If the release
-                            has no APK, the installation guide explains how to
-                            build one.
-                        </p>
-                        <a
-                            class="text-link"
-                            id="release-notes"
-                            href="https://github.com/LucasMartinsVieira/rocket/releases/latest"
-                            hidden
-                            >Release notes</a
-                        >
-                    </div>
+                    <img
+                        src="./landing/rocket.svg"
+                        width="96"
+                        height="96"
+                        alt=""
+                    />
+                    <h2 id="download-heading">Get Rocket for Android</h2>
+                    <p class="section-intro">
+                        Free and open source. Works offline without an account.
+                    </p>
                     <div class="actions">
                         <a
                             class="button button-primary"
@@ -598,11 +605,34 @@
                             >Installation guide</a
                         >
                     </div>
+                    <div class="release-details">
+                        <p id="release-info">
+                            Find the APK under Assets on GitHub. If the release
+                            has no APK, the installation guide explains how to
+                            build one.
+                        </p>
+                        <a
+                            class="text-link"
+                            id="release-notes"
+                            href="https://github.com/LucasMartinsVieira/rocket/releases/latest"
+                            hidden
+                            >Release notes</a
+                        >
+                    </div>
                 </div>
             </section>
         </main>
         <footer class="wrap footer">
             <div>
+                <a class="wordmark" href="#top" aria-label="Rocket, back to top">
+                    <img
+                        src="./landing/rocket.svg"
+                        width="32"
+                        height="32"
+                        alt=""
+                    />
+                    Rocket
+                </a>
                 <p>Rocket is open source under the MIT License.</p>
                 <p>
                     It is an unofficial client and is not affiliated with,
