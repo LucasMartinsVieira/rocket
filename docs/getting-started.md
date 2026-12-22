@@ -14,6 +14,12 @@ title: Getting started
 
 When updating, install a compatible APK over your current copy. **Don't uninstall Rocket just to update it:** its library is stored locally. [Export a backup](backup-and-restore.md) first if you're switching builds or moving to another phone.
 
+## Check for updates
+
+Open **Settings → About → Check for updates** to see your installed Android version and check GitHub. Long release notes show six lines at first. Tap **Show more** to read the rest or **Show less** to collapse them. Tap **View release on GitHub** to open the exact release. Download `rocket-vX.Y.Z-android.apk` under **Assets**, open it and confirm the update in Android. Older builds without **About** can use the GitHub Releases link above.
+
+After the library opens, Rocket checks for releases at most once every 24 hours on launch or resume. **Last checked** shows the local date and time of the last successful automatic or manual check. Failed checks leave it unchanged. Tap the Library notice for details, or dismiss it to hide that version. Manual checks still work after dismissal. Checks send no library data or provider keys. If you’re offline, keep using your library and check again when you’re connected.
+
 ## Add your first title
 
 1. Open **Library → Add title**.

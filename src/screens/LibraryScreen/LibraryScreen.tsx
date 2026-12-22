@@ -30,6 +30,9 @@ import { useStyles } from "./styles";
 type Layout = "covers" | "table";
 
 type Props = {
+  updateVersion: string | null;
+  onOpenUpdate: () => void;
+  onDismissUpdate: () => void;
   entries: MediaEntry[];
   totalCount: number;
   hasAnyEntries: boolean;
@@ -63,6 +66,9 @@ function CardRowSeparator() {
 }
 
 export function LibraryScreen({
+  updateVersion,
+  onOpenUpdate,
+  onDismissUpdate,
   entries,
   totalCount,
   hasAnyEntries,
@@ -86,6 +92,7 @@ export function LibraryScreen({
   const wideGrid = wide ? getWideCoverGrid(width) : undefined;
   const columns = covers ? (wideGrid?.columns ?? 2) : 1;
   const columnStyle = wide ? layoutStyles.wideGrid : styles.cardRow;
+  const showTableHeader = !covers && wide && entries.length > 0;
 
   return (
     <>
@@ -183,15 +190,52 @@ export function LibraryScreen({
           )
         }
         ListHeaderComponent={
-          !covers && wide && entries.length > 0 ? (
-            <View style={styles.tableHeader}>
-              <Text style={[styles.tableHeading, styles.tableTitle]}>
-                Title
-              </Text>
-              <Text style={styles.tableHeading}>Type</Text>
-              <Text style={styles.tableHeading}>Year</Text>
-              <Text style={styles.tableHeading}>Status</Text>
-            </View>
+          updateVersion || showTableHeader ? (
+            <>
+              {updateVersion ? (
+                <View style={styles.updateNotice}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityHint="View release notes in About"
+                    onPress={onOpenUpdate}
+                    style={({ pressed }) => [
+                      styles.updateDetails,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.updateText}>
+                      Rocket {updateVersion} is available
+                    </Text>
+                    <Icon
+                      name="chevronRight"
+                      size={18}
+                      color={palette.violetText}
+                    />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Dismiss update notice for Rocket ${updateVersion}`}
+                    style={({ pressed }) => [
+                      styles.iconTouch,
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={onDismissUpdate}
+                  >
+                    <Icon name="x" size={18} color={palette.muted} />
+                  </Pressable>
+                </View>
+              ) : null}
+              {showTableHeader ? (
+                <View style={styles.tableHeader}>
+                  <Text style={[styles.tableHeading, styles.tableTitle]}>
+                    Title
+                  </Text>
+                  <Text style={styles.tableHeading}>Type</Text>
+                  <Text style={styles.tableHeading}>Year</Text>
+                  <Text style={styles.tableHeading}>Status</Text>
+                </View>
+              ) : null}
+            </>
           ) : undefined
         }
         ListEmptyComponent={

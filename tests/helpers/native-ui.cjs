@@ -42,6 +42,16 @@ exports.mount = function mount(
         ];
       },
       useRef: (initial) => (slots[index++] ??= { current: initial }),
+      useCallback: (fn, deps) => {
+        const slot = index++;
+        if (
+          !slots[slot] ||
+          deps.some((dep, i) => !Object.is(dep, slots[slot].deps[i]))
+        ) {
+          slots[slot] = { fn, deps };
+        }
+        return slots[slot].fn;
+      },
       useMemo: (fn) => {
         index++;
         return fn();

@@ -209,6 +209,8 @@ test("related navigation keeps the source mounted and only fills a draft on expl
     {},
     {
       "./src/AppearanceProvider": {},
+      "./src/screens/AboutScreen": {},
+      "./src/useAppUpdates": { useAppUpdates: () => ({}) },
       "./src/screens/AppearanceScreen": {},
       "react-native": {
         View: "View",
