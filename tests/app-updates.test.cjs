@@ -105,6 +105,7 @@ function device(fetch, storage = new Map(), application = {}) {
       __esModule: true,
       default: {
         getItem: async (key) => storage.get(key) ?? null,
+        getAllKeys: async () => [...storage.keys()],
         setItem: async (key, value) => storage.set(key, value),
       },
     },
@@ -217,6 +218,32 @@ test("manual checks can retry offline errors and rapid taps share a request", as
   assert.equal(app.render().checking, false);
 });
 
+test("a withdrawn release does not bring back a previously dismissed notice", async () => {
+  const storage = new Map([["updates.dismissedVersion", "1.5.0"]]);
+  let version = "1.5.1";
+  const fetch = async () => Response.json([release(version)]);
+  const app = device(fetch, storage);
+  assert.equal((await app.open()).noticeVersion, "1.5.1");
+  app.render().dismiss();
+
+  version = "1.6.0";
+  await app.render().check();
+  assert.equal(app.render().noticeVersion, "1.6.0");
+  app.render().dismiss();
+  version = "1.5.1";
+  await app.render().check();
+  app.unmount();
+
+  const reopened = device(fetch, storage);
+  const state = await reopened.open();
+  assert.equal(state.release.version, "1.5.1");
+  assert.equal(state.noticeVersion, null);
+  version = "1.5.0";
+  await reopened.render().check();
+  assert.equal(reopened.render().release.version, "1.5.0");
+  assert.equal(reopened.render().noticeVersion, null);
+});
+
 test("Last checked survives restarts and failed automatic and manual checks", async () => {
   const storage = new Map();
   const online = async () => Response.json([release("1.4.0")]);
@@ -231,7 +258,7 @@ test("Last checked survives restarts and failed automatic and manual checks", as
     JSON.stringify({
       attemptedAt: previous,
       lastCheckedAt: previous,
-      release: null,
+      release: { version: "1.5.0", notes: "Cached notes" },
     }),
   );
   let attempts = 0;
@@ -240,14 +267,45 @@ test("Last checked survives restarts and failed automatic and manual checks", as
     throw new TypeError("Offline");
   };
   const app = device(offline, storage);
-  assert.equal((await app.open()).lastCheckedAt, previous);
+  const cachedRelease = await app.open();
+  assert.equal(cachedRelease.lastCheckedAt, previous);
+  assert.equal(cachedRelease.noticeVersion, "1.5.0");
   await app.render().check();
   assert.equal(app.render().lastCheckedAt, previous);
   const reopened = device(online, storage);
-  assert.equal((await reopened.open()).lastCheckedAt, previous);
+  const retained = await reopened.open();
+  assert.equal(retained.lastCheckedAt, previous);
+  assert.equal(retained.noticeVersion, "1.5.0");
+  assert.equal(retained.release.notes, "Cached notes");
   assert.equal(attempts, 2);
   await reopened.render().check();
   assert.ok(reopened.render().lastCheckedAt > previous);
+  assert.equal(reopened.render().release, null);
+});
+
+test("a backward clock correction allows a retry without losing the last successful check", async () => {
+  const previous = Date.now() + 3600000;
+  const storage = new Map([
+    [
+      "updates.lastCheck",
+      JSON.stringify({
+        attemptedAt: previous,
+        lastCheckedAt: previous,
+        release: null,
+      }),
+    ],
+  ]);
+  let attempts = 0;
+  const offline = async () => {
+    attempts++;
+    throw new TypeError("Offline");
+  };
+  const app = device(offline, storage);
+  assert.equal((await app.open()).lastCheckedAt, previous);
+  app.unmount();
+  const reopened = await device(offline, storage).open();
+  assert.equal(reopened.lastCheckedAt, previous);
+  assert.equal(attempts, 1);
 });
 
 test("Expo Go never reports the host version as Rocket's installed version", async () => {

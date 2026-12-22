@@ -23,11 +23,19 @@ export function useAppUpdates({ libraryReady }: { libraryReady: boolean }) {
   const [feedback, setFeedback] = useState<
     { kind: "current" } | { kind: "error"; message: string } | null
   >(null);
-  const [release, setRelease] = useState<AppRelease | null>(null);
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
+  const [lastResult, setLastResult] = useState<{
+    lastCheckedAt: number | null;
+    release: AppRelease | null;
+  }>({ lastCheckedAt: null, release: null });
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const lastAttempt = useRef(0);
   const pending = useRef(false);
+  const release =
+    lastResult.release &&
+    isStableVersion(installedVersion) &&
+    isNewer(lastResult.release.version, installedVersion)
+      ? lastResult.release
+      : null;
 
   useEffect(() => {
     if (!libraryReady || !isStableVersion(installedVersion)) return;
@@ -35,15 +43,14 @@ export function useAppUpdates({ libraryReady }: { libraryReady: boolean }) {
     const load = async () => {
       const saved = await updateRepository.load().catch(() => null);
       if (!active) return;
-      setDismissed(saved?.dismissed ?? null);
+      if (saved) setDismissed(saved.dismissed);
       const check = saved?.check;
-      setLastCheckedAt(check?.lastCheckedAt ?? null);
-      const now = Date.now();
-      if (check && check.attemptedAt <= now && now - check.attemptedAt < day) {
+      if (check) {
         lastAttempt.current = check.attemptedAt;
-        if (check.release && isNewer(check.release.version, installedVersion)) {
-          setRelease(check.release);
-        }
+        setLastResult({
+          release: check.release,
+          lastCheckedAt: check.lastCheckedAt,
+        });
       }
       setLoaded(true);
     };
@@ -63,26 +70,22 @@ export function useAppUpdates({ libraryReady }: { libraryReady: boolean }) {
       lastAttempt.current = now;
       setChecking(true);
       setFeedback(null);
-      if (!manual) setRelease(null);
       try {
         const result = await checkForUpdate(installedVersion);
-        const successfulAt = "error" in result ? lastCheckedAt : Date.now();
+        let savedResult = lastResult;
         if ("error" in result) {
-          // Preserve a recent successful check if a manual refresh fails.
           if (manual) {
             setFeedback({ kind: "error", message: result.error });
-            return;
           }
         } else {
-          setLastCheckedAt(successfulAt);
-          setRelease(result.release);
+          savedResult = { release: result.release, lastCheckedAt: Date.now() };
+          setLastResult(savedResult);
           if (manual && !result.release) setFeedback({ kind: "current" });
         }
         await updateRepository
           .saveCheck({
             attemptedAt: now,
-            lastCheckedAt: successfulAt,
-            release: "release" in result ? result.release : null,
+            ...savedResult,
           })
           .catch(() => undefined);
       } finally {
@@ -90,7 +93,7 @@ export function useAppUpdates({ libraryReady }: { libraryReady: boolean }) {
         setChecking(false);
       }
     },
-    [lastCheckedAt],
+    [lastResult],
   );
 
   useEffect(() => {
@@ -104,7 +107,7 @@ export function useAppUpdates({ libraryReady }: { libraryReady: boolean }) {
 
   const dismiss = () => {
     if (!release) return;
-    setDismissed(release.version);
+    setDismissed((versions) => new Set(versions).add(release.version));
     void updateRepository.dismiss(release.version).catch(() => undefined);
   };
 
@@ -113,11 +116,11 @@ export function useAppUpdates({ libraryReady }: { libraryReady: boolean }) {
     build: installedVersion ? Application.nativeBuildVersion : null,
     supported: isStableVersion(installedVersion),
     checking: isStableVersion(installedVersion) && (!loaded || checking),
-    lastCheckedAt,
+    lastCheckedAt: lastResult.lastCheckedAt,
     feedback,
     release,
     noticeVersion:
-      release && release.version !== dismissed ? release.version : null,
+      release && !dismissed.has(release.version) ? release.version : null,
     dismiss,
     check: () => check(true),
   };

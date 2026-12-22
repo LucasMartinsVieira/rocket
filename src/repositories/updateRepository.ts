@@ -3,6 +3,8 @@ import { type AppRelease, isStableVersion } from "../appUpdates";
 
 const checkKey = "updates.lastCheck";
 const dismissedKey = "updates.dismissedVersion";
+const dismissedPrefix = `${dismissedKey}.`;
+const MAX_DATE_TIMESTAMP = 8.64e15; // Maximum epoch milliseconds accepted by JavaScript Date.
 
 type StoredCheck = {
   attemptedAt: number;
@@ -32,7 +34,7 @@ function readCheck(raw: string | null): StoredCheck | null {
       typeof successfulAt === "number" &&
       Number.isSafeInteger(successfulAt) &&
       successfulAt > 0 &&
-      successfulAt <= Date.now()
+      successfulAt <= MAX_DATE_TIMESTAMP
         ? successfulAt
         : null;
     if (release === null) return { attemptedAt, lastCheckedAt, release: null };
@@ -57,10 +59,18 @@ function readCheck(raw: string | null): StoredCheck | null {
 
 export const updateRepository = {
   async load() {
-    const [raw, dismissed] = await Promise.all([
+    const [raw, legacyDismissal, keys] = await Promise.all([
       Storage.getItem(checkKey),
       Storage.getItem(dismissedKey),
+      Storage.getAllKeys(),
     ]);
+    const dismissed = new Set(
+      keys
+        .filter((key) => key.startsWith(dismissedPrefix))
+        .map((key) => key.slice(dismissedPrefix.length))
+        .filter(isStableVersion),
+    );
+    if (isStableVersion(legacyDismissal)) dismissed.add(legacyDismissal);
     return { check: readCheck(raw), dismissed };
   },
 
@@ -69,6 +79,6 @@ export const updateRepository = {
   },
 
   dismiss(version: string) {
-    return Storage.setItem(dismissedKey, version);
+    return Storage.setItem(`${dismissedPrefix}${version}`, "1");
   },
 };
