@@ -20,6 +20,8 @@
 
 If a release includes a `.apk` under **Assets**, download it from [GitHub Releases](https://github.com/LucasMartinsVieira/rocket/releases) and open it on your phone. If no APK is available, follow the [Android build guide](docs/development.md#build-an-android-apk).
 
+Use **Settings → About → Check for updates** to see the installed version and [check for a newer APK](docs/getting-started.md#check-for-updates). Rocket also checks GitHub on launch or resume at most once a day. These checks send no library data or provider credentials.
+
 ## Privacy and availability
 
 Rocket does not sync your library across devices. Catalog lookup and loading remote cover art require internet access, but you can use the local library offline. To move your library to another device, [export a backup and restore it there](docs/backup-and-restore.md). Restore replaces the library on the destination; it does not merge the two.

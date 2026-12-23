@@ -472,6 +472,16 @@ test("legacy migration, persistence, membership order and validation", async () 
     assert.equal(entry.rating, 4);
     assert.equal(entry.duration, 120);
     assert.equal(entry.sourceUrl, "https://www.igdb.com/games/test-game");
+    assert.equal(entry.title, "Edited");
+    assert.equal(entry.note, "Keep my note");
+    assert.deepEqual(Array.from(await api.listRepository.getEntryIds("list")), [
+      second,
+      "entry",
+    ]);
+    assert.deepEqual(
+      { ...(await api.calendarPlanRepository.list())[0] },
+      { ...legacyPlan },
+    );
     assert.equal((await api.listRepository.list())[0].icon, "star");
     assert.equal((await api.listRepository.list())[0].type, "Movie");
     assert.equal(

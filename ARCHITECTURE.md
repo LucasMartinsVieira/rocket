@@ -28,6 +28,10 @@ Rocket is an offline-first Android media library built with React Native and Exp
 
 The app root loads the device’s appearance preference from the SQLite key-value store before rendering the library. It provides the resolved palette to screens and modals without changing their component identity. The Follow device option resolves against the OS color scheme. Library JSON backups contain library data and leave the device’s appearance preference in place.
 
+## Android release checks
+
+[`useAppUpdates`](src/useAppUpdates.ts) reads the installed Rocket package, version and build from `expo-application`. After the library opens, [`appUpdates.ts`](src/appUpdates.ts) checks public GitHub releases and compares stable tags with the installed version on-device. The [update repository](src/repositories/updateRepository.ts) stores the last check and dismissed version in the SQLite key-value store outside library backups. Only the official GitHub release page opens externally. See the [release checklist](docs/development.md#publish-an-android-update).
+
 ## Catalog lookup and backups
 
 - **Catalog lookup:** [`src/catalogSearch.ts`](src/catalogSearch.ts) coordinates search, pagination, and preview through the adapters in [`src/providers/`](src/providers/). Import fills a draft for review; it does not save a title by itself. Provider credentials live separately in SecureStore through [`src/providerCredentials.ts`](src/providerCredentials.ts).

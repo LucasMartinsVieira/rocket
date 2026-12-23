@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.personal.rocket",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#151121",
         "foregroundImage": "./assets/android-icon-foreground.png",

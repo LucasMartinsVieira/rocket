@@ -6,6 +6,8 @@ import { usePalette } from "../../themeContext";
 import { useStyles } from "./styles";
 
 type Props = {
+  onOpenAbout: () => void;
+  installedVersion: string | null;
   onOpenAppearance: () => void;
   onOpenProviderIntegrations: () => void;
   onOpenCredits: () => void;
@@ -13,6 +15,8 @@ type Props = {
 };
 
 export function SettingsScreen({
+  onOpenAbout,
+  installedVersion,
   onOpenAppearance,
   onOpenProviderIntegrations,
   onOpenCredits,
@@ -86,6 +90,24 @@ export function SettingsScreen({
           <Text style={styles.settingsLinkTitle}>Credits</Text>
           <Text style={styles.settingsLinkSubtitle}>
             Data sources and provider attribution
+          </Text>
+        </View>
+        <Icon name="chevronRight" size={20} color={palette.faint} />
+      </Pressable>
+      <Pressable
+        onPress={onOpenAbout}
+        style={styles.settingsLink}
+        accessibilityRole="button"
+      >
+        <View style={styles.settingsLinkIcon}>
+          <Icon name="info" size={21} color={palette.violetText} />
+        </View>
+        <View style={styles.settingsLinkCopy}>
+          <Text style={styles.settingsLinkTitle}>About</Text>
+          <Text style={styles.settingsLinkSubtitle}>
+            {installedVersion
+              ? `Rocket ${installedVersion}`
+              : "Android app updates"}
           </Text>
         </View>
         <Icon name="chevronRight" size={20} color={palette.faint} />

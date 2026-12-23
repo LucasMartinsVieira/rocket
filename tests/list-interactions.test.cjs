@@ -111,6 +111,28 @@ test("library delegates rendering to FlatList without limiting available titles"
   assert.deepEqual(actions, [last, last, last, last]);
 });
 
+test("the update notice opens and dismisses separately alongside wide table headings", () => {
+  const { LibraryScreen } = load("screens/LibraryScreen/LibraryScreen.tsx");
+  const actions = [];
+  const tree = LibraryScreen({
+    entries: [{ id: "first" }],
+    layout: "table",
+    wide: true,
+    width: 840,
+    updateVersion: "1.5.0",
+    onOpenUpdate: () => actions.push("open"),
+    onDismissUpdate: () => actions.push("dismiss"),
+  });
+  const list = nodes(tree).find((node) => node.type === "FlatList");
+  const header = nodes(list.props.ListHeaderComponent);
+  assert.ok(header.some((node) => node.props.children === "Status"));
+  const [open, dismiss] = header.filter((node) => node.type === "Pressable");
+  assert.match(dismiss.props.accessibilityLabel, /Dismiss.*1\.5\.0/);
+  open.props.onPress();
+  dismiss.props.onPress();
+  assert.deepEqual(actions, ["open", "dismiss"]);
+});
+
 test("library skeleton uses responsive poster slots without actionable controls", () => {
   const { LibrarySkeleton } = load("screens/LibraryScreen/LibrarySkeleton.tsx");
   for (const [width, wide, posterCount] of [

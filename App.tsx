@@ -46,6 +46,7 @@ import { calendarPlanRepository } from "./src/repositories/calendarPlanRepositor
 import { entryRepository } from "./src/repositories/entryRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
 import { listRepository } from "./src/repositories/listRepository";
+import { AboutScreen } from "./src/screens/AboutScreen";
 import { AppearanceScreen } from "./src/screens/AppearanceScreen";
 import { BackupRestoreScreen } from "./src/screens/BackupRestoreScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
@@ -63,6 +64,7 @@ import { ListViewScreen } from "./src/screens/ListViewScreen";
 import { ProviderIntegrationsScreen } from "./src/screens/ProviderIntegrationsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { usePalette } from "./src/themeContext";
+import { useAppUpdates } from "./src/useAppUpdates";
 
 type Layout = "covers" | "table";
 type MainTab = "library" | "discovery" | "lists";
@@ -78,6 +80,15 @@ const tabTitles: Record<MainTab, string> = {
   library: "Library",
   discovery: "Discovery",
   lists: "Lists",
+};
+
+const settingsTitles = {
+  settings: "Settings",
+  appearance: "Appearance",
+  providers: "Provider Integrations",
+  credits: "Credits",
+  about: "About",
+  libraryUpdate: "About",
 };
 
 // Temporary: keep the loading skeleton visible during development testing.
@@ -106,19 +117,21 @@ export function AppBody() {
     id: string;
   } | null>(null);
   const [settingsPage, setSettingsPage] = useState<
-    "settings" | "appearance" | "providers" | "credits" | "backup" | null
+    keyof typeof settingsTitles | "backup" | null
   >(null);
+  const backToTab =
+    settingsPage === "settings" || settingsPage === "libraryUpdate";
   useEffect(() => {
     if (!settingsPage || settingsPage === "backup") return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        setSettingsPage(settingsPage === "settings" ? null : "settings");
+        setSettingsPage(backToTab ? null : "settings");
         return true;
       },
     );
     return () => subscription.remove();
-  }, [settingsPage]);
+  }, [settingsPage, backToTab]);
   const [layout, setLayout] = useState<Layout>("covers");
   const [typeFilter, setTypeFilter] = useState<MediaType | "All">("All");
   const [listTypeFilter, setListTypeFilter] = useState<MediaType | "All">(
@@ -139,6 +152,7 @@ export function AppBody() {
   const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [journalDraft, setJournalDraft] = useState("");
   const [databaseError, setDatabaseError] = useState("");
+  const updates = useAppUpdates({ libraryReady: ready && !databaseError });
   const [formError, setFormError] = useState("");
   const { width } = useWindowDimensions();
   const wide = width >= 720;
@@ -583,29 +597,19 @@ export function AppBody() {
           {settingsPage ? (
             <View style={styles.createListTopRow}>
               <Pressable
-                onPress={() =>
-                  setSettingsPage(
-                    settingsPage !== "settings" ? "settings" : null,
-                  )
-                }
+                onPress={() => setSettingsPage(backToTab ? null : "settings")}
                 style={styles.createListBack}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  settingsPage !== "settings"
-                    ? "Back to settings"
-                    : `Back to ${tabTitles[tab].toLowerCase()}`
+                  backToTab
+                    ? `Back to ${tabTitles[tab].toLowerCase()}`
+                    : "Back to settings"
                 }
               >
                 <Icon name="chevronLeft" size={22} color={palette.ink} />
               </Pressable>
               <Text style={styles.screenTitle}>
-                {settingsPage === "providers"
-                  ? "Provider Integrations"
-                  : settingsPage === "credits"
-                    ? "Credits"
-                    : settingsPage === "appearance"
-                      ? "Appearance"
-                      : "Settings"}
+                {settingsTitles[settingsPage]}
               </Text>
             </View>
           ) : (
@@ -690,6 +694,9 @@ export function AppBody() {
             />
           ) : tab === "library" ? (
             <LibraryScreen
+              updateVersion={updates.noticeVersion}
+              onOpenUpdate={() => setSettingsPage("libraryUpdate")}
+              onDismissUpdate={updates.dismiss}
               entries={shownEntries}
               totalCount={entries.length}
               hasAnyEntries={entries.length > 0}
@@ -791,8 +798,12 @@ export function AppBody() {
         <CreditsScreen />
       ) : settingsPage === "appearance" ? (
         <AppearanceScreen />
+      ) : settingsPage === "about" || settingsPage === "libraryUpdate" ? (
+        <AboutScreen updates={updates} />
       ) : settingsPage === "settings" ? (
         <SettingsScreen
+          installedVersion={updates.installedVersion}
+          onOpenAbout={() => setSettingsPage("about")}
           onOpenAppearance={() => setSettingsPage("appearance")}
           onOpenProviderIntegrations={() => setSettingsPage("providers")}
           onOpenCredits={() => setSettingsPage("credits")}
