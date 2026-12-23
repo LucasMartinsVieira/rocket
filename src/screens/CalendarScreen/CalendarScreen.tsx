@@ -17,7 +17,7 @@ import { useStyles } from "./styles";
 
 const agendaDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
-  month: "long",
+  month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
