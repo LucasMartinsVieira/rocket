@@ -179,7 +179,9 @@ export function CalendarScreen({
                   </View>
                   <View style={styles.itemText}>
                     <Text style={styles.itemTitle}>{item.entry.title}</Text>
-                    <Text style={styles.metadata}>{item.entry.type}</Text>
+                    <Text style={styles.metadata}>
+                      {item.entry.type} · {item.plan.time ?? "Anytime"}
+                    </Text>
                     {item.plan.label ? (
                       <Text style={styles.label}>{item.plan.label}</Text>
                     ) : null}

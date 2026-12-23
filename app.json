@@ -29,7 +29,8 @@
       "expo-status-bar",
       "expo-system-ui",
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      "@react-native-community/datetimepicker"
     ],
     "extra": {
       "eas": {

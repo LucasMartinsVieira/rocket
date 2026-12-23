@@ -81,9 +81,23 @@ export type CalendarPlan = {
   mediaId: string;
   day: string;
   label: string;
+  time: string | null;
+  reminder: boolean;
 };
 
 export const MAX_PLAN_LABEL_LENGTH = 120;
+
+export function isCalendarTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+export function comparePlans(a: CalendarPlan, b: CalendarPlan) {
+  return (
+    a.day.localeCompare(b.day) ||
+    (a.time ?? "24:00").localeCompare(b.time ?? "24:00") ||
+    a.id.localeCompare(b.id)
+  );
+}
 
 export function todayCalendarDate(now = new Date()): string {
   const year = String(now.getFullYear()).padStart(4, "0");

@@ -1,6 +1,7 @@
 import { BACKUP_VERSION, type LibraryBackup, validateBackup } from "../backup";
 import { getDatabase } from "../database";
-import type { CalendarPlan, CustomList, JournalEntry } from "../model";
+import type { CustomList, JournalEntry } from "../model";
+import { insertPlan, readPlans } from "./calendarPlanRepository";
 import { type EntryRow, toEntry } from "./entryRow";
 
 async function exportLibraryBackup(): Promise<LibraryBackup> {
@@ -20,9 +21,7 @@ async function exportLibraryBackup(): Promise<LibraryBackup> {
     const journals = await txn.getAllAsync<JournalEntry>(
       "SELECT id, media_id AS mediaId, body, created_at AS createdAt FROM journal_entries ORDER BY created_at DESC, rowid",
     );
-    const plans = await txn.getAllAsync<CalendarPlan>(
-      "SELECT id, media_id AS mediaId, day, label FROM calendar_plans ORDER BY day, id",
-    );
+    const plans = await readPlans(txn);
     const order = new Map<string, string[]>();
     for (const link of links) {
       const entryIds = order.get(link.list_id);
@@ -116,13 +115,7 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
       );
     }
     for (const plan of backup.plans) {
-      await txn.runAsync(
-        "INSERT INTO calendar_plans (id, media_id, day, label) VALUES (?, ?, ?, ?)",
-        plan.id,
-        plan.mediaId,
-        plan.day,
-        plan.label,
-      );
+      await insertPlan(txn, plan);
     }
     if (await txn.getFirstAsync("PRAGMA foreign_key_check")) {
       throw new Error("Restored library contains invalid references.");

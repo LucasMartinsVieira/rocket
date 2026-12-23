@@ -279,7 +279,7 @@ export function EntryDetails({
           >
             <View style={layoutStyles.fill}>
               <Text style={styles.detailCopy}>
-                {formatCalendarDate(plan.day)}
+                {formatCalendarDate(plan.day)} · {plan.time ?? "Anytime"}
               </Text>
               {plan.label ? (
                 <Text style={formStyles.helperText}>{plan.label}</Text>

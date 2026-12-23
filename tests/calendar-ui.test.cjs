@@ -127,10 +127,14 @@ test("a failed plan save retains the selected date and label for retry", async (
         MAX_PLAN_LABEL_LENGTH: 120,
       },
       "../CalendarGrid": { CalendarGrid: "CalendarGrid" },
+      "../TimeField": { TimeField: "TimeField" },
       "../Icon": { Icon: "Icon" },
     },
   );
   const elements = () => nodes(editor.render());
+  const timeField = () => elements().find((node) => node.type === "TimeField");
+  assert.equal(timeField().props.time, null);
+  timeField().props.onChange("19:30");
   assert.equal(
     elements().find((node) => node.type === "CalendarGrid").props.selected,
     "2026-12-18",
@@ -148,6 +152,7 @@ test("a failed plan save retains the selected date and label for retry", async (
   save();
   await new Promise(setImmediate);
   assert.match(text(editor.render()), /Could not save the plan/);
+  assert.equal(timeField().props.time, "19:30");
   assert.equal(
     elements().find((node) => node.type === "TextInput").props.value,
     "Read a chapter",
@@ -160,6 +165,8 @@ test("a failed plan save retains the selected date and label for retry", async (
   await new Promise(setImmediate);
   assert.deepEqual(savedDays, ["2026-12-19"]);
   assert.equal(submissions[1].label, "Read a chapter");
+  assert.equal(submissions[1].time, "19:30");
+  assert.equal(submissions[1].reminder, false);
 });
 
 test("the calendar picker searches saved titles, alternate titles, and creators", () => {

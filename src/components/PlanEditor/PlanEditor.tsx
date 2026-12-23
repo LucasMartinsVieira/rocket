@@ -24,6 +24,7 @@ import { Icon } from "../Icon";
 import { useActionStyles } from "../shared/actions.styles";
 import { useFormStyles } from "../shared/form.styles";
 import { useLayoutStyles } from "../shared/layout.styles";
+import { TimeField } from "../TimeField";
 import { useStyles } from "./styles";
 
 export type PlanChanges = {
@@ -57,6 +58,7 @@ export function PlanEditor({
   const [day, setDay] = useState(plan?.day ?? initialDay ?? today);
   const [month, setMonth] = useState(day.slice(0, 7));
   const [label, setLabel] = useState(plan?.label ?? "");
+  const [time, setTime] = useState(plan?.time ?? null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -72,7 +74,15 @@ export function PlanEditor({
     Keyboard.dismiss();
     try {
       if (remove) await onRemovePlan(remove.id);
-      else await onSavePlan({ id: plan?.id, mediaId, day, label });
+      else
+        await onSavePlan({
+          id: plan?.id,
+          mediaId,
+          day,
+          label,
+          time,
+          reminder: !!time && !!plan?.reminder,
+        });
       onClose(remove ? undefined : day);
     } catch {
       setError(
@@ -126,6 +136,13 @@ export function PlanEditor({
               onSelect={setDay}
             />
             <View style={styles.fields}>
+              <TimeField
+                label="Time (optional)"
+                time={time}
+                disabled={busy}
+                onChange={setTime}
+                onClear={() => setTime(null)}
+              />
               <Text style={formStyles.fieldLabel}>Label (optional)</Text>
               <TextInput
                 accessibilityLabel="Plan label"

@@ -29,6 +29,7 @@ import {
   CREATOR_ROLE,
   type CustomList,
   changeDraftType,
+  comparePlans,
   type EntryDraft,
   editionEntryFields,
   emptyDraft,
@@ -332,7 +333,7 @@ export function AppBody() {
     const saved = await calendarPlanRepository.save(draft);
     setPlans((current) =>
       [...current.filter((plan) => plan.id !== saved.id), saved].sort(
-        (a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id),
+        comparePlans,
       ),
     );
   };
