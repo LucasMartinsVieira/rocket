@@ -61,6 +61,7 @@ export function EntryDetails({
   onOpenLists,
   onAddJournal,
   plans,
+  onPlanningChange,
   onSavePlan,
   onRemovePlan,
   onRemove,
@@ -457,6 +458,7 @@ export function EntryDetails({
       </ScrollView>
       {editingPlan ? (
         <PlanEditor
+          onPlanningChange={onPlanningChange}
           title={detailEntry.title}
           mediaId={detailEntry.id}
           plan={editingPlan === "new" ? undefined : editingPlan}

@@ -23,6 +23,9 @@ const agendaDate = new Intl.DateTimeFormat(undefined, {
 });
 
 export function CalendarScreen({
+  initialDay,
+  notificationWarning,
+  onPlanningChange,
   plans,
   entries,
   onBack,
@@ -30,6 +33,8 @@ export function CalendarScreen({
   onSavePlan,
   onRemovePlan,
 }: PlanChanges & {
+  initialDay?: string;
+  notificationWarning?: string;
   plans: CalendarPlan[];
   entries: MediaEntry[];
   onBack: () => void;
@@ -40,8 +45,8 @@ export function CalendarScreen({
   const styles = useStyles();
   const actionStyles = useActionStyles();
   const today = todayCalendarDate();
-  const [selected, setSelected] = useState(today);
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [selected, setSelected] = useState(initialDay ?? today);
+  const [month, setMonth] = useState(selected.slice(0, 7));
   const [pickingTitle, setPickingTitle] = useState(false);
   const [editing, setEditing] = useState<{
     plan?: CalendarPlan;
@@ -130,6 +135,11 @@ export function CalendarScreen({
                   onMonthChange={(next) => select(`${next}-01`)}
                   onSelect={select}
                 />
+                {notificationWarning ? (
+                  <Text style={styles.warning} accessibilityLiveRegion="polite">
+                    {notificationWarning}
+                  </Text>
+                ) : null}
                 <View style={styles.agendaHeader}>
                   <Text
                     style={styles.heading}
@@ -202,6 +212,7 @@ export function CalendarScreen({
       )}
       {editing ? (
         <PlanEditor
+          onPlanningChange={onPlanningChange}
           title={editing.entry.title}
           mediaId={editing.entry.id}
           plan={editing.plan}

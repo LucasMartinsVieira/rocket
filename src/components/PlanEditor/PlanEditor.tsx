@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
@@ -28,6 +28,7 @@ import { TimeField } from "../TimeField";
 import { useStyles } from "./styles";
 
 export type PlanChanges = {
+  onPlanningChange?: (editing: boolean) => void;
   onSavePlan: (
     plan: Omit<CalendarPlan, "id"> & { id?: string },
   ) => Promise<void>;
@@ -41,6 +42,7 @@ export function PlanEditor({
   initialDay,
   onSavePlan,
   onRemovePlan,
+  onPlanningChange,
   onClose,
 }: PlanChanges & {
   title: string;
@@ -62,6 +64,10 @@ export function PlanEditor({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  useEffect(() => {
+    onPlanningChange?.(true);
+    return () => onPlanningChange?.(false);
+  }, [onPlanningChange]);
   const close = () => {
     if (!pending.current) onClose();
   };

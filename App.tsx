@@ -66,6 +66,7 @@ import { ProviderIntegrationsScreen } from "./src/screens/ProviderIntegrationsSc
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { usePalette } from "./src/themeContext";
 import { useAppUpdates } from "./src/useAppUpdates";
+import { useCalendarNotifications } from "./src/useCalendarNotifications";
 
 type Layout = "covers" | "table";
 type MainTab = "library" | "discovery" | "lists";
@@ -102,6 +103,11 @@ export function AppBody() {
   const actionStyles = useActionStyles();
   const [ready, setReady] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarStart, setCalendarStart] = useState<{
+    day: string;
+    key: number;
+  } | null>(null);
+  const [planning, setPlanning] = useState(false);
   const [plans, setPlans] = useState<CalendarPlan[]>([]);
   const [entries, setEntries] = useState<MediaEntry[]>([]);
   const [lists, setLists] = useState<CustomList[]>([]);
@@ -359,6 +365,30 @@ export function AppBody() {
       Alert.alert("Could not load journal", "Open the title again to retry.");
     });
   };
+
+  const notifications = useCalendarNotifications({
+    ready: ready && !databaseError,
+    plans,
+    entries,
+    canNavigate:
+      !editorVisible &&
+      !creatingList &&
+      !planning &&
+      settingsPage !== "backup" &&
+      settingsPage !== "providers",
+    onOpen: ({ day, mediaId }) => {
+      setSettingsPage(null);
+      setContextSelection(null);
+      setDeletingList(null);
+      setViewingListId(null);
+      setTab("library");
+      setDetailRoutes([]);
+      setCalendarStart((current) => ({ day, key: (current?.key ?? 0) + 1 }));
+      setCalendarOpen(true);
+      const entry = entries.find((item) => item.id === mediaId);
+      if (entry) openDetails(entry);
+    },
+  });
 
   const openRelated = (title: CatalogResult, onImport?: ImportTitle) => {
     const saved = findSavedRelatedTitle(title, entries);
@@ -813,9 +843,16 @@ export function AppBody() {
       ) : null}
       {calendarOpen ? (
         <CalendarScreen
+          key={calendarStart?.key}
+          initialDay={calendarStart?.day}
+          notificationWarning={notifications.warning}
+          onPlanningChange={setPlanning}
           plans={plans}
           entries={entries}
-          onBack={() => setCalendarOpen(false)}
+          onBack={() => {
+            setCalendarOpen(false);
+            setCalendarStart(null);
+          }}
           onOpenEntry={(entry) => void openDetails(entry)}
           onSavePlan={savePlan}
           onRemovePlan={removePlan}
@@ -918,6 +955,7 @@ export function AppBody() {
                                 : undefined
                       }
                       plans={plans.filter((plan) => plan.mediaId === entry.id)}
+                      onPlanningChange={setPlanning}
                       onSavePlan={savePlan}
                       onRemovePlan={removePlan}
                       onClose={popDetails}
@@ -943,6 +981,7 @@ export function AppBody() {
                       onOpenLists={() => {
                         setDetailRoutes([]);
                         setCalendarOpen(false);
+                        setCalendarStart(null);
                         setEditorVisible(false);
                         setCreatingList(false);
                         setViewingListId(null);

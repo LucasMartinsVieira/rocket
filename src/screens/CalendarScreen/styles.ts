@@ -21,6 +21,12 @@ export const useStyles = createThemedStyles((palette) => ({
     fontWeight: FONT_WEIGHTS.semibold,
   },
   body: { paddingTop: SPACING.md, paddingBottom: SPACING.xl },
+  warning: {
+    color: palette.error,
+    fontSize: FONT_SIZES.small,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+  },
   agendaHeader: {
     flexDirection: "row",
     flexWrap: "wrap",
