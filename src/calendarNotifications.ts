@@ -100,12 +100,21 @@ export function calendarAlerts(
   plans: CalendarPlan[],
   entries: MediaEntry[],
   now: number,
+  summaryTime?: string,
 ): CalendarAlert[] {
   const titles = new Map(entries.map((entry) => [entry.id, entry.title]));
   const alerts: CalendarAlert[] = [];
+  const days = new Map<string, string[]>();
   for (const { id, day, time, mediaId, reminder, label } of plans) {
     const title = titles.get(mediaId);
-    if (!title || !time || !reminder) continue;
+    if (!title) continue;
+    if (summaryTime) {
+      // Plans arrive in agenda order, including untimed plans at the end.
+      const lines = days.get(day) ?? [];
+      lines.push(`${time ?? "Anytime"} · ${title}`);
+      days.set(day, lines);
+    }
+    if (!time || !reminder) continue;
     const at = planTimestamp(day, time);
     if (at <= now) continue;
     alerts.push({
@@ -117,14 +126,34 @@ export function calendarAlerts(
       body: `${label ? `${label} · ` : ""}Planned for ${time}`,
     });
   }
+  if (summaryTime) {
+    for (const [day, lines] of days) {
+      const at = planTimestamp(day, summaryTime);
+      if (at <= now) continue;
+      const visible = lines.slice(0, 3);
+      if (lines.length > 3) visible.push(`+${lines.length - 3} more`);
+      alerts.push({
+        identifier: `${prefix}summary.${day}`,
+        day,
+        at,
+        title: `${lines.length} ${lines.length === 1 ? "plan" : "plans"} for today`,
+        body: visible.join("\n"),
+      });
+    }
+  }
   return alerts.sort((a, b) => a.at - b.at);
 }
 
-async function reconcile(plans: CalendarPlan[], entries: MediaEntry[]) {
-  const alerts = calendarAlerts(plans, entries, Date.now());
+async function reconcile(
+  plans: CalendarPlan[],
+  entries: MediaEntry[],
+  summaryTime?: string,
+) {
+  const alerts = calendarAlerts(plans, entries, Date.now(), summaryTime);
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const permitted =
-    !alerts.length || authorized(await Notifications.getPermissionsAsync());
+    (!summaryTime && !alerts.length) ||
+    authorized(await Notifications.getPermissionsAsync());
   const limit = Platform.OS === "ios" ? 64 : 450;
   const wanted = new Map(
     (permitted ? alerts.slice(0, limit) : []).map((item) => [
@@ -187,8 +216,9 @@ let queue = Promise.resolve();
 export function syncCalendarNotifications(
   plans: CalendarPlan[],
   entries: MediaEntry[],
+  summaryTime?: string,
 ) {
-  const result = queue.then(() => reconcile(plans, entries));
+  const result = queue.then(() => reconcile(plans, entries, summaryTime));
   queue = result.then(
     () => {},
     () => {},

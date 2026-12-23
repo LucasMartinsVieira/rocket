@@ -1,6 +1,7 @@
 import {
   ArchiveRestore,
   ArrowLeft,
+  Bell,
   BookImage,
   Bookmark,
   BookOpen,
@@ -67,6 +68,7 @@ import type { ComponentType } from "react";
 import type { MediaType } from "../../model";
 
 const icons = {
+  bell: Bell,
   book: BookOpen,
   bookImage: BookImage,
   check: Check,

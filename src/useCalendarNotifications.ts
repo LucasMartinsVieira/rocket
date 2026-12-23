@@ -7,6 +7,10 @@ import {
   syncCalendarNotifications,
 } from "./calendarNotifications";
 import type { CalendarPlan, MediaEntry } from "./model";
+import {
+  type DailySummary,
+  notificationRepository,
+} from "./repositories/notificationRepository";
 
 export function useCalendarNotifications({
   ready,
@@ -22,6 +26,40 @@ export function useCalendarNotifications({
   onOpen: (target: CalendarTarget) => void;
 }) {
   const [warning, setWarning] = useState("");
+  const [summary, setSummary] = useState<DailySummary | null>(null);
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!ready || summary || error) return;
+    let active = true;
+    notificationRepository.load().then(
+      (saved) => {
+        if (active) setSummary(saved);
+      },
+      () => {
+        if (active) setError("Could not load notification settings.");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [ready, summary, error]);
+  const save = async (next: DailySummary) => {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await notificationRepository.save(next);
+      setSummary(next);
+    } catch {
+      setError("Could not save notification settings. Try again.");
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
   const response = Notifications.useLastNotificationResponse();
   const handled = useRef<Notifications.NotificationResponse | null>(null);
   const open = useEffectEvent(onOpen);
@@ -40,10 +78,14 @@ export function useCalendarNotifications({
   }, [ready, canNavigate, response]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !summary) return;
     let active = true;
     const update = async () => {
-      const message = await syncCalendarNotifications(plans, entries).catch(
+      const message = await syncCalendarNotifications(
+        plans,
+        entries,
+        summary.enabled ? summary.time : undefined,
+      ).catch(
         () =>
           "Could not update calendar notifications. Reopen Rocket to retry.",
       );
@@ -57,6 +99,13 @@ export function useCalendarNotifications({
       active = false;
       subscription.remove();
     };
-  }, [ready, plans, entries]);
-  return { warning };
+  }, [ready, plans, entries, summary]);
+  return {
+    warning,
+    summary,
+    saving,
+    error,
+    save,
+    retry: () => setError(""),
+  };
 }

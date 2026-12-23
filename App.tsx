@@ -62,6 +62,7 @@ import { EntryDetails, EntryFormModal } from "./src/screens/EntryModals";
 import { LibraryScreen, LibrarySkeleton } from "./src/screens/LibraryScreen";
 import { ListsScreen } from "./src/screens/ListsScreen";
 import { ListViewScreen } from "./src/screens/ListViewScreen";
+import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { ProviderIntegrationsScreen } from "./src/screens/ProviderIntegrationsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { usePalette } from "./src/themeContext";
@@ -87,6 +88,7 @@ const tabTitles: Record<MainTab, string> = {
 const settingsTitles = {
   settings: "Settings",
   appearance: "Appearance",
+  notifications: "Notifications",
   providers: "Provider Integrations",
   credits: "Credits",
   about: "About",
@@ -827,6 +829,8 @@ export function AppBody() {
         <ProviderIntegrationsScreen />
       ) : settingsPage === "credits" ? (
         <CreditsScreen />
+      ) : settingsPage === "notifications" ? (
+        <NotificationsScreen {...notifications} />
       ) : settingsPage === "appearance" ? (
         <AppearanceScreen />
       ) : settingsPage === "about" || settingsPage === "libraryUpdate" ? (
@@ -836,6 +840,7 @@ export function AppBody() {
           installedVersion={updates.installedVersion}
           onOpenAbout={() => setSettingsPage("about")}
           onOpenAppearance={() => setSettingsPage("appearance")}
+          onOpenNotifications={() => setSettingsPage("notifications")}
           onOpenProviderIntegrations={() => setSettingsPage("providers")}
           onOpenCredits={() => setSettingsPage("credits")}
           onOpenBackup={() => setSettingsPage("backup")}
@@ -845,7 +850,7 @@ export function AppBody() {
         <CalendarScreen
           key={calendarStart?.key}
           initialDay={calendarStart?.day}
-          notificationWarning={notifications.warning}
+          notificationWarning={notifications.warning || notifications.error}
           onPlanningChange={setPlanning}
           plans={plans}
           entries={entries}

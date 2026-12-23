@@ -116,3 +116,57 @@ test("a failed schedule can be retried without blocking later changes", async ()
   await api.syncCalendarNotifications([plan], entries);
   assert.equal(api.pending.size, 1);
 });
+
+test("summaries group only planned days, skip past times, and update independently of alerts", async () => {
+  const api = setup();
+  const anytime = { ...plan, id: "2", time: null, reminder: false };
+  const plans = [plan, anytime, { ...anytime, id: "3", day: "2099-12-25" }];
+  const afterNine = new Date(2099, 11, 23, 9, 1).getTime();
+  const alerts = api.calendarAlerts(plans, entries, afterNine, "09:00");
+  assert.equal(alerts.length, 2);
+  assert.equal(alerts[0].mediaId, "a");
+  assert.equal(alerts[1].title, "1 plan for today");
+  assert.equal(alerts[1].day, "2099-12-25");
+  await api.syncCalendarNotifications(plans, entries, "09:00");
+  assert.equal(api.pending.size, 3);
+  const [summary] = api.pending.values();
+  assert.equal(summary.content.title, "2 plans for today");
+  assert.equal(summary.content.body, "20:30 · Movie\nAnytime · Movie");
+  assert.equal(api.calendarTarget(summary).day, plan.day);
+  assert.equal(api.calendarTarget(summary).mediaId, undefined);
+  await api.syncCalendarNotifications([plan], entries, "10:00");
+  assert.equal(api.pending.size, 2);
+  const changed = api.pending.get(summary.identifier);
+  assert.equal(changed.trigger.date, new Date(2099, 11, 23, 10).getTime());
+  assert.equal(changed.content.title, "1 plan for today");
+  await api.syncCalendarNotifications([plan], entries);
+  assert.equal(api.pending.size, 1);
+  assert.equal(api.pending.has(summary.identifier), false);
+  await api.syncCalendarNotifications([], entries, "09:00");
+  assert.equal(api.pending.size, 0);
+});
+
+test("summary settings default to off and persist the chosen time when disabled", async () => {
+  const values = new Map();
+  const { notificationRepository: repo } = load(
+    "repositories/notificationRepository.ts",
+    {
+      "../model": model,
+      "expo-sqlite/kv-store": {
+        __esModule: true,
+        default: {
+          getItem: async (key) => values.get(key) ?? null,
+          setItem: async (key, value) => values.set(key, value),
+        },
+      },
+    },
+  );
+  assert.deepEqual(
+    { ...(await repo.load()) },
+    { enabled: false, time: "09:00" },
+  );
+  for (const enabled of [true, false]) {
+    await repo.save({ enabled, time: "07:15" });
+    assert.deepEqual({ ...(await repo.load()) }, { enabled, time: "07:15" });
+  }
+});

@@ -9,6 +9,7 @@ type Props = {
   onOpenAbout: () => void;
   installedVersion: string | null;
   onOpenAppearance: () => void;
+  onOpenNotifications: () => void;
   onOpenProviderIntegrations: () => void;
   onOpenCredits: () => void;
   onOpenBackup: () => void;
@@ -18,6 +19,7 @@ export function SettingsScreen({
   onOpenAbout,
   installedVersion,
   onOpenAppearance,
+  onOpenNotifications,
   onOpenProviderIntegrations,
   onOpenCredits,
   onOpenBackup,
@@ -40,6 +42,23 @@ export function SettingsScreen({
         <View style={styles.settingsLinkCopy}>
           <Text style={styles.settingsLinkTitle}>Appearance</Text>
           <Text style={styles.settingsLinkSubtitle}>{appearanceLabel}</Text>
+        </View>
+        <Icon name="chevronRight" size={20} color={palette.faint} />
+      </Pressable>
+      <Pressable
+        onPress={onOpenNotifications}
+        style={styles.settingsLink}
+        accessibilityRole="button"
+        accessibilityLabel="Notifications"
+      >
+        <View style={styles.settingsLinkIcon}>
+          <Icon name="bell" size={21} color={palette.violetText} />
+        </View>
+        <View style={styles.settingsLinkCopy}>
+          <Text style={styles.settingsLinkTitle}>Notifications</Text>
+          <Text style={styles.settingsLinkSubtitle}>
+            Calendar summaries and reminders
+          </Text>
         </View>
         <Icon name="chevronRight" size={20} color={palette.faint} />
       </Pressable>

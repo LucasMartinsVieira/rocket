@@ -259,6 +259,7 @@ test("related navigation keeps the source mounted and only fills a draft on expl
       "./src/screens/ListViewScreen": {},
       "./src/screens/ProviderIntegrationsScreen": {},
       "./src/screens/SettingsScreen": {},
+      "./src/screens/NotificationsScreen": {},
     },
   );
   const all = (type) => nodes(ui.render()).filter((node) => node.type === type);
