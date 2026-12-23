@@ -2,7 +2,7 @@ import DateTimePicker, {
   DateTimePickerAndroid,
 } from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Keyboard, Platform, Pressable, Text, View } from "react-native";
+import { Alert, Keyboard, Platform, Pressable, Text, View } from "react-native";
 import { usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
 import { useActionStyles } from "../shared/actions.styles";
@@ -39,6 +39,8 @@ export function TimeField({
         mode: "time",
         value,
         onValueChange: (_, next) => onChange(clockTime(next)),
+        onError: () =>
+          Alert.alert("Could not open the time picker", "Please try again."),
       });
     } else {
       setDraft(value);

@@ -24,6 +24,12 @@ Rocket is an offline-first Android media library built with React Native and Exp
 - **Lists have a fixed media type.** SQLite triggers enforce compatible membership. A title's type can change after its incompatible memberships are removed. Retained memberships keep their order; new memberships append.
 - **Schema changes must preserve existing user data.** Update the migration and row mapping as needed, and check whether the change affects backup export or older backup imports. Test upgrades from an existing database, not only creation of an empty one.
 
+## Calendar
+
+The [plan repository](src/repositories/calendarPlanRepository.ts) stores a local day, optional time, label, and reminder flag per plan. The [notification repository](src/repositories/notificationRepository.ts) keeps the daily summary preference on the device. [Calendar notifications](src/calendarNotifications.ts) are one-time local requests derived from saved plans and titles. The [notification hook](src/useCalendarNotifications.ts) refreshes them after library and preference changes and whenever Rocket returns to the foreground. It waits for the library to load and for active editors to close before handling a notification tap.
+
+Rocket schedules up to the next 450 notifications on Android or 64 on iOS and warns when more are pending. After a time zone change, reopen Rocket to refresh scheduled times. Android may delay delivery to save battery.
+
 ## Appearance
 
 The app root loads the device’s appearance preference from the SQLite key-value store before rendering the library. It provides the resolved palette to screens and modals without changing their component identity. The Follow device option resolves against the OS color scheme. Library JSON backups contain library data and leave the device’s appearance preference in place.

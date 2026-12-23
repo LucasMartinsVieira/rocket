@@ -102,6 +102,11 @@ export const useStyles = createThemedStyles((palette) => ({
     fontSize: FONT_SIZES.body,
     fontWeight: FONT_WEIGHTS.medium,
   },
-  metadata: { color: palette.muted, fontSize: FONT_SIZES.small },
+  planInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.compact,
+  },
+  metadata: { flexShrink: 1, color: palette.muted, fontSize: FONT_SIZES.small },
   label: { color: palette.faint, fontSize: FONT_SIZES.small },
 }));

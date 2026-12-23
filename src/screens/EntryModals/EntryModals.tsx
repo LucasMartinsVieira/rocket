@@ -35,6 +35,7 @@ import {
   editionEntryFields,
   formatCalendarDate,
   formatDuration,
+  hasUpcomingReminder,
   type JournalEntry,
   MEDIA_TYPES,
   type MediaEntry,
@@ -281,6 +282,7 @@ export function EntryDetails({
             <View style={layoutStyles.fill}>
               <Text style={styles.detailCopy}>
                 {formatCalendarDate(plan.day)} · {plan.time ?? "Anytime"}
+                {hasUpcomingReminder(plan) ? " · Reminder on" : ""}
               </Text>
               {plan.label ? (
                 <Text style={formStyles.helperText}>{plan.label}</Text>

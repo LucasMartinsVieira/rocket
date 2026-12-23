@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { mount, nodes, text } = require("./helpers/native-ui.cjs");
+const { load } = require("./helpers/catalog-module.cjs");
+const model = load("model.ts");
 
 test("calendar navigation updates the agenda and agenda rows open their linked title", () => {
   const entry = { id: "book", type: "Book", title: "A book" };
@@ -32,7 +34,7 @@ test("calendar navigation updates the agenda and agenda rows open their linked t
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
       "../../components/PlanEditor": { PlanEditor: "PlanEditor" },
-      "../../model": { todayCalendarDate: () => "2026-11-25" },
+      "../../model": { ...model, todayCalendarDate: () => "2026-11-25" },
       "./PlanTitlePicker": { PlanTitlePicker: "PlanTitlePicker" },
     },
   );
@@ -122,12 +124,14 @@ test("a failed plan save retains the selected date and label for retry", async (
         Keyboard: { dismiss() {} },
       },
       "../../model": {
+        ...model,
         formatCalendarDate: (date) => date,
         todayCalendarDate: () => "2026-12-14",
         MAX_PLAN_LABEL_LENGTH: 120,
       },
       "../CalendarGrid": { CalendarGrid: "CalendarGrid" },
       "../TimeField": { TimeField: "TimeField" },
+      "../NotificationSwitch": { NotificationSwitch: "NotificationSwitch" },
       "../Icon": { Icon: "Icon" },
     },
   );
@@ -167,6 +171,128 @@ test("a failed plan save retains the selected date and label for retry", async (
   assert.equal(submissions[1].label, "Read a chapter");
   assert.equal(submissions[1].time, "19:30");
   assert.equal(submissions[1].reminder, false);
+});
+
+test("choosing a future time allows a reminder, clearing the time removes it", async () => {
+  const saved = [];
+  const editor = mount(
+    "components/PlanEditor/PlanEditor.tsx",
+    "PlanEditor",
+    {
+      title: "Movie",
+      mediaId: "a",
+      initialDay: "2099-12-23",
+      onSavePlan: async (draft) => saved.push(draft),
+      onClose() {},
+    },
+    {
+      "../../model": model,
+      "../CalendarGrid": { CalendarGrid: "CalendarGrid" },
+      "../TimeField": { TimeField: "TimeField" },
+      "../NotificationSwitch": { NotificationSwitch: "NotificationSwitch" },
+      "../Icon": { Icon: "Icon" },
+    },
+    {
+      Platform: { OS: "android" },
+      KeyboardAvoidingView: "KeyboardAvoidingView",
+    },
+  );
+  const field = (name) =>
+    nodes(editor.render()).find((node) => node.type === name)?.props;
+  const save = async () => {
+    nodes(editor.render())
+      .find((node) => node.type === "Pressable" && text(node) === "Save plan")
+      .props.onPress();
+    await new Promise(setImmediate);
+  };
+  assert.equal(field("NotificationSwitch"), undefined);
+  field("TimeField").onChange("20:30");
+  assert.equal(field("NotificationSwitch").enabled, false);
+  field("NotificationSwitch").onChange(true);
+  field("TimeField").onChange("21:00");
+  assert.equal(field("NotificationSwitch").label, "Remind me at 21:00");
+  await save();
+  assert.equal(saved[0].reminder, true);
+  assert.equal(saved[0].time, "21:00");
+  field("TimeField").onClear();
+  assert.equal(field("NotificationSwitch"), undefined);
+  await save();
+  assert.equal(saved[1].time, null);
+  assert.equal(saved[1].reminder, false);
+  field("TimeField").onChange("20:30");
+  assert.equal(field("NotificationSwitch").enabled, false);
+  field("CalendarGrid").onSelect("2001-01-01");
+  assert.equal(field("NotificationSwitch").disabled, true);
+});
+
+test("the Android time picker saves a padded local time and supports clearing", () => {
+  let picker;
+  const values = [];
+  const field = mount(
+    "components/TimeField/TimeField.tsx",
+    "TimeField",
+    {
+      label: "Time",
+      time: null,
+      onChange: (time) => values.push(time),
+      onClear: () => values.push(null),
+    },
+    {
+      "@react-native-community/datetimepicker": {
+        DateTimePickerAndroid: {
+          open: (options) => {
+            picker = options;
+          },
+        },
+      },
+      "../Icon": { Icon: "Icon" },
+    },
+    { Platform: { OS: "android" } },
+  );
+  const button = (label) =>
+    nodes(field.render()).find(
+      (node) => node.props.accessibilityLabel === label,
+    );
+  button("Time, Anytime").props.onPress();
+  assert.equal(picker.mode, "time");
+  picker.onValueChange({}, new Date(2026, 11, 23, 0, 5));
+  assert.deepEqual(values, ["00:05"]);
+  field.render({ time: values[0] });
+  button("Clear time").props.onPress();
+  assert.deepEqual(values, ["00:05", null]);
+});
+
+test("reminder switches request permission only when turning on", async () => {
+  let allowed = false;
+  let requests = 0;
+  const changes = [];
+  const field = mount(
+    "components/NotificationSwitch/NotificationSwitch.tsx",
+    "NotificationSwitch",
+    {
+      label: "Daily summary",
+      enabled: false,
+      onChange: (change) => changes.push(change),
+    },
+    {
+      "../../calendarNotifications": {
+        requestCalendarPermission: async () => {
+          requests++;
+          return allowed;
+        },
+      },
+    },
+    { Switch: "Switch" },
+  );
+  field.render().props.onPress();
+  await new Promise(setImmediate);
+  assert.deepEqual(changes, []);
+  allowed = true;
+  field.render().props.onPress();
+  await new Promise(setImmediate);
+  field.render({ enabled: true }).props.onPress();
+  assert.deepEqual(changes, [true, false]);
+  assert.equal(requests, 2);
 });
 
 test("the calendar picker searches saved titles, alternate titles, and creators", () => {

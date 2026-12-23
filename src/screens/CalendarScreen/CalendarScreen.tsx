@@ -8,6 +8,7 @@ import { useActionStyles } from "../../components/shared/actions.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
 import {
   type CalendarPlan,
+  hasUpcomingReminder,
   type MediaEntry,
   todayCalendarDate,
 } from "../../model";
@@ -189,9 +190,19 @@ export function CalendarScreen({
                   </View>
                   <View style={styles.itemText}>
                     <Text style={styles.itemTitle}>{item.entry.title}</Text>
-                    <Text style={styles.metadata}>
-                      {item.entry.type} · {item.plan.time ?? "Anytime"}
-                    </Text>
+                    <View style={styles.planInfo}>
+                      <Text style={styles.metadata}>
+                        {item.entry.type} · {item.plan.time ?? "Anytime"}
+                      </Text>
+                      {hasUpcomingReminder(item.plan) ? (
+                        <Icon
+                          name="bell"
+                          size={15}
+                          color={palette.violetText}
+                          accessibilityLabel="Reminder on"
+                        />
+                      ) : null}
+                    </View>
                     {item.plan.label ? (
                       <Text style={styles.label}>{item.plan.label}</Text>
                     ) : null}
@@ -199,7 +210,7 @@ export function CalendarScreen({
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit plan for ${item.entry.title}${item.plan.label ? `, ${item.plan.label}` : ""}`}
+                  accessibilityLabel={`Edit plan for ${item.entry.title}, ${item.plan.time ?? "Anytime"}${item.plan.label ? `, ${item.plan.label}` : ""}`}
                   onPress={() => setEditing(item)}
                   style={actionStyles.quietAction}
                 >

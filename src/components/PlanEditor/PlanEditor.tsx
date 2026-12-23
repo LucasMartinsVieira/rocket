@@ -15,12 +15,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   type CalendarPlan,
   formatCalendarDate,
+  hasUpcomingReminder,
   MAX_PLAN_LABEL_LENGTH,
+  planTimestamp,
   todayCalendarDate,
 } from "../../model";
 import { usePalette } from "../../themeContext";
 import { CalendarGrid } from "../CalendarGrid";
 import { Icon } from "../Icon";
+import { NotificationSwitch } from "../NotificationSwitch";
 import { useActionStyles } from "../shared/actions.styles";
 import { useFormStyles } from "../shared/form.styles";
 import { useLayoutStyles } from "../shared/layout.styles";
@@ -61,6 +64,10 @@ export function PlanEditor({
   const [month, setMonth] = useState(day.slice(0, 7));
   const [label, setLabel] = useState(plan?.label ?? "");
   const [time, setTime] = useState(plan?.time ?? null);
+  const [reminder, setReminder] = useState(
+    plan ? hasUpcomingReminder(plan) : false,
+  );
+  const future = time !== null && planTimestamp(day, time) > Date.now();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -87,7 +94,8 @@ export function PlanEditor({
           day,
           label,
           time,
-          reminder: !!time && !!plan?.reminder,
+          reminder:
+            reminder && time !== null && planTimestamp(day, time) > Date.now(),
         });
       onClose(remove ? undefined : day);
     } catch {
@@ -147,8 +155,24 @@ export function PlanEditor({
                 time={time}
                 disabled={busy}
                 onChange={setTime}
-                onClear={() => setTime(null)}
+                onClear={() => {
+                  setTime(null);
+                  setReminder(false);
+                }}
               />
+              {time ? (
+                <NotificationSwitch
+                  label={`Remind me at ${time}`}
+                  description={
+                    future
+                      ? undefined
+                      : "Choose a future date and time for a reminder."
+                  }
+                  enabled={future && reminder}
+                  disabled={busy || !future}
+                  onChange={setReminder}
+                />
+              ) : null}
               <Text style={formStyles.fieldLabel}>Label (optional)</Text>
               <TextInput
                 accessibilityLabel="Plan label"

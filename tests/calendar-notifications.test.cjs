@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { load } = require("./helpers/catalog-module.cjs");
+const { mount } = require("./helpers/native-ui.cjs");
 const model = load("model.ts");
 
 const entries = [{ id: "a", title: "Movie" }];
@@ -17,7 +18,8 @@ function setup(granted = true) {
   const pending = new Map();
   const calls = [];
   const notifications = {
-    AndroidImportance: { DEFAULT: 5 },
+    AndroidImportance: { DEFAULT: 5, NONE: 0 },
+    getNotificationChannelAsync: async () => ({ importance: 5 }),
     AndroidNotificationVisibility: { PRIVATE: 0 },
     IosAuthorizationStatus: { PROVISIONAL: 3 },
     SchedulableTriggerInputTypes: { DATE: "date" },
@@ -79,6 +81,56 @@ test("only explicit, future timed reminders schedule in local time", async () =>
   assert.equal(calendarTarget({ ...request, identifier: "other" }), null);
 });
 
+test("notification taps wait for library and editors, then navigate once", async () => {
+  const api = setup();
+  await api.syncCalendarNotifications([plan], entries, "09:00");
+  const [summary, reminder] = api.pending.values();
+  let response = {
+    notification: { request: reminder },
+    actionIdentifier: "open",
+  };
+  let cleared = 0;
+  const opened = [];
+  const hook = mount(
+    "useCalendarNotifications.ts",
+    "useCalendarNotifications",
+    {
+      ready: false,
+      canNavigate: true,
+      plans: [plan],
+      entries,
+      onOpen: (target) => opened.push(target),
+    },
+    {
+      "expo-notifications": {
+        DEFAULT_ACTION_IDENTIFIER: "open",
+        useLastNotificationResponse: () => response,
+        clearLastNotificationResponse: () => cleared++,
+      },
+      "./calendarNotifications": api,
+      "./repositories/notificationRepository": {
+        notificationRepository: {
+          load: async () => ({ enabled: false, time: "09:00" }),
+        },
+      },
+    },
+    { AppState: { addEventListener: () => ({ remove() {} }) } },
+  );
+  hook.render();
+  hook.render({ ready: true, canNavigate: false });
+  assert.equal(opened.length, 0);
+  hook.render({ canNavigate: true });
+  hook.render();
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].mediaId, plan.mediaId);
+  response = { ...response, notification: { request: summary } };
+  hook.render();
+  assert.equal(opened[1].day, plan.day);
+  assert.equal(opened[1].mediaId, undefined);
+  assert.equal(cleared, 2);
+  hook.unmount();
+});
+
 test("edits replace pending alerts, removal cancels only calendar alerts", async () => {
   const { syncCalendarNotifications: sync, pending } = setup();
   pending.set("other", { identifier: "other" });
@@ -115,6 +167,16 @@ test("a failed schedule can be retried without blocking later changes", async ()
   api.notifications.scheduleNotificationAsync = schedule;
   await api.syncCalendarNotifications([plan], entries);
   assert.equal(api.pending.size, 1);
+});
+
+test("a blocked Android calendar channel overrides app permission", async () => {
+  const api = setup();
+  api.notifications.getNotificationChannelAsync = async () => ({
+    importance: 0,
+  });
+  assert.equal(await api.requestCalendarPermission(), false);
+  assert.match(await api.syncCalendarNotifications([plan], entries), /blocked/);
+  assert.equal(api.pending.size, 0);
 });
 
 test("summaries group only planned days, skip past times, and update independently of alerts", async () => {

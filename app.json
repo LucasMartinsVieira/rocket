@@ -34,6 +34,7 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/android-icon-monochrome.png",
           "enableRemoteNotifications": false
         }
       ]

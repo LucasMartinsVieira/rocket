@@ -1,6 +1,11 @@
 import * as Notifications from "expo-notifications";
 import { Alert, Linking, Platform } from "react-native";
-import { type CalendarPlan, isCalendarDate, type MediaEntry } from "./model";
+import {
+  type CalendarPlan,
+  isCalendarDate,
+  type MediaEntry,
+  planTimestamp,
+} from "./model";
 
 const channelId = "calendar";
 const prefix = "rocket.calendar.";
@@ -30,6 +35,12 @@ function authorized(permission: Notifications.NotificationPermissionsStatus) {
   );
 }
 
+async function calendarChannelEnabled() {
+  if (Platform.OS !== "android") return true;
+  const channel = await Notifications.getNotificationChannelAsync(channelId);
+  return channel?.importance !== Notifications.AndroidImportance.NONE;
+}
+
 export async function requestCalendarPermission() {
   try {
     await ensureChannel();
@@ -37,7 +48,7 @@ export async function requestCalendarPermission() {
     if (!authorized(permission) && permission.canAskAgain) {
       permission = await Notifications.requestPermissionsAsync();
     }
-    if (authorized(permission)) return true;
+    if (authorized(permission) && (await calendarChannelEnabled())) return true;
     Alert.alert(
       "Notifications are off",
       "Allow notifications in your device settings to receive calendar reminders. You can still save plans.",
@@ -85,16 +96,6 @@ type CalendarAlert = CalendarTarget & {
   title: string;
   body: string;
 };
-
-// Calendar dates and times are local wall-clock values, including across DST.
-export function planTimestamp(day: string, time: string) {
-  const [year, month, date] = day.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-  const local = new Date(0);
-  local.setFullYear(year, month - 1, date);
-  local.setHours(hour, minute, 0, 0);
-  return local.getTime();
-}
 
 export function calendarAlerts(
   plans: CalendarPlan[],
@@ -153,7 +154,8 @@ async function reconcile(
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const permitted =
     (!summaryTime && !alerts.length) ||
-    authorized(await Notifications.getPermissionsAsync());
+    (authorized(await Notifications.getPermissionsAsync()) &&
+      (await calendarChannelEnabled()));
   const limit = Platform.OS === "ios" ? 64 : 450;
   const wanted = new Map(
     (permitted ? alerts.slice(0, limit) : []).map((item) => [
@@ -205,7 +207,7 @@ async function reconcile(
   }
   if (failed) throw new Error("Could not update calendar notifications.");
   if (!permitted)
-    return "Notifications are blocked. Allow Rocket notifications in device settings.";
+    return "Notifications are blocked. Allow calendar notifications for Rocket in device settings.";
   if (alerts.length > limit)
     return `Only the next ${limit} notifications are scheduled. Open Rocket to schedule more as they arrive.`;
   return "";
