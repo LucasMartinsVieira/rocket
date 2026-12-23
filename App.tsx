@@ -131,7 +131,7 @@ export function AppBody() {
   const backToTab =
     settingsPage === "settings" || settingsPage === "libraryUpdate";
   useEffect(() => {
-    if (!settingsPage || settingsPage === "backup") return;
+    if (!settingsPage || settingsPage === "backup" || calendarOpen) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
@@ -140,7 +140,7 @@ export function AppBody() {
       },
     );
     return () => subscription.remove();
-  }, [settingsPage, backToTab]);
+  }, [settingsPage, backToTab, calendarOpen]);
   const [layout, setLayout] = useState<Layout>("covers");
   const [typeFilter, setTypeFilter] = useState<MediaType | "All">("All");
   const [listTypeFilter, setListTypeFilter] = useState<MediaType | "All">(
@@ -830,7 +830,12 @@ export function AppBody() {
       ) : settingsPage === "credits" ? (
         <CreditsScreen />
       ) : settingsPage === "notifications" ? (
-        <NotificationsScreen {...notifications} />
+        !calendarOpen && (
+          <NotificationsScreen
+            {...notifications}
+            onOpenCalendar={() => setCalendarOpen(true)}
+          />
+        )
       ) : settingsPage === "appearance" ? (
         <AppearanceScreen />
       ) : settingsPage === "about" || settingsPage === "libraryUpdate" ? (
@@ -850,6 +855,11 @@ export function AppBody() {
         <CalendarScreen
           key={calendarStart?.key}
           initialDay={calendarStart?.day}
+          backLabel={
+            settingsPage === "notifications"
+              ? "Back to notifications"
+              : undefined
+          }
           notificationWarning={notifications.warning || notifications.error}
           onPlanningChange={setPlanning}
           plans={plans}
@@ -985,6 +995,7 @@ export function AppBody() {
                       }
                       onOpenLists={() => {
                         setDetailRoutes([]);
+                        setSettingsPage(null);
                         setCalendarOpen(false);
                         setCalendarStart(null);
                         setEditorVisible(false);

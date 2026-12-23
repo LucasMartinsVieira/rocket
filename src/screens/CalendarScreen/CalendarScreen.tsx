@@ -25,6 +25,7 @@ const agendaDate = new Intl.DateTimeFormat(undefined, {
 
 export function CalendarScreen({
   initialDay,
+  backLabel = "Back to library",
   notificationWarning,
   onPlanningChange,
   plans,
@@ -35,6 +36,7 @@ export function CalendarScreen({
   onRemovePlan,
 }: PlanChanges & {
   initialDay?: string;
+  backLabel?: string;
   notificationWarning?: string;
   plans: CalendarPlan[];
   entries: MediaEntry[];
@@ -105,7 +107,7 @@ export function CalendarScreen({
           <View style={styles.header}>
             <Pressable
               onPress={onBack}
-              accessibilityLabel="Back to library"
+              accessibilityLabel={backLabel}
               accessibilityRole="button"
               style={actionStyles.quietAction}
             >

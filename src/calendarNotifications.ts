@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from "expo";
 import * as Notifications from "expo-notifications";
 import { Alert, Linking, Platform } from "react-native";
 import {
@@ -7,7 +8,14 @@ import {
   planTimestamp,
 } from "./model";
 
-const channelId = "calendar";
+// Expo Go 58 can throw on both Android channel APIs (expo/expo#53907).
+// Omit the channel when scheduling there so Expo uses its fallback channel.
+export const usesExpoGoFallbackChannel =
+  Platform.OS === "android" && isRunningInExpoGo();
+const channelId =
+  Platform.OS === "android" && !usesExpoGoFallbackChannel
+    ? "calendar"
+    : undefined;
 const prefix = "rocket.calendar.";
 
 Notifications.setNotificationHandler({
@@ -20,7 +28,7 @@ Notifications.setNotificationHandler({
 });
 
 async function ensureChannel() {
-  if (Platform.OS !== "android") return;
+  if (!channelId) return;
   await Notifications.setNotificationChannelAsync(channelId, {
     name: "Calendar",
     importance: Notifications.AndroidImportance.DEFAULT,
@@ -36,7 +44,7 @@ function authorized(permission: Notifications.NotificationPermissionsStatus) {
 }
 
 async function calendarChannelEnabled() {
-  if (Platform.OS !== "android") return true;
+  if (!channelId) return true;
   const channel = await Notifications.getNotificationChannelAsync(channelId);
   return channel?.importance !== Notifications.AndroidImportance.NONE;
 }
@@ -49,27 +57,36 @@ export async function requestCalendarPermission() {
       permission = await Notifications.requestPermissionsAsync();
     }
     if (authorized(permission) && (await calendarChannelEnabled())) return true;
-    Alert.alert(
-      "Notifications are off",
-      "Allow notifications in your device settings to receive calendar reminders. You can still save plans.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Open settings",
-          onPress: () =>
-            void Linking.openSettings().catch(() =>
-              Alert.alert("Could not open settings"),
-            ),
-        },
-      ],
-    );
-  } catch {
-    Alert.alert(
+  } catch (error) {
+    if (__DEV__) console.warn("Calendar notification setup failed", error);
+    showNotificationAlert(
       "Could not enable notifications",
-      "Check your notification settings and try again.",
+      usesExpoGoFallbackChannel
+        ? "Try again. If the problem continues, check Expo Go’s notification settings in Android."
+        : "Try again. If the problem continues, check Rocket’s notification settings on your device.",
     );
+    return false;
   }
+  showNotificationAlert(
+    "Notifications are off",
+    usesExpoGoFallbackChannel
+      ? "Allow notifications for Expo Go in Android settings, then try again in Rocket."
+      : "Allow notifications in your device settings to receive calendar reminders. You can still save plans.",
+  );
   return false;
+}
+
+function showNotificationAlert(title: string, message: string) {
+  Alert.alert(title, message, [
+    { text: "Cancel", style: "cancel" },
+    {
+      text: "Open settings",
+      onPress: () =>
+        void Linking.openSettings().catch(() =>
+          Alert.alert("Could not open settings"),
+        ),
+    },
+  ]);
 }
 
 export type CalendarTarget = { day: string; mediaId?: string };
@@ -207,7 +224,9 @@ async function reconcile(
   }
   if (failed) throw new Error("Could not update calendar notifications.");
   if (!permitted)
-    return "Notifications are blocked. Allow calendar notifications for Rocket in device settings.";
+    return usesExpoGoFallbackChannel
+      ? "Notifications are blocked. Allow notifications for Expo Go in Android settings."
+      : "Notifications are blocked. Allow calendar notifications for Rocket in device settings.";
   if (alerts.length > limit)
     return `Only the next ${limit} notifications are scheduled. Open Rocket to schedule more as they arrive.`;
   return "";

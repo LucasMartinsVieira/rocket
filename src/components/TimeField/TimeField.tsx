@@ -18,12 +18,14 @@ export function TimeField({
   label,
   time,
   disabled,
+  highlighted = false,
   onChange,
   onClear,
 }: {
   label: string;
   time: string | null;
   disabled?: boolean;
+  highlighted?: boolean;
   onChange: (time: string) => void;
   onClear?: () => void;
 }) {
@@ -54,12 +56,26 @@ export function TimeField({
           accessibilityLabel={`${label}, ${time ?? "Anytime"}`}
           disabled={disabled}
           onPress={open}
-          style={({ pressed }) => [styles.field, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.field,
+            highlighted && styles.spacious,
+            pressed && styles.pressed,
+          ]}
         >
-          <Icon name="clock" size={18} color={palette.muted} />
+          <Icon
+            name="clock"
+            size={highlighted ? 21 : 18}
+            color={palette.muted}
+          />
           <Text style={styles.label}>{label}</Text>
-          <Text style={styles.time}>{time ?? "Anytime"}</Text>
-          <Icon name="chevronRight" size={17} color={palette.muted} />
+          <View style={[styles.value, highlighted && styles.highlight]}>
+            <Text style={styles.time}>{time ?? "Anytime"}</Text>
+            <Icon
+              name="chevronRight"
+              size={17}
+              color={highlighted ? palette.violetText : palette.muted}
+            />
+          </View>
         </Pressable>
         {time && onClear ? (
           <Pressable

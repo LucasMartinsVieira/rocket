@@ -1,7 +1,17 @@
-import { Pressable, ScrollView, Text } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { usesExpoGoFallbackChannel } from "../../calendarNotifications";
+import { Icon } from "../../components/Icon";
 import { NotificationSwitch } from "../../components/NotificationSwitch";
-import { useActionStyles } from "../../components/shared/actions.styles";
 import { TimeField } from "../../components/TimeField";
+import { usePalette } from "../../themeContext";
 import type { useCalendarNotifications } from "../../useCalendarNotifications";
 import { useStyles } from "./styles";
 
@@ -12,59 +22,121 @@ export function NotificationsScreen({
   warning,
   error,
   retry,
-}: ReturnType<typeof useCalendarNotifications>) {
+  onOpenCalendar,
+}: ReturnType<typeof useCalendarNotifications> & {
+  onOpenCalendar: () => void;
+}) {
   const styles = useStyles();
-  const actions = useActionStyles();
+  const palette = usePalette();
   return (
     <ScrollView contentContainerStyle={styles.body}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        Calendar
-      </Text>
       {summary ? (
-        <>
+        <View style={styles.summary}>
           <NotificationSwitch
+            icon="calendar"
             label="Daily summary"
-            description="Get one notification on days you have plans."
+            description="Only on days you have plans."
             enabled={summary.enabled}
             disabled={saving}
             onChange={(enabled) => void save({ ...summary, enabled })}
           />
+          <View style={styles.divider} />
           <TimeField
-            label="Notification time"
+            highlighted
+            label="Send at"
             time={summary.time}
             disabled={saving}
             onChange={(time) => void save({ ...summary, time })}
           />
-        </>
+        </View>
+      ) : !error ? (
+        <ActivityIndicator
+          color={palette.violetText}
+          accessibilityLabel="Loading notification settings"
+        />
       ) : null}
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
+      {error || warning ? (
+        <View style={styles.notice}>
+          <Icon name="triangleAlert" size={19} color={palette.error} />
+          <View style={styles.copy}>
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {error}
+              </Text>
+            ) : null}
+            {warning ? (
+              <Text accessibilityLiveRegion="polite" style={styles.error}>
+                {warning}
+              </Text>
+            ) : null}
+            {!summary && error ? (
+              <Pressable
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.link,
+                  pressed && styles.pressed,
+                ]}
+                onPress={retry}
+              >
+                <Text style={styles.linkText}>Try again</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
       ) : null}
-      {!summary && error ? (
+      <View style={styles.reminders}>
+        <Icon name="bell" size={21} color={palette.violetText} />
+        <View style={styles.copy}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Plan reminders
+          </Text>
+          <Text style={styles.description}>
+            Set a time and turn on “Remind me” for any plan. This works even
+            with the daily summary off.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpenCalendar}
+            style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+          >
+            <Text style={styles.linkText}>Open calendar</Text>
+            <Icon name="chevronRight" size={17} color={palette.violetText} />
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.device}>
         <Pressable
           accessibilityRole="button"
-          style={actions.quietAction}
-          onPress={retry}
+          accessibilityHint="Opens this app’s settings on your device"
+          onPress={() =>
+            void Linking.openSettings().catch(() =>
+              Alert.alert(
+                "Could not open device settings",
+                "Open your device’s Settings app to manage notifications.",
+              ),
+            )
+          }
+          style={({ pressed }) => [
+            styles.deviceLink,
+            pressed && styles.pressed,
+          ]}
         >
-          <Text style={actions.quietActionText}>Try again</Text>
+          <Icon name="settingsAlt" size={21} color={palette.muted} />
+          <View style={styles.copy}>
+            <Text style={styles.deviceTitle}>Device settings</Text>
+            <Text style={styles.note}>
+              {usesExpoGoFallbackChannel
+                ? "If alerts don’t arrive, open Expo Go’s notification settings and turn on “Miscellaneous” if listed."
+                : "Manage notification permissions"}
+            </Text>
+          </View>
+          <Icon name="externalLink" size={17} color={palette.muted} />
         </Pressable>
-      ) : null}
-      {warning ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {warning}
+        <Text style={styles.note}>
+          Notifications can show titles and plan labels. Battery saver may delay
+          delivery.
         </Text>
-      ) : null}
-      <Text style={styles.note}>
-        To get a reminder for a specific title, set a time and turn on its
-        reminder when you plan it. These reminders work even when the daily
-        summary is off.
-      </Text>
-      <Text style={styles.note}>
-        Notifications can show titles and plan labels. Your device may delay
-        delivery to save battery.
-      </Text>
+      </View>
     </ScrollView>
   );
 }

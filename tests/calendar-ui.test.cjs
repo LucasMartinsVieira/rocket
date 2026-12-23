@@ -1,8 +1,29 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { mountApp } = require("./helpers/app.cjs");
 const { mount, nodes, text } = require("./helpers/native-ui.cjs");
 const { load } = require("./helpers/catalog-module.cjs");
 const model = load("model.ts");
+
+function mountCalendar(
+  props,
+  BackHandler = { addEventListener: () => ({ remove() {} }) },
+) {
+  return mount(
+    "screens/CalendarScreen/CalendarScreen.tsx",
+    "CalendarScreen",
+    props,
+    {
+      "../../components/CalendarGrid": { CalendarGrid: "CalendarGrid" },
+      "../../components/Icon": { Icon: "Icon" },
+      "../../components/MediaUI": { Cover: "Cover" },
+      "../../components/PlanEditor": { PlanEditor: "PlanEditor" },
+      "../../model": { ...model, todayCalendarDate: () => "2026-11-25" },
+      "./PlanTitlePicker": { PlanTitlePicker: "PlanTitlePicker" },
+    },
+    { BackHandler },
+  );
+}
 
 test("calendar navigation updates the agenda and agenda rows open their linked title", () => {
   const entry = { id: "book", type: "Book", title: "A book" };
@@ -13,31 +34,12 @@ test("calendar navigation updates the agenda and agenda rows open their linked t
     label: "Read a chapter",
   };
   const opened = [];
-  const screen = mount(
-    "screens/CalendarScreen/CalendarScreen.tsx",
-    "CalendarScreen",
-    {
-      entries: [entry],
-      plans: [plan],
-      onOpenEntry: (item) => opened.push(item),
-      onBack: () => {},
-    },
-    {
-      "react-native": {
-        View: "View",
-        Text: "Text",
-        Pressable: "Pressable",
-        FlatList: "FlatList",
-        BackHandler: { addEventListener: () => ({ remove() {} }) },
-      },
-      "../../components/CalendarGrid": { CalendarGrid: "CalendarGrid" },
-      "../../components/Icon": { Icon: "Icon" },
-      "../../components/MediaUI": { Cover: "Cover" },
-      "../../components/PlanEditor": { PlanEditor: "PlanEditor" },
-      "../../model": { ...model, todayCalendarDate: () => "2026-11-25" },
-      "./PlanTitlePicker": { PlanTitlePicker: "PlanTitlePicker" },
-    },
-  );
+  const screen = mountCalendar({
+    entries: [entry],
+    plans: [plan],
+    onOpenEntry: (item) => opened.push(item),
+    onBack: () => {},
+  });
   const list = () =>
     nodes(screen.render()).find((node) => node.type === "FlatList").props;
   const grid = () =>
@@ -281,18 +283,143 @@ test("reminder switches request permission only when turning on", async () => {
           return allowed;
         },
       },
+      "../Icon": { Icon: "Icon" },
     },
-    { Switch: "Switch" },
   );
-  field.render().props.onPress();
+  const off = field.render();
+  assert.equal(off.props.accessibilityRole, "switch");
+  assert.equal(off.props.accessibilityState.checked, false);
+  off.props.onPress();
+  assert.equal(field.render().props.accessibilityState.busy, true);
   await new Promise(setImmediate);
   assert.deepEqual(changes, []);
+  assert.equal(field.render().props.accessibilityState.checked, false);
   allowed = true;
   field.render().props.onPress();
   await new Promise(setImmediate);
-  field.render({ enabled: true }).props.onPress();
+  const on = field.render({ enabled: true });
+  assert.equal(on.props.accessibilityState.checked, true);
+  on.props.onPress();
   assert.deepEqual(changes, [true, false]);
   assert.equal(requests, 2);
+  assert.equal(field.render({ disabled: true }).props.disabled, true);
+});
+
+test("notification settings preserve the chosen time and link to calendar and device settings", () => {
+  const actions = [];
+  const notifications = { usesExpoGoFallbackChannel: false };
+  const screen = mount(
+    "screens/NotificationsScreen/NotificationsScreen.tsx",
+    "NotificationsScreen",
+    {
+      summary: { enabled: false, time: "07:15" },
+      save: (value) => actions.push({ ...value }),
+      onOpenCalendar: () => actions.push("calendar"),
+      retry: () => actions.push("retry"),
+    },
+    {
+      "../../calendarNotifications": notifications,
+      "../../components/Icon": { Icon: "Icon" },
+      "../../components/TimeField": { TimeField: "TimeField" },
+      "../../components/NotificationSwitch": {
+        NotificationSwitch: "NotificationSwitch",
+      },
+    },
+    { Linking: { openSettings: async () => actions.push("settings") } },
+  );
+  const control = (type) =>
+    nodes(screen.render()).find((node) => node.type === type)?.props;
+  const press = (label) =>
+    nodes(screen.render())
+      .find((node) => node.type === "Pressable" && text(node).includes(label))
+      .props.onPress();
+  assert.doesNotMatch(text(screen.render()), /Expo Go|Miscellaneous/);
+  notifications.usesExpoGoFallbackChannel = true;
+  assert.match(text(screen.render()), /Expo Go.*Miscellaneous/);
+  control("NotificationSwitch").onChange(true);
+  control("TimeField").onChange("08:30");
+  press("Open calendar");
+  press("Device settings");
+  screen.render({ saving: true });
+  assert.equal(control("NotificationSwitch").disabled, true);
+  assert.equal(control("TimeField").disabled, true);
+  screen.render({
+    summary: null,
+    error: "Could not load notification settings.",
+  });
+  assert.equal(control("NotificationSwitch"), undefined);
+  press("Try again");
+  assert.deepEqual(actions, [
+    { enabled: true, time: "07:15" },
+    { enabled: false, time: "08:30" },
+    "calendar",
+    "settings",
+    "retry",
+  ]);
+});
+
+async function openCalendarFromNotifications() {
+  const handlers = new Set();
+  const BackHandler = {
+    addEventListener(event, handler) {
+      assert.equal(event, "hardwareBackPress");
+      handlers.add(handler);
+      return { remove: () => handlers.delete(handler) };
+    },
+  };
+  const app = await mountApp({
+    entries: [
+      { ...model.emptyDraft(), id: "book", type: "Book", title: "A book" },
+    ],
+    BackHandler,
+  });
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type)?.props;
+  nodes(app.render())
+    .find((node) => node.props.accessibilityLabel === "Settings")
+    .props.onPress();
+  screen("SettingsScreen").onOpenNotifications();
+  screen("NotificationsScreen").onOpenCalendar();
+  assert.equal(screen("NotificationsScreen"), undefined);
+  return { app, screen, handlers, BackHandler };
+}
+
+test("Calendar header and Android Back return to Notifications, then Settings", async () => {
+  const { app, screen, handlers, BackHandler } =
+    await openCalendarFromNotifications();
+  const calendar = mountCalendar(screen("CalendarScreen"), BackHandler);
+  const back = nodes(calendar.render()).find(
+    (node) => node.props.accessibilityLabel === "Back to notifications",
+  );
+  back.props.onPress();
+  calendar.unmount();
+  assert.equal(screen("CalendarScreen"), undefined);
+  screen("NotificationsScreen").onOpenCalendar();
+  const reopened = mountCalendar(screen("CalendarScreen"), BackHandler);
+  reopened.render();
+  assert.equal(handlers.size, 1);
+  assert.equal([...handlers][0](), true);
+  reopened.unmount();
+  assert.equal(screen("CalendarScreen"), undefined);
+  assert.ok(screen("NotificationsScreen"));
+  assert.equal([...handlers][0](), true);
+  assert.ok(screen("SettingsScreen"));
+  app.unmount();
+});
+
+test("opening Lists from a calendar title closes Notifications and Calendar", async () => {
+  const { app, screen } = await openCalendarFromNotifications();
+  const calendar = screen("CalendarScreen");
+  calendar.onOpenEntry(calendar.entries[0]);
+  const details = screen("EntryDetails");
+  assert.equal(details.backLabel, "Back to calendar");
+  details.onOpenLists();
+  assert.equal(screen("EntryDetails"), undefined);
+  assert.equal(screen("CalendarScreen"), undefined);
+  assert.equal(screen("NotificationsScreen"), undefined);
+  assert.ok(screen("ListsScreen"));
+  assert.ok(screen("BottomTab"));
+  app.unmount();
 });
 
 test("the calendar picker searches saved titles, alternate titles, and creators", () => {

@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { mountApp } = require("./helpers/app.cjs");
 const { catalog, load } = require("./helpers/catalog-module.cjs");
 const { mount, nodes, text } = require("./helpers/native-ui.cjs");
 
@@ -203,68 +204,8 @@ test("related navigation keeps the source mounted and only fills a draft on expl
   const data = tenrai.readRelatedTitles(records);
   const prequel = data[0].titles[0];
   const adaptation = data[2].titles[0];
-  const ui = mount(
-    "../App.tsx",
-    "AppBody",
-    {},
-    {
-      "./src/AppearanceProvider": {},
-      "./src/screens/AboutScreen": {},
-      "./src/useAppUpdates": { useAppUpdates: () => ({}) },
-      "./src/useCalendarNotifications": {
-        useCalendarNotifications: () => ({}),
-      },
-      "./src/screens/AppearanceScreen": {},
-      "react-native": {
-        View: "View",
-        Pressable: "Pressable",
-        Text: "Text",
-        Modal: "Modal",
-        StyleSheet: { absoluteFill: {} },
-        useWindowDimensions: () => ({ width: 400 }),
-      },
-      "react-native-gesture-handler": {},
-      "./src/backup": {},
-      "./src/components/ContextActionSheet": {},
-      "./src/components/DeleteConfirmationDialog": {},
-      "./src/components/Icon": { Icon: "Icon" },
-      "./src/components/MediaUI": { BottomTab: "BottomTab" },
-      "./src/model": model,
-      "./src/relatedTitles": related,
-      "./src/repositories/calendarPlanRepository": {
-        calendarPlanRepository: { list: async () => [] },
-      },
-      "./src/repositories/entryRepository": {
-        entryRepository: { list: async () => [root, saved] },
-      },
-      "./src/repositories/journalRepository": {
-        journalRepository: { listForEntry: async () => [] },
-      },
-      "./src/repositories/listRepository": {
-        listRepository: { list: async () => [] },
-      },
-      "./src/screens/BackupRestoreScreen": {},
-      "./src/screens/CalendarScreen": {},
-      "./src/screens/CreateListScreen": {},
-      "./src/screens/CreditsScreen": {},
-      "./src/screens/DiscoveryScreen": {
-        CatalogDetailsPreview: "CatalogDetailsPreview",
-      },
-      "./src/screens/EntryModals": {
-        EntryDetails: "EntryDetails",
-        EntryFormModal: "EntryFormModal",
-      },
-      "./src/screens/LibraryScreen": { LibraryScreen: "LibraryScreen" },
-      "./src/screens/ListsScreen": {},
-      "./src/screens/ListViewScreen": {},
-      "./src/screens/ProviderIntegrationsScreen": {},
-      "./src/screens/SettingsScreen": {},
-      "./src/screens/NotificationsScreen": {},
-    },
-  );
+  const ui = await mountApp({ entries: [root, saved], related });
   const all = (type) => nodes(ui.render()).filter((node) => node.type === type);
-  ui.render();
-  await new Promise(setImmediate);
   all("LibraryScreen")[0].props.onOpen(root);
   all("EntryDetails")[0].props.onRelated(prequel);
   assert.deepEqual(

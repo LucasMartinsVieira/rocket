@@ -14,9 +14,10 @@ const plan = {
   reminder: true,
 };
 
-function setup(granted = true) {
+function setup(granted = true, expoGo = false) {
   const pending = new Map();
   const calls = [];
+  const alerts = [];
   const notifications = {
     AndroidImportance: { DEFAULT: 5, NONE: 0 },
     getNotificationChannelAsync: async () => ({ importance: 5 }),
@@ -40,16 +41,85 @@ function setup(granted = true) {
       pending.delete(id);
     },
   };
-  const api = load("calendarNotifications.ts", {
-    "./model": model,
-    "expo-notifications": notifications,
-    "react-native": {
-      Platform: { OS: "android" },
-      Alert: { alert: () => calls.push("alert") },
+  const api = load(
+    "calendarNotifications.ts",
+    {
+      "./model": model,
+      expo: { isRunningInExpoGo: () => expoGo },
+      "expo-notifications": notifications,
+      "react-native": {
+        Platform: { OS: "android" },
+        Alert: {
+          alert: (...args) => {
+            calls.push("alert");
+            alerts.push(args);
+          },
+        },
+      },
     },
-  });
-  return { ...api, pending, calls, notifications };
+    { __DEV__: false },
+  );
+  return { ...api, pending, calls, notifications, alerts };
 }
+
+test("Android Expo Go requests permission and schedules both alerts without channel APIs", async () => {
+  const api = setup(false, true);
+  let granted = false;
+  api.notifications.setNotificationChannelAsync =
+    api.notifications.getNotificationChannelAsync = async () => {
+      throw new Error("Expo Go channel API unavailable");
+    };
+  api.notifications.getPermissionsAsync = async () => ({
+    granted,
+    canAskAgain: true,
+  });
+  api.notifications.requestPermissionsAsync = async () => {
+    granted = true;
+    return { granted };
+  };
+  assert.equal(await api.requestCalendarPermission(), true);
+  assert.equal(
+    await api.syncCalendarNotifications([plan], entries, "09:00"),
+    "",
+  );
+  assert.equal(api.usesExpoGoFallbackChannel, true);
+  assert.equal(api.pending.size, 2);
+  for (const request of api.pending.values()) {
+    assert.equal(request.trigger.channelId, undefined);
+  }
+  assert.deepEqual(api.calls, ["schedule", "schedule"]);
+});
+
+test("Expo Go permission failures keep alerts disabled and offer Android settings", async () => {
+  const api = setup(false, true);
+  api.notifications.requestPermissionsAsync = async () => {
+    throw new Error("Permission unavailable");
+  };
+  assert.equal(await api.requestCalendarPermission(), false);
+  const [title, message, buttons] = api.alerts[0];
+  assert.equal(title, "Could not enable notifications");
+  assert.match(message, /Try again/);
+  assert.match(message, /Expo Go/);
+  assert.equal(buttons[1].text, "Open settings");
+  assert.match(await api.syncCalendarNotifications([plan], entries), /Expo Go/);
+  assert.equal(api.pending.size, 0);
+});
+
+test("a failed Android channel lookup is retryable even with permission granted", async () => {
+  const api = setup();
+  assert.equal(api.usesExpoGoFallbackChannel, false);
+  const lookup = api.notifications.getNotificationChannelAsync;
+  api.notifications.getNotificationChannelAsync = async () => {
+    throw new Error("Channel unavailable");
+  };
+  assert.equal(await api.requestCalendarPermission(), false);
+  const [title, message] = api.alerts[0];
+  assert.equal(title, "Could not enable notifications");
+  assert.match(message, /Try again/);
+  assert.doesNotMatch(message, /Expo Go/);
+  api.notifications.getNotificationChannelAsync = lookup;
+  assert.equal(await api.requestCalendarPermission(), true);
+});
 
 test("only explicit, future timed reminders schedule in local time", async () => {
   const {
@@ -153,6 +223,7 @@ test("automatic refresh never prompts and a denied request leaves reminders off"
   assert.match(await api.syncCalendarNotifications([plan], entries), /blocked/);
   assert.deepEqual(api.calls, []);
   assert.equal(await api.requestCalendarPermission(), false);
+  assert.equal(api.alerts[0][0], "Notifications are off");
   assert.deepEqual(api.calls, ["channel", "request", "alert"]);
   assert.equal(api.pending.size, 0);
 });
@@ -175,6 +246,7 @@ test("a blocked Android calendar channel overrides app permission", async () => 
     importance: 0,
   });
   assert.equal(await api.requestCalendarPermission(), false);
+  assert.equal(api.alerts[0][0], "Notifications are off");
   assert.match(await api.syncCalendarNotifications([plan], entries), /blocked/);
   assert.equal(api.pending.size, 0);
 });
