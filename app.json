@@ -29,7 +29,15 @@
       "expo-status-bar",
       "expo-system-ui",
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "extra": {
       "eas": {

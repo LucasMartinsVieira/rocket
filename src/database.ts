@@ -78,6 +78,17 @@ async function migrateDatabase(db: SQLite.SQLiteDatabase) {
       fetched_at INTEGER NOT NULL
     );
   `);
+  const planColumns = await db.getAllAsync<{ name: string }>(
+    "PRAGMA table_info(calendar_plans)",
+  );
+  if (!planColumns.some((column) => column.name === "time")) {
+    await db.execAsync("ALTER TABLE calendar_plans ADD COLUMN time TEXT");
+  }
+  if (!planColumns.some((column) => column.name === "reminder")) {
+    await db.execAsync(
+      "ALTER TABLE calendar_plans ADD COLUMN reminder INTEGER NOT NULL DEFAULT 0 CHECK (reminder = 0 OR (reminder = 1 AND time IS NOT NULL))",
+    );
+  }
   const listColumns = await db.getAllAsync<{ name: string }>(
     "PRAGMA table_info(custom_lists)",
   );

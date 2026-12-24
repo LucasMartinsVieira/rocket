@@ -29,6 +29,7 @@ import {
   CREATOR_ROLE,
   type CustomList,
   changeDraftType,
+  comparePlans,
   type EntryDraft,
   editionEntryFields,
   emptyDraft,
@@ -61,10 +62,12 @@ import { EntryDetails, EntryFormModal } from "./src/screens/EntryModals";
 import { LibraryScreen, LibrarySkeleton } from "./src/screens/LibraryScreen";
 import { ListsScreen } from "./src/screens/ListsScreen";
 import { ListViewScreen } from "./src/screens/ListViewScreen";
+import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { ProviderIntegrationsScreen } from "./src/screens/ProviderIntegrationsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { usePalette } from "./src/themeContext";
 import { useAppUpdates } from "./src/useAppUpdates";
+import { useCalendarNotifications } from "./src/useCalendarNotifications";
 
 type Layout = "covers" | "table";
 type MainTab = "library" | "discovery" | "lists";
@@ -85,6 +88,7 @@ const tabTitles: Record<MainTab, string> = {
 const settingsTitles = {
   settings: "Settings",
   appearance: "Appearance",
+  notifications: "Notifications",
   providers: "Provider Integrations",
   credits: "Credits",
   about: "About",
@@ -101,6 +105,11 @@ export function AppBody() {
   const actionStyles = useActionStyles();
   const [ready, setReady] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarStart, setCalendarStart] = useState<{
+    day: string;
+    key: number;
+  } | null>(null);
+  const [planning, setPlanning] = useState(false);
   const [plans, setPlans] = useState<CalendarPlan[]>([]);
   const [entries, setEntries] = useState<MediaEntry[]>([]);
   const [lists, setLists] = useState<CustomList[]>([]);
@@ -122,7 +131,7 @@ export function AppBody() {
   const backToTab =
     settingsPage === "settings" || settingsPage === "libraryUpdate";
   useEffect(() => {
-    if (!settingsPage || settingsPage === "backup") return;
+    if (!settingsPage || settingsPage === "backup" || calendarOpen) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
@@ -131,7 +140,7 @@ export function AppBody() {
       },
     );
     return () => subscription.remove();
-  }, [settingsPage, backToTab]);
+  }, [settingsPage, backToTab, calendarOpen]);
   const [layout, setLayout] = useState<Layout>("covers");
   const [typeFilter, setTypeFilter] = useState<MediaType | "All">("All");
   const [listTypeFilter, setListTypeFilter] = useState<MediaType | "All">(
@@ -332,7 +341,7 @@ export function AppBody() {
     const saved = await calendarPlanRepository.save(draft);
     setPlans((current) =>
       [...current.filter((plan) => plan.id !== saved.id), saved].sort(
-        (a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id),
+        comparePlans,
       ),
     );
   };
@@ -358,6 +367,30 @@ export function AppBody() {
       Alert.alert("Could not load journal", "Open the title again to retry.");
     });
   };
+
+  const notifications = useCalendarNotifications({
+    ready: ready && !databaseError,
+    plans,
+    entries,
+    canNavigate:
+      !editorVisible &&
+      !creatingList &&
+      !planning &&
+      settingsPage !== "backup" &&
+      settingsPage !== "providers",
+    onOpen: ({ day, mediaId }) => {
+      setSettingsPage(null);
+      setContextSelection(null);
+      setDeletingList(null);
+      setViewingListId(null);
+      setTab("library");
+      setDetailRoutes([]);
+      setCalendarStart((current) => ({ day, key: (current?.key ?? 0) + 1 }));
+      setCalendarOpen(true);
+      const entry = entries.find((item) => item.id === mediaId);
+      if (entry) openDetails(entry);
+    },
+  });
 
   const openRelated = (title: CatalogResult, onImport?: ImportTitle) => {
     const saved = findSavedRelatedTitle(title, entries);
@@ -796,6 +829,13 @@ export function AppBody() {
         <ProviderIntegrationsScreen />
       ) : settingsPage === "credits" ? (
         <CreditsScreen />
+      ) : settingsPage === "notifications" ? (
+        !calendarOpen && (
+          <NotificationsScreen
+            {...notifications}
+            onOpenCalendar={() => setCalendarOpen(true)}
+          />
+        )
       ) : settingsPage === "appearance" ? (
         <AppearanceScreen />
       ) : settingsPage === "about" || settingsPage === "libraryUpdate" ? (
@@ -805,6 +845,7 @@ export function AppBody() {
           installedVersion={updates.installedVersion}
           onOpenAbout={() => setSettingsPage("about")}
           onOpenAppearance={() => setSettingsPage("appearance")}
+          onOpenNotifications={() => setSettingsPage("notifications")}
           onOpenProviderIntegrations={() => setSettingsPage("providers")}
           onOpenCredits={() => setSettingsPage("credits")}
           onOpenBackup={() => setSettingsPage("backup")}
@@ -812,9 +853,21 @@ export function AppBody() {
       ) : null}
       {calendarOpen ? (
         <CalendarScreen
+          key={calendarStart?.key}
+          initialDay={calendarStart?.day}
+          backLabel={
+            settingsPage === "notifications"
+              ? "Back to notifications"
+              : undefined
+          }
+          notificationWarning={notifications.warning || notifications.error}
+          onPlanningChange={setPlanning}
           plans={plans}
           entries={entries}
-          onBack={() => setCalendarOpen(false)}
+          onBack={() => {
+            setCalendarOpen(false);
+            setCalendarStart(null);
+          }}
           onOpenEntry={(entry) => void openDetails(entry)}
           onSavePlan={savePlan}
           onRemovePlan={removePlan}
@@ -917,6 +970,7 @@ export function AppBody() {
                                 : undefined
                       }
                       plans={plans.filter((plan) => plan.mediaId === entry.id)}
+                      onPlanningChange={setPlanning}
                       onSavePlan={savePlan}
                       onRemovePlan={removePlan}
                       onClose={popDetails}
@@ -941,7 +995,9 @@ export function AppBody() {
                       }
                       onOpenLists={() => {
                         setDetailRoutes([]);
+                        setSettingsPage(null);
                         setCalendarOpen(false);
+                        setCalendarStart(null);
                         setEditorVisible(false);
                         setCreatingList(false);
                         setViewingListId(null);

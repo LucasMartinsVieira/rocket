@@ -1199,6 +1199,65 @@ test("calendar plans are independent all-day records and round trip through back
   }
 });
 
+test("calendar migration keeps anytime plans and sorts local times through restore", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`CREATE TABLE calendar_plans (
+      id TEXT PRIMARY KEY, media_id TEXT, day TEXT, label TEXT
+    );
+    INSERT INTO calendar_plans VALUES ('old', 'title', '2026-12-23', '')`);
+    const app = openDatabase(db);
+    const repo = app.calendarPlanRepository;
+    const [old] = await repo.list();
+    assert.equal(old.time, null);
+    assert.equal(old.reminder, false);
+    await repo.remove(old.id);
+    const mediaId = await app.entryRepository.save({
+      ...model.emptyDraft(),
+      title: "Timed",
+    });
+    const draft = { mediaId, day: old.day, label: "" };
+    await repo.save(draft);
+    const late = await repo.save({ ...draft, time: "23:59", reminder: true });
+    await repo.save({ ...draft, time: "00:00" });
+    await assert.rejects(repo.save({ ...draft, time: "24:00" }));
+    await assert.rejects(repo.save({ ...draft, reminder: true }));
+    const snapshot = await app.backupRepository.exportSnapshot();
+    await app.backupRepository.replaceLibrary(snapshot);
+    assert.deepEqual(
+      Array.from(await repo.list(), (plan) => [plan.time, plan.reminder]),
+      [
+        ["00:00", false],
+        ["23:59", true],
+        [null, false],
+      ],
+    );
+    for (const overrides of [
+      { time: "9:00" },
+      { time: null },
+      { reminder: 1 },
+    ]) {
+      assert.throws(
+        () =>
+          backup.validateBackup({
+            ...snapshot,
+            plans: [{ ...late, ...overrides }],
+          }),
+        { kind: "invalid" },
+      );
+    }
+    const legacy = backup.validateBackup({
+      ...snapshot,
+      version: 4,
+      plans: [{ ...draft, id: "old" }],
+    });
+    assert.equal(legacy.plans[0].time, null);
+    assert.equal(legacy.plans[0].reminder, false);
+  } finally {
+    db.close();
+  }
+});
+
 test("today uses the device's local calendar date even when UTC is on another day", () => {
   const previousZone = process.env.TZ;
   const instant = new Date("2026-12-19T01:00:00Z");

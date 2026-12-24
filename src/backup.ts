@@ -2,8 +2,10 @@ import {
   type BookEdition,
   type CalendarPlan,
   type CustomList,
+  comparePlans,
   entryDateError,
   isCalendarDate,
+  isCalendarTime,
   type JournalEntry,
   LIST_ACCENTS,
   LIST_ICONS,
@@ -14,7 +16,7 @@ import {
   STATUSES,
 } from "./model";
 
-export const BACKUP_VERSION = 4;
+export const BACKUP_VERSION = 5;
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 
 export type LibraryBackup = {
@@ -134,6 +136,7 @@ export function validateBackup(value: unknown): LibraryBackup {
     version !== 1 &&
     version !== 2 &&
     version !== 3 &&
+    version !== 4 &&
     version !== BACKUP_VERSION
   )
     throw new BackupFileError("version");
@@ -224,13 +227,18 @@ export function validateBackup(value: unknown): LibraryBackup {
     const mediaId = id(plan.mediaId);
     const day = text(plan.day);
     const label = text(plan.label);
+    const time = version >= 5 ? plan.time : null;
+    const reminder = version >= 5 ? plan.reminder : false;
     if (
       !entryTypes.has(mediaId) ||
       !isCalendarDate(day) ||
+      (time !== null && !isCalendarTime(time)) ||
+      typeof reminder !== "boolean" ||
+      (reminder && !time) ||
       label.length > MAX_PLAN_LABEL_LENGTH
     )
       invalid();
-    return { id: id(plan.id), mediaId, day, label };
+    return { id: id(plan.id), mediaId, day, label, time, reminder };
   });
   unique(plans.map((plan) => plan.id));
   return {
@@ -240,7 +248,7 @@ export function validateBackup(value: unknown): LibraryBackup {
     entries,
     lists,
     journals,
-    plans,
+    plans: plans.sort(comparePlans),
   };
 }
 

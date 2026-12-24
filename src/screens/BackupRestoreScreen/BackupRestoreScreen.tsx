@@ -60,7 +60,7 @@ const metrics = [
   {
     key: "plans",
     label: "Calendar plans",
-    detail: "All-day plans linked to titles",
+    detail: "Dates, times, labels, and reminders",
     icon: "calendar",
   },
   {
@@ -501,7 +501,7 @@ export function BackupRestoreScreen({
                   [
                     "calendar",
                     "Calendar plans",
-                    "Dates and optional plan labels",
+                    "Dates, times, labels, and reminders",
                   ],
                   [
                     "shield",

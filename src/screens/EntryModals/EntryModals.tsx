@@ -35,6 +35,7 @@ import {
   editionEntryFields,
   formatCalendarDate,
   formatDuration,
+  hasUpcomingReminder,
   type JournalEntry,
   MEDIA_TYPES,
   type MediaEntry,
@@ -61,6 +62,7 @@ export function EntryDetails({
   onOpenLists,
   onAddJournal,
   plans,
+  onPlanningChange,
   onSavePlan,
   onRemovePlan,
   onRemove,
@@ -279,7 +281,8 @@ export function EntryDetails({
           >
             <View style={layoutStyles.fill}>
               <Text style={styles.detailCopy}>
-                {formatCalendarDate(plan.day)}
+                {formatCalendarDate(plan.day)} · {plan.time ?? "Anytime"}
+                {hasUpcomingReminder(plan) ? " · Reminder on" : ""}
               </Text>
               {plan.label ? (
                 <Text style={formStyles.helperText}>{plan.label}</Text>
@@ -457,6 +460,7 @@ export function EntryDetails({
       </ScrollView>
       {editingPlan ? (
         <PlanEditor
+          onPlanningChange={onPlanningChange}
           title={detailEntry.title}
           mediaId={detailEntry.id}
           plan={editingPlan === "new" ? undefined : editingPlan}

@@ -8,6 +8,7 @@ import { useActionStyles } from "../../components/shared/actions.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
 import {
   type CalendarPlan,
+  hasUpcomingReminder,
   type MediaEntry,
   todayCalendarDate,
 } from "../../model";
@@ -17,12 +18,16 @@ import { useStyles } from "./styles";
 
 const agendaDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
-  month: "long",
+  month: "short",
   day: "numeric",
   timeZone: "UTC",
 });
 
 export function CalendarScreen({
+  initialDay,
+  backLabel = "Back to library",
+  notificationWarning,
+  onPlanningChange,
   plans,
   entries,
   onBack,
@@ -30,6 +35,9 @@ export function CalendarScreen({
   onSavePlan,
   onRemovePlan,
 }: PlanChanges & {
+  initialDay?: string;
+  backLabel?: string;
+  notificationWarning?: string;
   plans: CalendarPlan[];
   entries: MediaEntry[];
   onBack: () => void;
@@ -40,8 +48,8 @@ export function CalendarScreen({
   const styles = useStyles();
   const actionStyles = useActionStyles();
   const today = todayCalendarDate();
-  const [selected, setSelected] = useState(today);
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [selected, setSelected] = useState(initialDay ?? today);
+  const [month, setMonth] = useState(selected.slice(0, 7));
   const [pickingTitle, setPickingTitle] = useState(false);
   const [editing, setEditing] = useState<{
     plan?: CalendarPlan;
@@ -99,7 +107,7 @@ export function CalendarScreen({
           <View style={styles.header}>
             <Pressable
               onPress={onBack}
-              accessibilityLabel="Back to library"
+              accessibilityLabel={backLabel}
               accessibilityRole="button"
               style={actionStyles.quietAction}
             >
@@ -130,6 +138,11 @@ export function CalendarScreen({
                   onMonthChange={(next) => select(`${next}-01`)}
                   onSelect={select}
                 />
+                {notificationWarning ? (
+                  <Text style={styles.warning} accessibilityLiveRegion="polite">
+                    {notificationWarning}
+                  </Text>
+                ) : null}
                 <View style={styles.agendaHeader}>
                   <Text
                     style={styles.heading}
@@ -179,7 +192,19 @@ export function CalendarScreen({
                   </View>
                   <View style={styles.itemText}>
                     <Text style={styles.itemTitle}>{item.entry.title}</Text>
-                    <Text style={styles.metadata}>{item.entry.type}</Text>
+                    <View style={styles.planInfo}>
+                      <Text style={styles.metadata}>
+                        {item.entry.type} · {item.plan.time ?? "Anytime"}
+                      </Text>
+                      {hasUpcomingReminder(item.plan) ? (
+                        <Icon
+                          name="bell"
+                          size={15}
+                          color={palette.violetText}
+                          accessibilityLabel="Reminder on"
+                        />
+                      ) : null}
+                    </View>
                     {item.plan.label ? (
                       <Text style={styles.label}>{item.plan.label}</Text>
                     ) : null}
@@ -187,7 +212,7 @@ export function CalendarScreen({
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit plan for ${item.entry.title}${item.plan.label ? `, ${item.plan.label}` : ""}`}
+                  accessibilityLabel={`Edit plan for ${item.entry.title}, ${item.plan.time ?? "Anytime"}${item.plan.label ? `, ${item.plan.label}` : ""}`}
                   onPress={() => setEditing(item)}
                   style={actionStyles.quietAction}
                 >
@@ -200,6 +225,7 @@ export function CalendarScreen({
       )}
       {editing ? (
         <PlanEditor
+          onPlanningChange={onPlanningChange}
           title={editing.entry.title}
           mediaId={editing.entry.id}
           plan={editing.plan}

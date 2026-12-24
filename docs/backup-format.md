@@ -1,19 +1,19 @@
 ---
-title: Rocket backup format v4
+title: Rocket backup format v5
 ---
 
 [Documentation home](docs.md)
 
-# Rocket backup format v4
+# Rocket backup format v5
 
-An unencrypted UTF-8 JSON document with `format: "rocket-backup"`, `version: 4`, `exportedAt` (UTC ISO timestamp with milliseconds), and four arrays:
+An unencrypted UTF-8 JSON document with `format: "rocket-backup"`, `version: 5`, `exportedAt` (UTC ISO timestamp with milliseconds), and four arrays:
 
 - `entries`: `id`, `type`, `title`, `alternateTitles`, `coverUri`, `summary`, `creator`, `creatorRole`, `releaseYear`, `rating`, `duration`, `sourceUrl`, `status`, `note`, `updatedAt`. Optional numeric values are `null`; absent text uses `""`. Duration is an integer in the app's units for the media type; games have no duration.
 - `lists`: `id`, `name`, `type`, `createdAt`, `description`, `accent`, `icon`, `entryIds`. The order of `entryIds` is the display order; it is the only source of membership in the file.
 - `journals`: `id`, `mediaId`, `body`, `createdAt`.
-- `plans`: `id`, `mediaId`, `day` (a valid local `YYYY-MM-DD` date), and `label` (up to 120 characters or an empty string). Versions 1–3 restore with an empty calendar.
+- `plans`: `id`, `mediaId`, `day` (a valid local `YYYY-MM-DD` date), `label` (up to 120 characters or an empty string), `time` (local 24-hour `HH:mm` or `null` for Anytime), and `reminder` (boolean). A reminder requires a time. Version 4 plans restore with `time: null` and `reminder: false`. Versions 1–3 restore with an empty calendar.
 
-Versions 2–4 require `startDate` and `endDate` on each entry. Each is either `null` or a `YYYY-MM-DD` calendar date, with no time zone. If both are present, the end date must not precede the start date. Version 1 files are still accepted and restore with both dates unset.
+Versions 2–5 require `startDate` and `endDate` on each entry. Each is either `null` or a `YYYY-MM-DD` calendar date, with no time zone. If both are present, the end date must not precede the start date. Version 1 files are still accepted and restore with both dates unset.
 
 Version 3 adds an optional `bookEdition` object for an Open Library work. It stores `id` (an Open Library edition ID), `title`, `language`, `publisher`, `format`, `publicationYear`, `isbns`, and `coverUri`. Editions can also store an optional `summary`. The work link stays in `sourceUrl` and the work year stays in `releaseYear`. Version 1 and 2 files restore without an edition.
 

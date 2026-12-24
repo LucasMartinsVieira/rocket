@@ -16,6 +16,8 @@ Rocket can export a readable JSON copy of your library. Use it before changing d
 
 Backups include titles, personal dates, ratings, notes, journal entries, calendar plans, list memberships and order, and cover URLs. They don't include provider credentials, access tokens, app settings, or image files. Remote covers may still need an internet connection after restore.
 
+Plan times and individual reminder choices travel with the backup. Restored times use the new device’s local clock. Allow notifications on that device to receive reminders. You can choose a daily summary time separately in **Settings → Notifications**.
+
 ## Restore a backup
 
 1. Open **Settings → Backup & Restore → Select backup file…** and choose the JSON file.

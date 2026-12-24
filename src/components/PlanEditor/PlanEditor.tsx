@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
@@ -15,18 +15,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   type CalendarPlan,
   formatCalendarDate,
+  hasUpcomingReminder,
   MAX_PLAN_LABEL_LENGTH,
+  planTimestamp,
   todayCalendarDate,
 } from "../../model";
 import { usePalette } from "../../themeContext";
 import { CalendarGrid } from "../CalendarGrid";
 import { Icon } from "../Icon";
+import { NotificationSwitch } from "../NotificationSwitch";
 import { useActionStyles } from "../shared/actions.styles";
 import { useFormStyles } from "../shared/form.styles";
 import { useLayoutStyles } from "../shared/layout.styles";
+import { TimeField } from "../TimeField";
 import { useStyles } from "./styles";
 
 export type PlanChanges = {
+  onPlanningChange?: (editing: boolean) => void;
   onSavePlan: (
     plan: Omit<CalendarPlan, "id"> & { id?: string },
   ) => Promise<void>;
@@ -40,6 +45,7 @@ export function PlanEditor({
   initialDay,
   onSavePlan,
   onRemovePlan,
+  onPlanningChange,
   onClose,
 }: PlanChanges & {
   title: string;
@@ -57,9 +63,18 @@ export function PlanEditor({
   const [day, setDay] = useState(plan?.day ?? initialDay ?? today);
   const [month, setMonth] = useState(day.slice(0, 7));
   const [label, setLabel] = useState(plan?.label ?? "");
+  const [time, setTime] = useState(plan?.time ?? null);
+  const [reminder, setReminder] = useState(
+    plan ? hasUpcomingReminder(plan) : false,
+  );
+  const future = time !== null && planTimestamp(day, time) > Date.now();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  useEffect(() => {
+    onPlanningChange?.(true);
+    return () => onPlanningChange?.(false);
+  }, [onPlanningChange]);
   const close = () => {
     if (!pending.current) onClose();
   };
@@ -72,7 +87,16 @@ export function PlanEditor({
     Keyboard.dismiss();
     try {
       if (remove) await onRemovePlan(remove.id);
-      else await onSavePlan({ id: plan?.id, mediaId, day, label });
+      else
+        await onSavePlan({
+          id: plan?.id,
+          mediaId,
+          day,
+          label,
+          time,
+          reminder:
+            reminder && time !== null && planTimestamp(day, time) > Date.now(),
+        });
       onClose(remove ? undefined : day);
     } catch {
       setError(
@@ -126,6 +150,29 @@ export function PlanEditor({
               onSelect={setDay}
             />
             <View style={styles.fields}>
+              <TimeField
+                label="Time (optional)"
+                time={time}
+                disabled={busy}
+                onChange={setTime}
+                onClear={() => {
+                  setTime(null);
+                  setReminder(false);
+                }}
+              />
+              {time ? (
+                <NotificationSwitch
+                  label={`Remind me at ${time}`}
+                  description={
+                    future
+                      ? undefined
+                      : "Choose a future date and time for a reminder."
+                  }
+                  enabled={future && reminder}
+                  disabled={busy || !future}
+                  onChange={setReminder}
+                />
+              ) : null}
               <Text style={formStyles.fieldLabel}>Label (optional)</Text>
               <TextInput
                 accessibilityLabel="Plan label"

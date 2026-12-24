@@ -81,9 +81,41 @@ export type CalendarPlan = {
   mediaId: string;
   day: string;
   label: string;
+  time: string | null;
+  reminder: boolean;
 };
 
 export const MAX_PLAN_LABEL_LENGTH = 120;
+
+export function isCalendarTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+// Use local wall-clock time, including the UTC offset on the planned day.
+export function planTimestamp(day: string, time: string) {
+  const [year, month, date] = day.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  const local = new Date(0);
+  local.setFullYear(year, month - 1, date);
+  local.setHours(hour, minute, 0, 0);
+  return local.getTime();
+}
+
+export function hasUpcomingReminder(plan: CalendarPlan) {
+  return (
+    plan.reminder &&
+    plan.time !== null &&
+    planTimestamp(plan.day, plan.time) > Date.now()
+  );
+}
+
+export function comparePlans(a: CalendarPlan, b: CalendarPlan) {
+  return (
+    a.day.localeCompare(b.day) ||
+    (a.time ?? "24:00").localeCompare(b.time ?? "24:00") ||
+    a.id.localeCompare(b.id)
+  );
+}
 
 export function todayCalendarDate(now = new Date()): string {
   const year = String(now.getFullYear()).padStart(4, "0");
