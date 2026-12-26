@@ -13,8 +13,16 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useStyles } from "./App.styles";
 import { AppearanceProvider } from "./src/AppearanceProvider";
+import {
+  type DatePreference,
+  type DatePrompt,
+  datesForStatus,
+  type ActivityDates as EntryActivityDates,
+  prepareActivity,
+} from "./src/activity";
 import { restoredLibrary } from "./src/backup";
 import type { CatalogResult, CreatorCredit } from "./src/catalog";
+import { DateQuestion } from "./src/components/ActivityHistory";
 import {
   ContextActionSheet,
   type ContextTarget,
@@ -34,20 +42,37 @@ import {
   editionEntryFields,
   emptyDraft,
   entryDateError,
+  type Goal,
+  type GoalPeriod,
   type JournalEntry,
   type ListAccent,
   type ListIcon,
+  type MediaActivity,
   type MediaEntry,
   type MediaStatus,
   type MediaType,
   openLibraryWorkId,
 } from "./src/model";
 import { findSavedRelatedTitle } from "./src/relatedTitles";
+import { activityPreferences } from "./src/repositories/activityPreferences";
+import {
+  type ActivityEdit,
+  activityRepository,
+} from "./src/repositories/activityRepository";
 import { calendarPlanRepository } from "./src/repositories/calendarPlanRepository";
 import { entryRepository } from "./src/repositories/entryRepository";
+import {
+  type GoalDraft,
+  goalRepository,
+} from "./src/repositories/goalRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
 import { listRepository } from "./src/repositories/listRepository";
 import { AboutScreen } from "./src/screens/AboutScreen";
+import {
+  ActivityDates,
+  ActivityTabs,
+  Goals,
+} from "./src/screens/ActivityScreen";
 import { AppearanceScreen } from "./src/screens/AppearanceScreen";
 import { BackupRestoreScreen } from "./src/screens/BackupRestoreScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
@@ -70,7 +95,7 @@ import { useAppUpdates } from "./src/useAppUpdates";
 import { useCalendarNotifications } from "./src/useCalendarNotifications";
 
 type Layout = "covers" | "table";
-type MainTab = "library" | "discovery" | "lists";
+type MainTab = "library" | "discovery" | "lists" | "activity";
 
 type ImportTitle = (result: CatalogResult) => void;
 type DetailRoute = (
@@ -83,11 +108,13 @@ const tabTitles: Record<MainTab, string> = {
   library: "Library",
   discovery: "Discovery",
   lists: "Lists",
+  activity: "Activity",
 };
 
 const settingsTitles = {
   settings: "Settings",
   appearance: "Appearance",
+  dates: "Activity dates",
   notifications: "Notifications",
   providers: "Provider Integrations",
   credits: "Credits",
@@ -104,6 +131,16 @@ export function AppBody() {
   const styles = useStyles();
   const actionStyles = useActionStyles();
   const [ready, setReady] = useState(false);
+  const [activities, setActivities] = useState<MediaActivity[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [period, setPeriod] = useState<GoalPeriod>("Quarter");
+  const [preference, setPreference] = useState<DatePreference>("Ask me");
+  const [prompt, setPrompt] = useState<DatePrompt | null>(null);
+  const [section, setSection] = useState<"Calendar" | "Goals">("Calendar");
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [editingHistory, setEditingHistory] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const changingStatus = useRef(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarStart, setCalendarStart] = useState<{
     day: string;
@@ -157,7 +194,10 @@ export function AppBody() {
     Record<string, string>
   >({});
   const [draft, setDraft] = useState<EntryDraft>(emptyDraft());
+  const editedDates = useRef<Partial<EntryActivityDates>>({});
+  const activityPrepared = useRef(false);
   const savingEntry = useRef(false);
+  const [entryBusy, setEntryBusy] = useState(false);
   const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [journalDraft, setJournalDraft] = useState("");
   const [databaseError, setDatabaseError] = useState("");
@@ -167,9 +207,10 @@ export function AppBody() {
   const wide = width >= 720;
 
   const refresh = async () => {
-    const [nextEntries, nextLists] = await Promise.all([
+    const [nextEntries, nextLists, nextActivities] = await Promise.all([
       entryRepository.list(),
       listRepository.list(),
+      activityRepository.list(),
     ]);
     const orderPairs = await Promise.all(
       nextLists.map(
@@ -178,6 +219,7 @@ export function AppBody() {
       ),
     );
     setEntries(nextEntries);
+    setActivities(nextActivities);
     setLists(nextLists);
     setListEntryOrder(Object.fromEntries(orderPairs));
   };
@@ -186,8 +228,10 @@ export function AppBody() {
     setReady(false);
     setDatabaseError("");
     try {
-      const [nextPlans] = await Promise.all([
+      const [nextPlans, nextGoals, preferences] = await Promise.all([
         calendarPlanRepository.list(),
+        goalRepository.list(),
+        activityPreferences.load().catch(() => null),
         refresh(),
         __DEV__
           ? new Promise<void>((resolve) =>
@@ -196,6 +240,11 @@ export function AppBody() {
           : undefined,
       ]);
       setPlans(nextPlans);
+      setGoals(nextGoals);
+      if (preferences) {
+        setPreference(preferences.dates);
+        setPeriod(preferences.period);
+      }
       setReady(true);
     } catch {
       setDatabaseError(
@@ -311,8 +360,11 @@ export function AppBody() {
   };
 
   const openEditor = (entry?: MediaEntry) => {
+    if ((entry && changingStatus.current) || savingEntry.current) return;
     setDetailRoutes([]);
     setFormError("");
+    editedDates.current = {};
+    activityPrepared.current = false;
     setDraft(entry ? { ...entry } : emptyDraft());
     setJournal([]);
     setJournalDraft("");
@@ -351,6 +403,58 @@ export function AppBody() {
     setPlans((current) => current.filter((plan) => plan.id !== id));
   };
 
+  const updateEntryDates = (
+    id: string,
+    change: EntryActivityDates & { status?: MediaStatus; updatedAt: string },
+  ) => {
+    setEntries((current) =>
+      current
+        .map((item) => (item.id === id ? { ...item, ...change } : item))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    );
+  };
+
+  const saveActivity = async (edit: ActivityEdit, remove = false) => {
+    const { activity, updatedAt } = await activityRepository.save(edit, remove);
+    setActivities((current) => {
+      const rest = current.filter((item) => item.id !== activity.id);
+      return remove ? rest : [activity, ...rest];
+    });
+    if (activity.current) {
+      updateEntryDates(activity.mediaId, {
+        startDate: remove ? null : activity.startDate,
+        endDate: remove ? null : activity.endDate,
+        updatedAt,
+      });
+    }
+  };
+
+  const saveGoal = async (draft: GoalDraft) => {
+    const saved = await goalRepository.save(draft);
+    setGoals((current) =>
+      draft.id
+        ? current.map((goal) => (goal.id === saved.id ? saved : goal))
+        : [...current, saved],
+    );
+    if (!draft.id) {
+      setPeriod(saved.period);
+      await activityPreferences
+        .savePeriod(saved.period)
+        .catch(() =>
+          Alert.alert(
+            "Goal saved",
+            "Could not remember the preferred period on this device.",
+          ),
+        );
+    }
+    return saved;
+  };
+
+  const removeGoal = async (id: string) => {
+    await goalRepository.remove(id);
+    setGoals((current) => current.filter((goal) => goal.id !== id));
+  };
+
   const popDetails = () => setDetailRoutes((routes) => routes.slice(0, -1));
 
   const loadDetailJournal = async (id: string) => {
@@ -376,6 +480,10 @@ export function AppBody() {
       !editorVisible &&
       !creatingList &&
       !planning &&
+      !editingGoal &&
+      !editingHistory &&
+      !statusBusy &&
+      !prompt &&
       settingsPage !== "backup" &&
       settingsPage !== "providers",
     onOpen: ({ day, mediaId }) => {
@@ -383,10 +491,11 @@ export function AppBody() {
       setContextSelection(null);
       setDeletingList(null);
       setViewingListId(null);
-      setTab("library");
+      setTab("activity");
+      setSection("Calendar");
       setDetailRoutes([]);
       setCalendarStart((current) => ({ day, key: (current?.key ?? 0) + 1 }));
-      setCalendarOpen(true);
+      setCalendarOpen(false);
       const entry = entries.find((item) => item.id === mediaId);
       if (entry) openDetails(entry);
     },
@@ -402,12 +511,39 @@ export function AppBody() {
       ]);
   };
 
-  const changeDetailStatus = async (id: string, status: MediaStatus) => {
+  const changeStatus = async (entry: MediaEntry, status: MediaStatus) => {
+    if (changingStatus.current || savingEntry.current) return false;
+    if (status === entry.status) return true;
+    changingStatus.current = true;
+    setStatusBusy(true);
     try {
-      await entryRepository.setStatus(id, status);
-      await refresh();
-    } catch {
-      Alert.alert("Could not update status", "Try changing the status again.");
+      const change = await prepareActivity(
+        entry.status,
+        { ...entry, status, ...datesForStatus(entry, status) },
+        preference,
+        setPrompt,
+      );
+      if (!change) return false;
+      const result = await entryRepository.setStatus(
+        entry.id,
+        change.status,
+        change,
+        entry.status === "Completed" && change.status === "In Progress",
+      );
+      if (result) {
+        updateEntryDates(entry.id, {
+          ...result.change,
+          updatedAt: result.updatedAt,
+        });
+        setActivities((current) => [
+          ...current.filter((item) => item.mediaId !== entry.id),
+          ...result.activities,
+        ]);
+      }
+      return true;
+    } finally {
+      changingStatus.current = false;
+      setStatusBusy(false);
     }
   };
 
@@ -439,12 +575,27 @@ export function AppBody() {
     key: K,
     value: EntryDraft[K],
   ) => {
+    if (savingEntry.current) return;
     setFormError("");
-    setDraft((current) => ({ ...current, [key]: value }));
+    if (key === "status" && value !== draft.status) {
+      activityPrepared.current = false;
+    }
+    if (key === "startDate" || key === "endDate") {
+      editedDates.current = { ...editedDates.current, [key]: value };
+    }
+    const manualDates = editedDates.current;
+    setDraft((current) => {
+      const next = { ...current, [key]: value };
+      if (key !== "status" || current.status === next.status) return next;
+      const original = entries.find((entry) => entry.id === current.id);
+      return original
+        ? { ...next, ...datesForStatus(original, next.status), ...manualDates }
+        : next;
+    });
   };
 
   const saveCurrentEntry = async () => {
-    if (savingEntry.current) return;
+    if (savingEntry.current || changingStatus.current) return;
     if (!draft.title.trim()) {
       setFormError("Enter a title to save this entry.");
       return;
@@ -490,11 +641,35 @@ export function AppBody() {
     }
     setFormError("");
     savingEntry.current = true;
+    setEntryBusy(true);
     try {
-      const entryId = await entryRepository.save(draft);
-      setDraft((current) =>
-        current === draft ? { ...current, id: entryId } : current,
+      const change = activityPrepared.current
+        ? draft
+        : await prepareActivity(
+            original?.status,
+            draft,
+            preference,
+            setPrompt,
+            editedDates.current,
+          );
+      if (!change) return;
+      const saved = { ...draft, ...change };
+      if (draft.startDate !== saved.startDate)
+        editedDates.current.startDate = saved.startDate;
+      if (draft.endDate !== saved.endDate)
+        editedDates.current.endDate = saved.endDate;
+      activityPrepared.current = true;
+      setDraft(saved);
+      const issue = entryDateError(saved.startDate, saved.endDate);
+      if (issue) {
+        setFormError(issue);
+        return;
+      }
+      const entryId = await entryRepository.save(
+        saved,
+        original?.status === "Completed" && change.status === "In Progress",
       );
+      setDraft({ ...saved, id: entryId });
       if (journalDraft.trim())
         await journalRepository.create(entryId, journalDraft);
       await refresh();
@@ -505,6 +680,7 @@ export function AppBody() {
       );
     } finally {
       savingEntry.current = false;
+      setEntryBusy(false);
     }
   };
 
@@ -583,6 +759,7 @@ export function AppBody() {
   if (settingsPage === "backup") {
     return (
       <BackupRestoreScreen
+        goalCount={goals.length}
         titleCount={entries.length}
         listCount={lists.length}
         onBack={() => setSettingsPage("settings")}
@@ -596,6 +773,8 @@ export function AppBody() {
         onRestored={(backup) => {
           const library = restoredLibrary(backup);
           setEntries(library.entries);
+          setActivities(backup.activities);
+          setGoals(backup.goals);
           setPlans(backup.plans);
           setLists(library.lists);
           setListEntryOrder(library.order);
@@ -680,16 +859,6 @@ export function AppBody() {
         </View>
         {!settingsPage && !creatingList && !viewingList ? (
           <View style={styles.headerActions}>
-            {tab === "library" ? (
-              <Pressable
-                onPress={() => setCalendarOpen(true)}
-                style={styles.calendarHeaderButton}
-                accessibilityRole="button"
-                accessibilityLabel="Open calendar"
-              >
-                <Icon name="calendar" size={22} color={palette.violetText} />
-              </Pressable>
-            ) : null}
             <Pressable
               onPress={() => setSettingsPage("settings")}
               style={styles.settingsHeaderButton}
@@ -715,7 +884,44 @@ export function AppBody() {
             settingsPage ? "no-hide-descendants" : "auto"
           }
         >
-          {tab === "discovery" ? (
+          {tab === "activity" ? (
+            settingsPage ? null : section === "Calendar" ? (
+              <CalendarScreen
+                key={calendarStart?.key}
+                initialDay={calendarStart?.day}
+                renderTabs={(onToday) => (
+                  <ActivityTabs
+                    section={section}
+                    onChange={setSection}
+                    onToday={onToday}
+                  />
+                )}
+                notificationWarning={
+                  notifications.warning || notifications.error
+                }
+                onPlanningChange={setPlanning}
+                plans={plans}
+                entries={entries}
+                onOpenEntry={(entry) => openDetails(entry)}
+                onSavePlan={savePlan}
+                onRemovePlan={removePlan}
+              />
+            ) : (
+              <>
+                <ActivityTabs section={section} onChange={setSection} />
+                <Goals
+                  entries={entries}
+                  activities={activities}
+                  goals={goals}
+                  period={period}
+                  onOpen={(entry) => openDetails(entry)}
+                  onEditing={setEditingGoal}
+                  onSave={saveGoal}
+                  onRemove={removeGoal}
+                />
+              </>
+            )
+          ) : tab === "discovery" ? (
             <DiscoveryScreen
               active={!settingsPage}
               entries={entries}
@@ -836,12 +1042,22 @@ export function AppBody() {
             onOpenCalendar={() => setCalendarOpen(true)}
           />
         )
+      ) : settingsPage === "dates" ? (
+        <ActivityDates
+          preference={preference}
+          onChange={async (value) => {
+            await activityPreferences.saveDates(value);
+            setPreference(value);
+          }}
+        />
       ) : settingsPage === "appearance" ? (
         <AppearanceScreen />
       ) : settingsPage === "about" || settingsPage === "libraryUpdate" ? (
         <AboutScreen updates={updates} />
       ) : settingsPage === "settings" ? (
         <SettingsScreen
+          activityDates={preference}
+          onOpenActivityDates={() => setSettingsPage("dates")}
           installedVersion={updates.installedVersion}
           onOpenAbout={() => setSettingsPage("about")}
           onOpenAppearance={() => setSettingsPage("appearance")}
@@ -897,6 +1113,15 @@ export function AppBody() {
             active={tab === "lists"}
             onPress={() => setTab("lists")}
           />
+          <BottomTab
+            label="ACTIVITY"
+            icon="calendar"
+            active={tab === "activity"}
+            onPress={() => {
+              setCalendarStart(null);
+              setTab("activity");
+            }}
+          />
         </View>
       ) : null}
 
@@ -913,14 +1138,19 @@ export function AppBody() {
 
       <EntryFormModal
         visible={editorVisible}
+        saving={entryBusy}
+        saveDisabled={statusBusy}
         onRelated={openRelated}
         entries={entries}
-        onClose={() => setEditorVisible(false)}
+        onClose={() => {
+          if (!savingEntry.current) setEditorVisible(false);
+        }}
         onSave={() => void saveCurrentEntry()}
         onDelete={deleteCurrentEntry}
         draft={draft}
         setValue={setValue}
         onChangeType={(type) => {
+          if (savingEntry.current) return;
           setFormError("");
           setDraft((current) => changeDraftType(current, type, lists));
         }}
@@ -958,22 +1188,31 @@ export function AppBody() {
                   {entry ? (
                     <EntryDetails
                       detailEntry={entry}
+                      activities={activities.filter(
+                        (a) => a.mediaId === entry.id,
+                      )}
+                      onHistoryEditing={setEditingHistory}
+                      onActivity={saveActivity}
                       backLabel={
                         index > 0
                           ? "Back to previous title"
                           : editorVisible
                             ? "Back to lookup"
-                            : calendarOpen
+                            : calendarOpen ||
+                                (tab === "activity" && section === "Calendar")
                               ? "Back to calendar"
-                              : tab === "discovery"
-                                ? "Back to Discovery"
-                                : undefined
+                              : tab === "activity"
+                                ? "Back to goal"
+                                : tab === "discovery"
+                                  ? "Back to Discovery"
+                                  : undefined
                       }
                       plans={plans.filter((plan) => plan.mediaId === entry.id)}
                       onPlanningChange={setPlanning}
                       onSavePlan={savePlan}
                       onRemovePlan={removePlan}
                       onClose={popDetails}
+                      statusBusy={statusBusy || entryBusy}
                       onEdit={openEditor}
                       journal={detailJournals[entry.id] ?? []}
                       journalDraft={detailJournalDrafts[entry.id] ?? ""}
@@ -983,9 +1222,14 @@ export function AppBody() {
                           [entry.id]: value,
                         }))
                       }
-                      onChangeStatus={(status) =>
-                        void changeDetailStatus(entry.id, status)
-                      }
+                      onChangeStatus={(status) => {
+                        void changeStatus(entry, status).catch(() =>
+                          Alert.alert(
+                            "Could not update status",
+                            "Try changing the status again.",
+                          ),
+                        );
+                      }}
                       onChangeRating={(rating) =>
                         changeDetailRating(entry.id, rating)
                       }
@@ -1064,6 +1308,7 @@ export function AppBody() {
         <ContextActionSheet
           key={`${contextSelection!.kind}:${contextSelection!.id}`}
           target={contextTarget}
+          statusBusy={statusBusy || entryBusy}
           lists={lists}
           onClose={() => setContextSelection(null)}
           onOpen={() => {
@@ -1071,11 +1316,11 @@ export function AppBody() {
             if (contextEntry) void openDetails(contextEntry);
             else if (contextList) setViewingListId(contextList.id);
           }}
-          onChangeStatus={async (status) => {
-            if (!contextEntry) return;
-            await entryRepository.setStatus(contextEntry.id, status);
-            await refresh();
-          }}
+          onChangeStatus={(status) =>
+            contextEntry
+              ? changeStatus(contextEntry, status)
+              : Promise.resolve(false)
+          }
           onToggleMembership={async (listId, included) => {
             if (!contextEntry) return;
             await listRepository.setMembership(
@@ -1094,6 +1339,16 @@ export function AppBody() {
             if (contextEntry) await removeTitle(contextEntry.id);
             else if (contextList) await listRepository.remove(contextList.id);
             await refresh();
+          }}
+        />
+      ) : null}
+      {prompt ? (
+        <DateQuestion
+          key={prompt.kind}
+          prompt={prompt}
+          onAnswer={(answer) => {
+            setPrompt(null);
+            prompt.resolve(answer);
           }}
         />
       ) : null}

@@ -13,6 +13,24 @@ title: Library and lists
 - Use **Your note** for one editable note and **Journal** for separate dated entries. Personal ratings and start/end dates are optional.
 - Touch and hold a title for quick actions. On a list title, this still opens the title overview rather than starting a drag.
 
+## Activity and goals
+
+Open **Activity → Calendar** to plan a title. Plans don't change your status or count toward goals.
+
+1. Open **Activity → Goals** and tap **+**. Choose the media type and target.
+2. Pick a month, quarter, year, or custom range. Use the arrows to move between periods. The first goal starts with this quarter; Rocket remembers the last period you used on this device.
+3. Choose whether repeats count. With repeats off, each title counts once within that goal's period. Tap **Save**.
+
+Only completed activities with a finish date in the period, through today, count. A completion can count toward multiple goals, even ones you create later. Open a goal to see its titles, review missing finish dates, edit the target, or delete the goal. Deleting a goal keeps all your titles and activity history. When a period ends, the goal moves to **History** under the year it ended.
+
+### Record or correct dates
+
+**Settings → Activity dates** lets you choose **Ask me**, **Use today’s date**, or **Don’t ask** when starting or finishing a title. You can always skip a date when asked.
+
+Open a title's **Activity history** to see its three most recent activities. Expand the timeline to see older records. Tap a record to edit its dates or remove it. Use **+** to add a past completion without changing the current status. Corrections update all affected goals, including past ones.
+
+Choose **Revisiting** to start again while keeping previous completions. If you marked a title Completed by mistake, switch to **In Progress** and choose to continue the previous activity. This clears its finish date and removes that completion from goals.
+
 ## Create and organize lists
 
 1. Open **Lists** and create a list. Choose its media type, name, icon, and accent. A list can contain only titles of its chosen type.
@@ -20,4 +38,4 @@ title: Library and lists
 3. To change the order, open **Reorder titles**, hold and drag a title, then tap **Save**. Other titles shift as you drag, and **Cancel** leaves the saved order unchanged. Screen-reader actions can move a title up or down.
 4. To change the look, tap **Accent** in the list header, or use the pencil next to the name to change the icon.
 
-Removing a title **from a list** or deleting a list doesn't delete titles, notes, or journals from your library. Deleting a title **from the library** also removes its note, journal, and list memberships.
+Removing a title **from a list** or deleting a list preserves the title and its personal data. Deleting a title **from the library** also removes its note, journal, list memberships, plans, and activity history. Goal counts update automatically.

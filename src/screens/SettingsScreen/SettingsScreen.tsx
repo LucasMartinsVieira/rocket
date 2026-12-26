@@ -6,6 +6,8 @@ import { usePalette } from "../../themeContext";
 import { useStyles } from "./styles";
 
 type Props = {
+  activityDates: string;
+  onOpenActivityDates: () => void;
   onOpenAbout: () => void;
   installedVersion: string | null;
   onOpenAppearance: () => void;
@@ -16,6 +18,8 @@ type Props = {
 };
 
 export function SettingsScreen({
+  activityDates,
+  onOpenActivityDates,
   onOpenAbout,
   installedVersion,
   onOpenAppearance,
@@ -42,6 +46,21 @@ export function SettingsScreen({
         <View style={styles.settingsLinkCopy}>
           <Text style={styles.settingsLinkTitle}>Appearance</Text>
           <Text style={styles.settingsLinkSubtitle}>{appearanceLabel}</Text>
+        </View>
+        <Icon name="chevronRight" size={20} color={palette.faint} />
+      </Pressable>
+      <Pressable
+        onPress={onOpenActivityDates}
+        style={styles.settingsLink}
+        accessibilityRole="button"
+        accessibilityLabel={`Activity dates, ${activityDates}`}
+      >
+        <View style={styles.settingsLinkIcon}>
+          <Icon name="history" size={21} color={palette.violetText} />
+        </View>
+        <View style={styles.settingsLinkCopy}>
+          <Text style={styles.settingsLinkTitle}>Activity dates</Text>
+          <Text style={styles.settingsLinkSubtitle}>{activityDates}</Text>
         </View>
         <Icon name="chevronRight" size={20} color={palette.faint} />
       </Pressable>

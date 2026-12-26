@@ -38,7 +38,7 @@ function sheet(target = { kind: "entry", entry }, handlers = {}) {
       lists: [bookList, movieList],
       onClose: () => {},
       onOpen: () => {},
-      onChangeStatus: async () => {},
+      onChangeStatus: async () => true,
       onToggleMembership: async () => {},
       onDuplicate: async () => {},
       onDelete: async () => {},
@@ -130,6 +130,7 @@ test("status selector offers all six explicit statuses and waits for persistence
   const ui = sheet(undefined, {
     onChangeStatus: async (status) => {
       selected = status;
+      return true;
     },
   });
   byLabel(ui.render(), "Status: Planned").props.onPress();
@@ -144,6 +145,26 @@ test("status selector offers all six explicit statuses and waits for persistence
   });
   assert.ok(byLabel(updated, "Status: Paused"));
   assert.equal(byLabel(updated, "Planned"), undefined);
+});
+
+test("cancelled and failed status changes keep the selector open", async () => {
+  let fail = false;
+  const ui = sheet(undefined, {
+    onChangeStatus: async () => {
+      if (fail) throw new Error("Database unavailable");
+      return false;
+    },
+  });
+  byLabel(ui.render(), "Status: Planned").props.onPress();
+  byLabel(ui.render(), "Completed").props.onPress();
+  await settle();
+  assert.equal(byLabel(ui.render(), "Completed").props.disabled, false);
+  assert.doesNotMatch(text(ui.render()), /Could not update status/);
+  fail = true;
+  byLabel(ui.render(), "Completed").props.onPress();
+  await settle();
+  assert.ok(byLabel(ui.render(), "Completed"));
+  assert.match(text(ui.render()), /Could not update status/);
 });
 
 test("list picker filters incompatible lists and uses live membership counts", async () => {

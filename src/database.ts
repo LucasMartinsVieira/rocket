@@ -72,6 +72,15 @@ async function migrateDatabase(db: SQLite.SQLiteDatabase) {
       label TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS calendar_plans_media_id ON calendar_plans (media_id);
+    CREATE TABLE IF NOT EXISTS goals (
+      id TEXT PRIMARY KEY NOT NULL,
+      media_type TEXT NOT NULL CHECK (media_type IN (${listMediaTypes})),
+      target INTEGER NOT NULL CHECK (typeof(target) = 'integer' AND target > 0),
+      period TEXT NOT NULL CHECK (period IN ('Month','Quarter','Year','Custom')),
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL CHECK (end_date >= start_date),
+      include_repeats INTEGER NOT NULL CHECK (include_repeats IN (0,1))
+    );
     CREATE TABLE IF NOT EXISTS discovery_cache (
       path TEXT PRIMARY KEY NOT NULL,
       response TEXT NOT NULL,
@@ -131,6 +140,34 @@ async function migrateDatabase(db: SQLite.SQLiteDatabase) {
   }
   if (!mediaColumns.some((column) => column.name === "end_date")) {
     await db.execAsync("ALTER TABLE media_entries ADD COLUMN end_date TEXT");
+  }
+  // Create and seed together, once. An intentionally removed record must
+  // never reappear on restart. Legacy dates alone don't imply completion.
+  if (
+    !(await db.getFirstAsync(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_activities'",
+    ))
+  ) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE media_activities (
+          id TEXT PRIMARY KEY NOT NULL,
+          media_id TEXT NOT NULL REFERENCES media_entries(id) ON DELETE CASCADE,
+          state TEXT NOT NULL CHECK (state IN ('Ongoing','Completed','Abandoned')),
+          start_date TEXT,
+          end_date TEXT CHECK (end_date >= start_date),
+          current INTEGER NOT NULL CHECK (current IN (0,1) AND (current OR state <> 'Ongoing')),
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX activities_media_id ON media_activities(media_id);
+        CREATE UNIQUE INDEX current_activity ON media_activities(media_id) WHERE current = 1;
+        INSERT INTO media_activities
+          SELECT id, id, CASE status WHEN 'Completed' THEN 'Completed'
+            WHEN 'Dropped' THEN 'Abandoned' ELSE 'Ongoing' END,
+            start_date, end_date, 1, updated_at
+          FROM media_entries WHERE status <> 'Planned';
+      `);
+    });
   }
   if (!mediaColumns.some((column) => column.name === "book_edition")) {
     await db.execAsync(

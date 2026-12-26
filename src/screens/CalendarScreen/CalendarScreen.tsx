@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { BackHandler, FlatList, Pressable, Text, View } from "react-native";
 import { CalendarGrid } from "../../components/CalendarGrid";
 import { Icon } from "../../components/Icon";
@@ -25,6 +25,7 @@ const agendaDate = new Intl.DateTimeFormat(undefined, {
 
 export function CalendarScreen({
   initialDay,
+  renderTabs,
   backLabel = "Back to library",
   notificationWarning,
   onPlanningChange,
@@ -36,11 +37,12 @@ export function CalendarScreen({
   onRemovePlan,
 }: PlanChanges & {
   initialDay?: string;
+  renderTabs?: (today: () => void) => ReactNode;
   backLabel?: string;
   notificationWarning?: string;
   plans: CalendarPlan[];
   entries: MediaEntry[];
-  onBack: () => void;
+  onBack?: () => void;
   onOpenEntry: (entry: MediaEntry) => void;
 }) {
   const palette = usePalette();
@@ -77,11 +79,12 @@ export function CalendarScreen({
   );
 
   useEffect(() => {
+    if (!onBack && !pickingTitle) return;
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
         if (pickingTitle) setPickingTitle(false);
-        else onBack();
+        else onBack?.();
         return true;
       },
     );
@@ -104,26 +107,30 @@ export function CalendarScreen({
         />
       ) : (
         <>
-          <View style={styles.header}>
-            <Pressable
-              onPress={onBack}
-              accessibilityLabel={backLabel}
-              accessibilityRole="button"
-              style={actionStyles.quietAction}
-            >
-              <Icon name="arrowLeft" size={24} color={palette.ink} />
-            </Pressable>
-            <Text style={styles.title} accessibilityRole="header">
-              Calendar
-            </Text>
-            <Pressable
-              onPress={() => select(todayCalendarDate())}
-              accessibilityRole="button"
-              style={actionStyles.quietAction}
-            >
-              <Text style={styles.todayText}>Today</Text>
-            </Pressable>
-          </View>
+          {renderTabs ? (
+            renderTabs(() => select(todayCalendarDate()))
+          ) : (
+            <View style={styles.header}>
+              <Pressable
+                onPress={onBack}
+                accessibilityLabel={backLabel}
+                accessibilityRole="button"
+                style={actionStyles.quietAction}
+              >
+                <Icon name="arrowLeft" size={24} color={palette.ink} />
+              </Pressable>
+              <Text style={styles.title} accessibilityRole="header">
+                Calendar
+              </Text>
+              <Pressable
+                onPress={() => select(todayCalendarDate())}
+                accessibilityRole="button"
+                style={actionStyles.quietAction}
+              >
+                <Text style={styles.todayText}>Today</Text>
+              </Pressable>
+            </View>
+          )}
           <FlatList
             data={plansByDay.get(selected) ?? []}
             keyExtractor={({ plan }) => plan.id}

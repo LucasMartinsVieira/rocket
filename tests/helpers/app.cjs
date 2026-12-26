@@ -6,6 +6,11 @@ exports.mountApp = async function mountApp({
   entries,
   related = {},
   BackHandler,
+  activityPreferences = {
+    load: async () => ({ dates: "Ask me", period: "Quarter" }),
+  },
+  entryRepository = { list: async () => entries },
+  goalRepository = { list: async () => [] },
 }) {
   const ui = mount(
     "../App.tsx",
@@ -13,6 +18,18 @@ exports.mountApp = async function mountApp({
     {},
     {
       "./src/AppearanceProvider": {},
+      "./src/activity": load("activity.ts", { "./model": load("model.ts") }),
+      "./src/components/ActivityHistory": { DateQuestion: "DateQuestion" },
+      "./src/repositories/activityPreferences": { activityPreferences },
+      "./src/repositories/activityRepository": {
+        activityRepository: { list: async () => [] },
+      },
+      "./src/repositories/goalRepository": { goalRepository },
+      "./src/screens/ActivityScreen": {
+        ActivityTabs: "ActivityTabs",
+        Goals: "Goals",
+        ActivityDates: "ActivityDates",
+      },
       "./src/screens/AboutScreen": {},
       "./src/useAppUpdates": { useAppUpdates: () => ({}) },
       "./src/useCalendarNotifications": {
@@ -21,7 +38,9 @@ exports.mountApp = async function mountApp({
       "./src/screens/AppearanceScreen": {},
       "react-native-gesture-handler": {},
       "./src/backup": {},
-      "./src/components/ContextActionSheet": {},
+      "./src/components/ContextActionSheet": {
+        ContextActionSheet: "ContextActionSheet",
+      },
       "./src/components/DeleteConfirmationDialog": {},
       "./src/components/Icon": { Icon: "Icon" },
       "./src/components/MediaUI": { BottomTab: "BottomTab" },
@@ -31,7 +50,7 @@ exports.mountApp = async function mountApp({
         calendarPlanRepository: { list: async () => [] },
       },
       "./src/repositories/entryRepository": {
-        entryRepository: { list: async () => entries },
+        entryRepository,
       },
       "./src/repositories/journalRepository": {
         journalRepository: { listForEntry: async () => [] },

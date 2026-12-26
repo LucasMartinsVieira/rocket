@@ -64,6 +64,18 @@ const metrics = [
     icon: "calendar",
   },
   {
+    key: "activities",
+    label: "Activity history",
+    detail: "Dates and repeat completions",
+    icon: "history",
+  },
+  {
+    key: "goals",
+    label: "Goals",
+    detail: "Targets, periods, and repeat settings",
+    icon: "trophy",
+  },
+  {
     key: "ratings",
     label: "Rated titles",
     detail: "Your personal star ratings",
@@ -232,18 +244,20 @@ function Note({
 
 const dateLabel = (date: string) => new Date(date).toLocaleString();
 const number = (value: number) => value.toLocaleString();
-const libraryCount = (titles: number, lists: number) =>
-  `${number(titles)} ${titles === 1 ? "title" : "titles"} · ${number(lists)} ${lists === 1 ? "list" : "lists"}`;
+const libraryCount = (titles: number, lists: number, goals: number) =>
+  `${number(titles)} ${titles === 1 ? "title" : "titles"} · ${number(lists)} ${lists === 1 ? "list" : "lists"} · ${number(goals)} ${goals === 1 ? "goal" : "goals"}`;
 
 export function BackupRestoreScreen({
   titleCount,
   listCount,
+  goalCount = 0,
   onBack,
   onLibrary,
   onRestored,
 }: {
   titleCount: number;
   listCount: number;
+  goalCount?: number;
   onBack: () => void;
   onLibrary: () => void;
   onRestored: (backup: LibraryBackup) => void;
@@ -259,7 +273,7 @@ export function BackupRestoreScreen({
   const [notice, setNotice] = useState("");
   const [exportError, setExportError] = useState("");
   const operation = useRef(false);
-  const occupied = titleCount > 0 || listCount > 0;
+  const occupied = titleCount > 0 || listCount > 0 || goalCount > 0;
   const file = "file" in state ? state.file : undefined;
   const counts = file ? snapshotCounts(file.backup) : undefined;
   const exportCounts = snapshot ? snapshotCounts(snapshot.backup) : undefined;
@@ -432,8 +446,8 @@ export function BackupRestoreScreen({
                 icon="folderUp"
               />
               <Text style={styles.backupCopy}>
-                Save titles, ratings, notes, journals, calendar plans, and
-                custom list order in a portable JSON file.
+                Save titles, ratings, notes, journals, activity history, goals,
+                calendar plans, and custom list order in a portable JSON file.
               </Text>
               <Button
                 label="Export backup file"
@@ -502,6 +516,11 @@ export function BackupRestoreScreen({
                     "calendar",
                     "Calendar plans",
                     "Dates, times, labels, and reminders",
+                  ],
+                  [
+                    "history",
+                    "Activity history and goals",
+                    "Start and finish dates, repeats, and targets",
                   ],
                   [
                     "shield",
@@ -576,8 +595,8 @@ export function BackupRestoreScreen({
                 />
                 <Text style={styles.backupCopy}>
                   This backup replaces rather than merges with your current
-                  library. The {libraryCount(titleCount, listCount)} on this
-                  device will be overwritten.
+                  library. The {libraryCount(titleCount, listCount, goalCount)}{" "}
+                  on this device will be overwritten.
                 </Text>
                 <Button
                   label="Back up current library first"
@@ -762,7 +781,7 @@ export function BackupRestoreScreen({
               <Note
                 icon="lockOpen"
                 tone="amber"
-                message="This file is not encrypted. It contains your private notes, journal entries, and calendar plans. Provider credentials are not included."
+                message="This file is not encrypted. It contains your private notes, journal entries, activity history, goals, and calendar plans. Provider credentials are not included."
               />
               <Note
                 icon="image"
@@ -833,19 +852,20 @@ export function BackupRestoreScreen({
               </Text>
               <Text style={styles.backupCopy}>
                 {occupied
-                  ? "Your current titles, lists, notes, journal entries, and calendar plans will be replaced. "
+                  ? "Your current titles, lists, notes, journal entries, activity history, goals, and calendar plans will be replaced. "
                   : "This imports the backup into your empty library. "}
                 Provider credentials on this device will stay unchanged.
               </Text>
               <View style={styles.backupConfirmSummary}>
                 {occupied ? (
                   <Text style={[styles.backupMeta, styles.backupStruck]}>
-                    Current on device · {libraryCount(titleCount, listCount)}
+                    Current on device ·{" "}
+                    {libraryCount(titleCount, listCount, goalCount)}
                   </Text>
                 ) : null}
                 <Text style={styles.backupViolet}>Incoming restore</Text>
                 <Text style={styles.backupLabel}>
-                  {libraryCount(counts.titles, counts.lists)}
+                  {libraryCount(counts.titles, counts.lists, counts.goals)}
                 </Text>
                 <Text style={styles.backupMeta}>
                   Provider credentials stay unchanged.

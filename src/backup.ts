@@ -1,9 +1,14 @@
+import { activityState, initialActivity } from "./activity";
+import { validGoal } from "./goals";
 import {
+  ACTIVITY_STATES,
   type BookEdition,
   type CalendarPlan,
   type CustomList,
   comparePlans,
   entryDateError,
+  GOAL_PERIODS,
+  type Goal,
   isCalendarDate,
   isCalendarTime,
   type JournalEntry,
@@ -11,12 +16,13 @@ import {
   LIST_ICONS,
   MAX_PLAN_LABEL_LENGTH,
   MEDIA_TYPES,
+  type MediaActivity,
   type MediaEntry,
   openLibraryWorkId,
   STATUSES,
 } from "./model";
 
-export const BACKUP_VERSION = 5;
+export const BACKUP_VERSION = 6;
 export const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
 
 export type LibraryBackup = {
@@ -27,6 +33,8 @@ export type LibraryBackup = {
   lists: (CustomList & { entryIds: string[] })[];
   journals: JournalEntry[];
   plans: CalendarPlan[];
+  activities: MediaActivity[];
+  goals: Goal[];
 };
 
 export class BackupFileError extends Error {
@@ -132,13 +140,7 @@ export function validateBackup(value: unknown): LibraryBackup {
     !Number.isSafeInteger(version)
   )
     invalid();
-  if (
-    version !== 1 &&
-    version !== 2 &&
-    version !== 3 &&
-    version !== 4 &&
-    version !== BACKUP_VERSION
-  )
+  if (version < 1 || version > BACKUP_VERSION)
     throw new BackupFileError("version");
   const hasEntryDates = version >= 2;
   const exportedAt = date(root.exportedAt);
@@ -241,6 +243,69 @@ export function validateBackup(value: unknown): LibraryBackup {
     return { id: id(plan.id), mediaId, day, label, time, reminder };
   });
   unique(plans.map((plan) => plan.id));
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const activities =
+    version < 6
+      ? entries.flatMap(initialActivity)
+      : array(root.activities).map((value) => {
+          const row = object(value);
+          const mediaId = id(row.mediaId);
+          const entry = byId.get(mediaId);
+          const state = choice(row.state, ACTIVITY_STATES);
+          const startDate = row.startDate === null ? null : text(row.startDate);
+          const endDate = row.endDate === null ? null : text(row.endDate);
+          const current = row.current;
+          if (
+            !entry ||
+            typeof current !== "boolean" ||
+            entryDateError(startDate, endDate) ||
+            (!current && state === "Ongoing") ||
+            (current &&
+              (state !== activityState(entry.status) ||
+                startDate !== entry.startDate ||
+                endDate !== entry.endDate))
+          )
+            invalid();
+          return {
+            id: id(row.id),
+            mediaId,
+            state,
+            current,
+            startDate,
+            endDate,
+            createdAt: date(row.createdAt),
+          };
+        });
+  unique(activities.map((a) => a.id));
+  const currentIds = activities.filter((a) => a.current).map((a) => a.mediaId);
+  unique(currentIds);
+  const current = new Set(currentIds);
+  for (const entry of entries) {
+    if (
+      entry.status !== "Planned" &&
+      (entry.startDate || entry.endDate) &&
+      !current.has(entry.id)
+    )
+      invalid();
+  }
+  const goals = (version < 6 ? [] : array(root.goals)).map((value) => {
+    const row = object(value);
+    const includeRepeats = row.includeRepeats;
+    const target = integer(row.target, Number.MAX_SAFE_INTEGER);
+    if (typeof includeRepeats !== "boolean" || target === null) invalid();
+    const goal = {
+      id: id(row.id),
+      mediaType: choice(row.mediaType, MEDIA_TYPES),
+      startDate: text(row.startDate),
+      endDate: text(row.endDate),
+      target,
+      includeRepeats,
+      period: choice(row.period, GOAL_PERIODS),
+    };
+    if (!validGoal(goal)) invalid();
+    return goal;
+  });
+  unique(goals.map((g) => g.id));
   return {
     format: "rocket-backup",
     version: BACKUP_VERSION,
@@ -249,6 +314,8 @@ export function validateBackup(value: unknown): LibraryBackup {
     lists,
     journals,
     plans: plans.sort(comparePlans),
+    activities,
+    goals,
   };
 }
 
@@ -268,6 +335,8 @@ export function snapshotCounts(backup: LibraryBackup) {
     lists: backup.lists.length,
     journals: backup.journals.length,
     plans: backup.plans.length,
+    activities: backup.activities.length,
+    goals: backup.goals.length,
     ratings: backup.entries.filter((entry) => entry.rating !== null).length,
   };
 }

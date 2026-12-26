@@ -76,6 +76,29 @@ export type MediaEntry = {
 
 export type EntryDraft = Omit<MediaEntry, "id" | "updatedAt"> & { id?: string };
 
+export const ACTIVITY_STATES = ["Ongoing", "Completed", "Abandoned"] as const;
+export type MediaActivity = {
+  id: string;
+  mediaId: string;
+  state: (typeof ACTIVITY_STATES)[number];
+  startDate: string | null;
+  endDate: string | null;
+  current: boolean;
+  createdAt: string;
+};
+
+export const GOAL_PERIODS = ["Month", "Quarter", "Year", "Custom"] as const;
+export type GoalPeriod = (typeof GOAL_PERIODS)[number];
+export type Goal = {
+  id: string;
+  mediaType: MediaType;
+  target: number;
+  period: GoalPeriod;
+  startDate: string;
+  endDate: string;
+  includeRepeats: boolean;
+};
+
 export type CalendarPlan = {
   id: string;
   mediaId: string;

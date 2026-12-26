@@ -1,8 +1,10 @@
 import { BACKUP_VERSION, type LibraryBackup, validateBackup } from "../backup";
 import { getDatabase } from "../database";
 import type { CustomList, JournalEntry } from "../model";
+import { insertActivity, readActivities } from "./activityRepository";
 import { insertPlan, readPlans } from "./calendarPlanRepository";
 import { type EntryRow, toEntry } from "./entryRow";
+import { insertGoal, readGoals } from "./goalRepository";
 
 async function exportLibraryBackup(): Promise<LibraryBackup> {
   const db = await getDatabase();
@@ -39,6 +41,8 @@ async function exportLibraryBackup(): Promise<LibraryBackup> {
       })),
       journals,
       plans,
+      activities: await readActivities(txn),
+      goals: await readGoals(txn),
     });
   });
   if (!backup) throw new Error("Could not read the library snapshot.");
@@ -55,6 +59,8 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
       DELETE FROM entry_lists;
       DELETE FROM journal_entries;
       DELETE FROM calendar_plans;
+      DELETE FROM media_activities;
+      DELETE FROM goals;
       DELETE FROM custom_lists;
       DELETE FROM media_entries;
     `);
@@ -117,6 +123,9 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
     for (const plan of backup.plans) {
       await insertPlan(txn, plan);
     }
+    for (const activity of backup.activities)
+      await insertActivity(txn, activity);
+    for (const goal of backup.goals) await insertGoal(txn, goal);
     if (await txn.getFirstAsync("PRAGMA foreign_key_check")) {
       throw new Error("Restored library contains invalid references.");
     }

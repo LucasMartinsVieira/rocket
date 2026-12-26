@@ -157,13 +157,15 @@ export const useStyles = createThemedStyles((palette) => ({
     marginTop: SPACING.compact,
   },
   bottomTab: {
-    minWidth: 90,
+    flex: 1,
+    minWidth: 44,
     minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
     gap: SPACING.xxs,
   },
   bottomTabLabel: {
+    textAlign: "center",
     color: palette.muted,
     fontSize: FONT_SIZES.micro,
     fontWeight: FONT_WEIGHTS.extrabold,

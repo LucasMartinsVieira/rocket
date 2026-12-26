@@ -61,7 +61,7 @@ Define spacing, text sizes, weights, and radii with `SPACING`, `FONT_SIZES`, `FO
 
 ## App structure and navigation
 
-The top-level destinations are **Library**, **Discovery**, and **Lists**. Use a bottom navigation bar on phones with clear text labels and simple icons. Use the theme’s accent for the selected destination and muted text for inactive items. Separate the bar from the content with a single seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
+The top-level destinations are **Library**, **Discovery**, **Lists**, and **Activity**. Use a bottom navigation bar on phones with clear text labels and simple icons. Use the theme’s accent for the selected destination and muted text for inactive items. Separate the bar from the content with a single seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
 
 On wider devices, retain the same navigation vocabulary and use the extra space for a two-column detail layout or a wider table.
 
@@ -88,7 +88,7 @@ Use a two-column poster grid on a phone. Each item contains a large cover, title
 │ Type / year│ Type / year     │
 │ Planned    │ Completed       │
 │                              │
-│ Library             Lists    │
+│ Library Discovery Lists Activity │
 └──────────────────────────────┘
 ```
 
@@ -110,6 +110,14 @@ The Games shelf also offers **Upcoming** for future first releases. Put expected
 
 **Most watched movies** and **Most watched TV shows** show MDBList’s weekly charts and share the lookup key. **See all** opens a paginated poster grid in provider order. Fetch details on preview and show the available metadata and source link. Show IMDb, Letterboxd, and separate Rotten Tomatoes critics’ and audience scores when available; keep them out of personal ratings. Recognize saved titles by their source identity, including earlier imports with matching IMDb IDs. Use cached chart results for no more than seven days.
 
+### Activity
+
+Activity opens to **Calendar** and **Goals**. Keep Today within reach in Calendar. Planning a title never changes actual dates, status, or goal counts.
+
+Goals supports all six media types. Start with the current quarter, then remember the last period used for creation on this device. Offer calendar months, quarters, years, and custom date ranges. Show exact dates and the number of qualifying completions before Save. Each goal can count all completions or each distinct title once within the period.
+
+Show active goals in deadline order, followed by achieved goals and an Upcoming section. Use a labeled count, a compact progress bar, time remaining and recent covers. History groups ended goals by end year. Details link to contributing titles and let the user review missing finish dates. Deleting a goal preserves the library and its history.
+
 ### Entry details
 
 Open a full-screen detail view on phones. Lead with the cover at a useful size and the title in plain text. Show alternate titles only when present, then status, type, release year, and creator with the appropriate role (director, author, developer, or studio/creator). Summary follows metadata. Keep the status easy to change without editing every field.
@@ -122,7 +130,9 @@ For title and list deletion, use a centered card in the current palette over an 
 
 ### Add and edit
 
-Start date and end date are optional personal calendar dates, separate from release year and status. Show their fields together after Status, and display only dates the user has set in entry details. Validate real calendar dates and chronological order when both are set. Status changes and catalog imports never set or overwrite them.
+Start and finish dates are optional personal calendar dates. Show the current pair together after Status. Validate real calendar dates and chronological order when both are set. Catalog imports never set or overwrite them. Settings → Activity dates controls missing dates on status changes: Ask me (default), Use today’s date, or Don’t ask. Resuming a paused title keeps its start date.
+
+Show the latest three records in a vertical timeline under **Activity history**, expandable to all records. Allow manual past completions and date corrections. Revisiting keeps previous completions. When switching from Completed to In Progress, offer to reopen the previous activity or start a new one as Revisiting. Explain the effect on goals before removing a completion.
 
 Use a full-screen form on Android rather than a tiny dialog. Group fields in this order: media type; title; alternate titles; cover image URL; creator and role; year; summary; status; note; custom lists. Labels sit above fields, use sentence case, and remain visible while typing. Use a numeric keyboard for year and multiline inputs for summary and note. Keep Save visible in the top bar or as a bottom action that clears the keyboard before saving. Do not let the keyboard cover the active field or Save.
 
