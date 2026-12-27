@@ -6,6 +6,8 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 const { DatabaseSync } = require("node:sqlite");
 const ts = require("typescript");
+const { mountApp } = require("./helpers/app.cjs");
+const { nodes } = require("./helpers/native-ui.cjs");
 
 function createLoader(dependencies = {}) {
   const modules = new Map();
@@ -38,6 +40,7 @@ function createLoader(dependencies = {}) {
 const load = createLoader();
 const model = load("model.ts");
 const backup = load("backup.ts");
+const goals = load("goals.ts");
 
 function openDatabase(native, onOpen = () => {}) {
   const connection = {
@@ -75,8 +78,363 @@ function openDatabase(native, onOpen = () => {}) {
     ...loadRepository("repositories/journalRepository.ts"),
     ...loadRepository("repositories/backupRepository.ts"),
     ...loadRepository("repositories/calendarPlanRepository.ts"),
+    ...loadRepository("repositories/activityRepository.ts"),
+    ...loadRepository("repositories/goalRepository.ts"),
   };
 }
+
+test("activity migration runs once, including completed titles without dates and planned titles with dates", async () => {
+  const native = new DatabaseSync(":memory:");
+  try {
+    const app = openDatabase(native);
+    const dated = await app.entryRepository.save({
+      ...model.emptyDraft(),
+      title: "Earlier",
+      status: "Completed",
+      startDate: "2024-01-11",
+      endDate: "2024-02-12",
+    });
+    const unknown = await app.entryRepository.save({
+      ...model.emptyDraft(),
+      title: "No dates",
+      status: "Completed",
+    });
+    await app.entryRepository.save({
+      ...model.emptyDraft(),
+      title: "Not completed",
+      endDate: "2024-02-12",
+    });
+    native.exec("DROP TABLE media_activities; DROP TABLE goals;");
+    const upgraded = openDatabase(native);
+    const rows = await upgraded.activityRepository.list();
+    assert.equal(rows.length, 2);
+    assert.equal(
+      rows.find((row) => row.mediaId === dated).startDate,
+      "2024-01-11",
+    );
+    assert.equal(
+      rows.find((row) => row.mediaId === dated).endDate,
+      "2024-02-12",
+    );
+    const undated = rows.find((row) => row.mediaId === unknown);
+    assert.equal(undated.endDate, null);
+    const snapshot = await upgraded.backupRepository.exportSnapshot();
+    const old = backup.validateBackup({
+      ...snapshot,
+      version: 5,
+      goals: undefined,
+      activities: undefined,
+    });
+    assert.equal(old.activities.length, 2);
+    assert.equal(old.goals.length, 0);
+    await upgraded.activityRepository.save(undated, true);
+    const restarted = openDatabase(native);
+    assert.equal((await restarted.activityRepository.list()).length, 1);
+    assert.equal((await restarted.entryRepository.list()).length, 3);
+    await restarted.backupRepository.replaceLibrary(old);
+    assert.equal((await restarted.activityRepository.list()).length, 2);
+  } finally {
+    native.close();
+  }
+});
+
+test("pause, replay, completion, correction and manual history preserve independent playthroughs", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const {
+      entryRepository: titles,
+      activityRepository: log,
+      goalRepository: targets,
+      backupRepository: files,
+    } = openDatabase(db);
+    const id = await titles.save({
+      ...model.emptyDraft(),
+      title: "Game",
+      type: "Game",
+      note: "Personal",
+    });
+    const goal = await targets.save({
+      mediaType: "Game",
+      period: "Quarter",
+      target: 2,
+      startDate: "2026-01-01",
+      endDate: "2026-03-31",
+      includeRepeats: true,
+    });
+    const progress = async (includeRepeats = true) =>
+      goals.goalProgress(
+        { ...goal, includeRepeats },
+        goals.completions(await titles.list(), await log.list()),
+        "2026-04-01",
+      );
+    await titles.setStatus(id, "In Progress", {
+      startDate: "2025-12-12",
+      endDate: null,
+    });
+    await titles.setStatus(id, "Paused");
+    await titles.setStatus(id, "In Progress");
+    const first = (await log.list())[0];
+    assert.equal(first.startDate, "2025-12-12");
+    await titles.save({
+      ...(await titles.list())[0],
+      status: "Completed",
+      endDate: "2026-01-01",
+    });
+    await titles.setStatus(id, "Revisiting");
+    const ongoing = (await log.list()).find((a) => a.current);
+    assert.equal(ongoing.startDate, null);
+    assert.equal(ongoing.endDate, null);
+    assert.notEqual(ongoing.id, first.id);
+    assert.equal((await progress()).items.length, 1);
+    await titles.setStatus(id, "Paused");
+    await titles.setStatus(id, "Revisiting");
+    await titles.setStatus(id, "Completed", {
+      startDate: "2026-03-31",
+      endDate: "2026-03-31",
+    });
+    await titles.setStatus(id, "Completed");
+    assert.equal((await log.list()).length, 2);
+    assert.equal((await progress()).achieved, true);
+    assert.equal((await progress(false)).items.length, 1);
+    await titles.setStatus(
+      id,
+      "In Progress",
+      { startDate: "2026-03-31", endDate: null },
+      true,
+    );
+    assert.equal((await log.list()).find((a) => a.current).id, ongoing.id);
+    assert.equal((await progress()).items.length, 1);
+    await log.save({ mediaId: id, startDate: null, endDate: "2026-02-01" });
+    assert.equal((await titles.list())[0].status, "In Progress");
+    assert.equal((await progress()).items.length, 2);
+    await log.save({ ...ongoing, startDate: "2026-03-30" });
+    assert.equal((await titles.list())[0].startDate, "2026-03-30");
+    await assert.rejects(
+      log.save({ ...first, startDate: "2027-01-01", endDate: "2026-01-01" }),
+    );
+    await targets.save({ ...goal, includeRepeats: false, target: 3 });
+    const snapshot = await files.exportSnapshot();
+    assert.equal(snapshot.goals.length, 1);
+    assert.equal(snapshot.goals[0].includeRepeats, false);
+    assert.equal(snapshot.activities.length, 3);
+    await targets.remove(goal.id);
+    assert.equal((await log.list()).length, 3);
+    assert.equal((await titles.list())[0].note, "Personal");
+    await titles.remove(id);
+    assert.equal((await log.list()).length, 0);
+    await files.replaceLibrary(backup.parseBackup(JSON.stringify(snapshot)));
+    assert.equal((await progress()).items.length, 2);
+    assert.equal((await targets.list())[0].target, 3);
+    await log.save(first, true);
+    assert.equal((await progress()).items.length, 1);
+    await titles.remove(id);
+    assert.equal((await targets.list()).length, 1);
+    assert.equal((await progress()).items.length, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("resuming a dropped title asks for a new finish and credits only that period", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, activityRepository } = openDatabase(db);
+  await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "Book",
+    type: "Book",
+    status: "Dropped",
+    startDate: "2024-02-01",
+    endDate: "2024-02-20",
+  });
+  const app = await mountApp({ entryRepository, activityRepository });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type)?.props;
+  screen("LibraryScreen").onOpen(screen("LibraryScreen").entries[0]);
+  screen("EntryDetails").onChangeStatus("In Progress");
+  await new Promise(setImmediate);
+  const [resumed] = await activityRepository.list();
+  assert.equal(resumed.startDate, "2024-02-01");
+  assert.equal(resumed.endDate, null);
+  assert.equal(screen("EntryDetails").detailEntry.endDate, null);
+  screen("EntryDetails").onChangeStatus("Completed");
+  const question = screen("DateQuestion");
+  assert.equal(question.prompt.kind, "finish");
+  question.onAnswer({ ...question.prompt.entry, endDate: "2025-01-03" });
+  await new Promise(setImmediate);
+  const records = goals.completions(
+    await entryRepository.list(),
+    await activityRepository.list(),
+  );
+  const count = (year) =>
+    goals.goalProgress(
+      {
+        mediaType: "Book",
+        target: 1,
+        includeRepeats: true,
+        ...goals.periodRange("Year", `${year}-01-01`),
+      },
+      records,
+      "2025-01-03",
+    ).count;
+  assert.equal(count(2024), 0);
+  assert.equal(count(2025), 1);
+});
+
+test("after deleting the current completion, starting again respects date preferences and preserves older reads", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, activityRepository } = openDatabase(db);
+  const mediaId = await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "Book",
+    type: "Book",
+    status: "Completed",
+  });
+  const { activity: older } = await activityRepository.save({
+    mediaId,
+    startDate: null,
+    endDate: "2023-01-01",
+  });
+  const app = await mountApp({
+    entryRepository,
+    activityRepository,
+    activityPreferences: {
+      load: async () => ({ dates: "Use today’s date", period: "Quarter" }),
+    },
+  });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type)?.props;
+  screen("LibraryScreen").onOpen(screen("LibraryScreen").entries[0]);
+  const details = () => screen("EntryDetails");
+  const current = details().activities.find((item) => item.current);
+  details().onChangeStatus("In Progress");
+  assert.equal(screen("DateQuestion").prompt.kind, "correct");
+  screen("DateQuestion").onAnswer(null);
+  await new Promise(setImmediate);
+  await details().onActivity(current, true);
+  details().onChangeStatus("In Progress");
+  assert.equal(screen("DateQuestion"), undefined);
+  await new Promise(setImmediate);
+  const activities = await activityRepository.list();
+  const started = activities.find((item) => item.current);
+  assert.equal(started.state, "Ongoing");
+  assert.equal(started.startDate, model.todayCalendarDate());
+  assert.notEqual(started.id, current.id);
+  assert.deepEqual(
+    activities.find((item) => item.id === older.id),
+    older,
+  );
+});
+
+test("a revisit after dropping a title preserves the abandoned dates and counts only the new finish", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const { entryRepository: titles, activityRepository: log } =
+      openDatabase(db);
+    const id = await titles.save({
+      ...model.emptyDraft(),
+      title: "Book",
+      type: "Book",
+      status: "Dropped",
+      startDate: "2024-03-01",
+      endDate: "2024-03-31",
+    });
+    const [abandoned] = await log.list();
+    const revisit = await titles.setStatus(id, "Revisiting");
+    assert.equal(revisit.change.startDate, null);
+    assert.equal(revisit.change.endDate, null);
+    assert.equal(revisit.activities.length, 2);
+    assert.deepEqual(
+      { ...revisit.activities.find(({ id }) => id === abandoned.id) },
+      { ...abandoned, current: false },
+    );
+    await titles.setStatus(id, "Completed", {
+      startDate: "2026-01-02",
+      endDate: "2026-01-04",
+    });
+    const completions = goals.completions(
+      await titles.list(),
+      await log.list(),
+    );
+    assert.equal(completions.length, 1);
+    assert.equal(completions[0].activity.endDate, "2026-01-04");
+  } finally {
+    db.close();
+  }
+});
+
+test("failed activity writes roll back status and dates; malformed goal and activity backups leave data intact", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const app = openDatabase(db);
+    const id = await app.entryRepository.save({
+      ...model.emptyDraft(),
+      status: "In Progress",
+      title: "Book",
+      startDate: "2026-01-01",
+    });
+    db.exec(
+      `CREATE TRIGGER simulate_failure BEFORE UPDATE ON media_activities BEGIN SELECT RAISE(ABORT, 'full'); END;`,
+    );
+    await assert.rejects(
+      app.entryRepository.setStatus(id, "Completed", {
+        startDate: "2026-01-01",
+        endDate: "2026-01-02",
+      }),
+      /full/,
+    );
+    const entry = (await app.entryRepository.list())[0];
+    assert.equal(entry.status, "In Progress");
+    assert.equal(entry.endDate, null);
+    await app.goalRepository.save({
+      mediaType: "Book",
+      period: "Custom",
+      target: 1,
+      startDate: "2026-01-01",
+      endDate: "2026-01-01",
+      includeRepeats: true,
+    });
+    const snapshot = await app.backupRepository.exportSnapshot();
+    for (const mutate of [
+      (x) => {
+        x.goals[0].period = "Quarter";
+      },
+      (x) => {
+        x.goals[0].target = 0;
+      },
+      (x) => {
+        x.goals[0].includeRepeats = 1;
+      },
+      (x) => {
+        x.goals[0].endDate = "2026-02-30";
+      },
+      (x) => {
+        x.activities[0].mediaId = "missing";
+      },
+      (x) => {
+        x.activities[0].current = false;
+      },
+      (x) => {
+        x.activities[0].startDate = null;
+      },
+      (x) => x.activities.push({ ...x.activities[0], id: "another" }),
+      (x) => x.goals.push(x.goals[0]),
+    ]) {
+      const copy = structuredClone(snapshot);
+      mutate(copy);
+      await assert.rejects(app.backupRepository.replaceLibrary(copy), {
+        kind: "invalid",
+      });
+    }
+    assert.equal((await app.entryRepository.list())[0].id, id);
+    assert.equal((await app.goalRepository.list()).length, 1);
+  } finally {
+    db.close();
+  }
+});
 
 test("repositories share initialization and retry after a failed open", async () => {
   const native = new DatabaseSync(":memory:");
@@ -169,6 +527,8 @@ test("JSON backup round trips metadata, links, notes, journals and ordered lists
       "lists",
       "journals",
       "plans",
+      "activities",
+      "goals",
     ]);
     await copy.entryRepository.save({
       ...model.emptyDraft(),
@@ -1104,6 +1464,189 @@ test("a book edition round trips independently of the work and can be replaced o
   }
 });
 
+test("date ranges cover leap days, year boundaries and clock changes", () => {
+  for (const [first, middle, last] of [
+    ["2024-02-28", "2024-02-29", "2024-03-01"],
+    ["2026-12-31", "2027-01-01", "2027-01-02"],
+    ["2026-03-07", "2026-03-08", "2026-03-09"],
+    ["2026-10-31", "2026-11-01", "2026-11-02"],
+  ]) {
+    assert.deepEqual(
+      [...model.planRangeDays(first, last)],
+      [first, middle, last],
+    );
+  }
+  assert.equal(model.planRangeDays("2024-01-01", "2024-12-31").length, 366);
+  assert.equal(model.planRangeDays("2024-01-01", "2025-01-01").length, 0);
+});
+
+test("range plans save atomically, skip existing days and keep independent reminders and edits", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const {
+      entryRepository,
+      calendarPlanRepository: plans,
+      backupRepository,
+    } = openDatabase(db);
+    const mediaId = await entryRepository.save({
+      ...model.emptyDraft(),
+      title: "Range book",
+      status: "Paused",
+    });
+    const before = JSON.stringify(await entryRepository.list());
+    const draft = {
+      mediaId,
+      day: "2099-12-30",
+      time: "18:30",
+      reminder: true,
+      label: " Evening reading ",
+    };
+    const old = await plans.save({
+      ...draft,
+      day: "2099-12-31",
+      time: null,
+      reminder: false,
+      label: "Earlier plan",
+    });
+    db.exec(`CREATE TRIGGER stop_calendar BEFORE INSERT ON calendar_plans
+      WHEN NEW.day='2100-01-01' BEGIN SELECT RAISE(ABORT, 'write failed'); END`);
+    await assert.rejects(plans.saveRange(draft, "2100-01-02"), /write failed/);
+    assert.deepEqual(
+      Array.from(await plans.list(), (item) => item.id),
+      [old.id],
+    );
+    db.exec("DROP TRIGGER stop_calendar");
+    const saved = await plans.saveRange(draft, "2100-01-02");
+    assert.deepEqual(
+      Array.from(saved, (item) => item.day),
+      ["2099-12-30", "2100-01-01", "2100-01-02"],
+    );
+    assert.equal(new Set(saved.map((item) => item.id)).size, 3);
+    assert.ok(
+      saved.every(
+        (item) =>
+          item.time === "18:30" &&
+          item.reminder &&
+          item.label === "Evening reading",
+      ),
+    );
+    assert.equal((await plans.saveRange(draft, "2100-01-02")).length, 0);
+    assert.deepEqual({ ...(await plans.list())[1] }, { ...old });
+    const snapshot = backup.parseBackup(
+      JSON.stringify(await backupRepository.exportSnapshot()),
+    );
+    assert.equal(snapshot.plans.length, 4);
+    await plans.save({ ...saved[1], label: "One day only" });
+    await plans.remove([saved[0]]);
+    assert.deepEqual(
+      Array.from(await plans.list(), (item) => item.label),
+      ["Earlier plan", "One day only", "Evening reading"],
+    );
+    const past = await plans.saveRange(
+      { ...draft, day: "2001-01-01" },
+      "2001-01-03",
+    );
+    assert.ok(past.every((item) => !item.reminder));
+    await assert.rejects(
+      plans.saveRange(draft, "2099-01-01"),
+      /Invalid calendar range/,
+    );
+    await assert.rejects(
+      plans.saveRange(old, "2100-02-01"),
+      /Invalid calendar range/,
+    );
+    assert.equal(JSON.stringify(await entryRepository.list()), before);
+  } finally {
+    db.close();
+  }
+});
+
+test("range removal survives restore, protects separate sessions and rolls back a stale selection", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const {
+      entryRepository,
+      calendarPlanRepository: repo,
+      backupRepository,
+    } = openDatabase(db);
+    const mediaId = await entryRepository.save({
+      ...model.emptyDraft(),
+      title: "A book",
+    });
+    const draft = {
+      mediaId,
+      day: "2099-12-28",
+      label: "Reading",
+      time: "18:00",
+      reminder: true,
+    };
+    const existing = await repo.save({ ...draft, day: "2099-12-31" });
+    const scheduled = await repo.saveRange(draft, "2100-01-03");
+    const extra = await repo.save(draft);
+    const adjacent = await repo.saveRange(
+      { ...draft, day: "2100-01-04" },
+      "2100-01-05",
+    );
+    assert.ok(scheduled[0].rangeId);
+    assert.ok(scheduled.every((item) => item.rangeId === scheduled[0].rangeId));
+    assert.notEqual(adjacent[0].rangeId, scheduled[0].rangeId);
+    const snapshot = backup.parseBackup(
+      JSON.stringify(await backupRepository.exportSnapshot()),
+    );
+    const legacy = backup.validateBackup({
+      ...snapshot,
+      plans: [{ ...existing, rangeId: undefined }],
+    });
+    assert.equal(legacy.plans[0].rangeId, null);
+    assert.throws(
+      () =>
+        backup.validateBackup({
+          ...snapshot,
+          plans: [{ ...existing, rangeId: "" }],
+        }),
+      { kind: "invalid" },
+    );
+    await backupRepository.replaceLibrary(snapshot);
+    const restored = await repo.list();
+    const anchor = restored.find((item) => item.id === scheduled[0].id);
+    assert.equal(anchor.rangeId, scheduled[0].rangeId);
+    const options = model.planRemovalOptions(anchor, restored);
+    assert.deepEqual(
+      Array.from(options, (item) => item.id),
+      Array.from(scheduled, (item) => item.id),
+    );
+    const changed = await repo.save({
+      ...options[3],
+      label: "Later",
+      time: "21:00",
+    });
+    assert.equal(changed.rangeId, anchor.rangeId);
+    await assert.rejects(repo.remove(options), /has changed/);
+    assert.equal((await repo.list()).length, restored.length);
+    await assert.rejects(
+      repo.remove([anchor, extra]),
+      /Invalid plan selection/,
+    );
+    const moved = await repo.save({ ...options[4], day: "2100-03-01" });
+    assert.equal(moved.rangeId, null);
+    const selection = model.planRemovalOptions(anchor, await repo.list());
+    assert.equal(selection.length, 5);
+    await repo.remove(selection);
+    assert.deepEqual(
+      new Set((await repo.list()).map((item) => item.id)),
+      new Set([
+        existing.id,
+        extra.id,
+        moved.id,
+        ...adjacent.map((item) => item.id),
+      ]),
+    );
+    assert.equal((await entryRepository.list())[0].id, mediaId);
+  } finally {
+    db.close();
+  }
+});
+
 test("calendar plans are independent all-day records and round trip through backups", async () => {
   const original = new DatabaseSync(":memory:");
   const target = new DatabaseSync(":memory:");
@@ -1185,7 +1728,7 @@ test("calendar plans are independent all-day records and round trip through back
       originalTitle,
     );
 
-    await app.calendarPlanRepository.remove(first.id);
+    await app.calendarPlanRepository.remove([moved]);
     assert.equal((await app.calendarPlanRepository.list())[0].id, second.id);
     assert.equal(
       JSON.stringify(await app.entryRepository.list()),
@@ -1211,7 +1754,8 @@ test("calendar migration keeps anytime plans and sorts local times through resto
     const [old] = await repo.list();
     assert.equal(old.time, null);
     assert.equal(old.reminder, false);
-    await repo.remove(old.id);
+    assert.equal(old.rangeId, null);
+    await repo.remove([old]);
     const mediaId = await app.entryRepository.save({
       ...model.emptyDraft(),
       title: "Timed",

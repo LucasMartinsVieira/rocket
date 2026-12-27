@@ -22,14 +22,6 @@ export const useStyles = createThemedStyles((palette) => ({
     alignItems: "center",
     gap: SPACING.sm,
   },
-  calendarHeaderButton: {
-    width: 48,
-    height: 48,
-    borderRadius: BORDER_RADIUS.xl,
-    backgroundColor: palette.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   settingsHeaderButton: {
     width: 52,
     height: 52,
@@ -68,7 +60,7 @@ export const useStyles = createThemedStyles((palette) => ({
     fontWeight: FONT_WEIGHTS.semibold,
   },
   bottomBar: {
-    height: 64,
+    minHeight: 64,
     backgroundColor: palette.surface,
     borderTopWidth: 1,
     borderTopColor: palette.line,

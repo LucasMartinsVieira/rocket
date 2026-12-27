@@ -11,6 +11,7 @@
 ## What you can do
 
 - **Track what you watch, read, and play.** Set a status, give a title a personal rating, and record optional start and end dates.
+- **Set personal goals.** Open [Activity](docs/library.md#activity-and-goals) to plan your calendar and count completions by month, quarter, year, or custom dates. Keep a history of rereads, rewatches, and replays.
 - **Keep notes and a journal.** Write a private note on a title and add dated journal entries as you go.
 - **Organize your shelf.** Make custom lists, choose their icons and accents, and set your own title order. Browse covers or rows and filter to find what you want.
 - **Look up metadata when you want it.** Search online catalogs to fill in details like cover art, creator, or release year. Manual entry is always available.

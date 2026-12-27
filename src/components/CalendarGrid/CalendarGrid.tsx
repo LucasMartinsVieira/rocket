@@ -23,6 +23,8 @@ const weekdays = Array.from({ length: 7 }, (_, index) => {
 export function CalendarGrid({
   month,
   selected,
+  through,
+  disabled = false,
   today,
   planCounts,
   onMonthChange,
@@ -30,6 +32,8 @@ export function CalendarGrid({
 }: {
   month: string;
   selected: string;
+  through?: string;
+  disabled?: boolean;
   today: string;
   planCounts?: ReadonlyMap<string, number>;
   onMonthChange: (month: string) => void;
@@ -66,8 +70,8 @@ export function CalendarGrid({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Previous month"
-          accessibilityState={{ disabled: month === "0001-01" }}
-          disabled={month === "0001-01"}
+          accessibilityState={{ disabled: disabled || month === "0001-01" }}
+          disabled={disabled || month === "0001-01"}
           onPress={() => move(-1)}
           style={actionStyles.quietAction}
         >
@@ -76,8 +80,8 @@ export function CalendarGrid({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Next month"
-          accessibilityState={{ disabled: month === "9999-12" }}
-          disabled={month === "9999-12"}
+          accessibilityState={{ disabled: disabled || month === "9999-12" }}
+          disabled={disabled || month === "9999-12"}
           onPress={() => move(1)}
           style={actionStyles.quietAction}
         >
@@ -112,46 +116,66 @@ export function CalendarGrid({
             }
             const day = date.toISOString().slice(0, 10);
             const count = planCounts?.get(day) ?? 0;
-            const active = day === selected;
+            const active = day === selected || day === through;
+            const inRange = !!through && day >= selected && day <= through;
             const isToday = day === today;
             return (
               <Pressable
                 key={day}
                 style={styles.day}
+                disabled={disabled}
                 onPress={() => onSelect(day)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: active }}
+                accessibilityState={{ selected: active || inRange, disabled }}
                 accessibilityLabel={[
                   formatCalendarDate(day),
                   isToday && "Today",
+                  inRange &&
+                    (day === selected
+                      ? "First day"
+                      : day === through
+                        ? "Last day"
+                        : "In range"),
                   count > 0 && `${count} ${count === 1 ? "plan" : "plans"}`,
                 ]
                   .filter(Boolean)
                   .join(", ")}
               >
                 {({ pressed }) => (
-                  <View
-                    style={[
-                      styles.dayMark,
-                      isToday && styles.today,
-                      active && styles.selected,
-                      pressed && !active && styles.pressed,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.dayNumber,
-                        active && styles.selectedDayNumber,
-                      ]}
-                    >
-                      {date.getUTCDate()}
-                    </Text>
-                    {count > 0 ? (
+                  <>
+                    {inRange ? (
                       <View
-                        style={[styles.dot, active && styles.selectedDot]}
+                        style={[
+                          styles.range,
+                          day === selected && styles.rangeStart,
+                          day === through && styles.rangeEnd,
+                        ]}
                       />
                     ) : null}
-                  </View>
+                    <View
+                      style={[
+                        styles.dayMark,
+                        isToday && styles.today,
+                        active && styles.selected,
+                        pressed && !active && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dayNumber,
+                          inRange && styles.rangeNumber,
+                          active && styles.selectedDayNumber,
+                        ]}
+                      >
+                        {date.getUTCDate()}
+                      </Text>
+                      {count > 0 ? (
+                        <View
+                          style={[styles.dot, active && styles.selectedDot]}
+                        />
+                      ) : null}
+                    </View>
+                  </>
                 )}
               </Pressable>
             );

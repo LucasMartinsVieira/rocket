@@ -14,7 +14,7 @@ Rocket can export a readable JSON copy of your library. Use it before changing d
 2. Tap **Export backup file**.
 3. Choose **Save backup file** if available, or open the device's share sheet with **Share file** (sometimes labeled **Save or share file**).
 
-Backups include titles, personal dates, ratings, notes, journal entries, calendar plans, list memberships and order, and cover URLs. They don't include provider credentials, access tokens, app settings, or image files. Remote covers may still need an internet connection after restore.
+Backups include titles, personal dates, ratings, notes, journal entries, activity history, goals, calendar plans, list memberships and order, and cover URLs. They don't include provider credentials, access tokens, app settings, or image files. The activity date preference and last goal period stay on the device. Remote covers may still need an internet connection after restore.
 
 Plan times and individual reminder choices travel with the backup. Restored times use the new device’s local clock. Allow notifications on that device to receive reminders. You can choose a daily summary time separately in **Settings → Notifications**.
 

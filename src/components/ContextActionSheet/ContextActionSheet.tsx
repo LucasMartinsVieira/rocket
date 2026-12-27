@@ -41,6 +41,7 @@ export type ContextTarget =
 export function ContextActionSheet({
   target,
   lists,
+  statusBusy = false,
   onClose,
   onOpen,
   onChangeStatus,
@@ -50,9 +51,10 @@ export function ContextActionSheet({
 }: {
   target: ContextTarget;
   lists: CustomList[];
+  statusBusy?: boolean;
   onClose: () => void;
   onOpen: () => void;
-  onChangeStatus: (status: MediaStatus) => Promise<void>;
+  onChangeStatus: (status: MediaStatus) => Promise<boolean>;
   onToggleMembership: (listId: string, included: boolean) => Promise<void>;
   onDuplicate: () => Promise<void>;
   onDelete: () => Promise<void>;
@@ -242,15 +244,18 @@ export function ContextActionSheet({
                 <Text style={styles.contextSection}>Media status</Text>
                 <Pressable
                   onPress={() => setStatusOpen((open) => !open)}
-                  disabled={busy}
+                  disabled={busy || statusBusy}
                   style={({ pressed }) => [
                     mediaStyles.statusSelector,
                     pressed && styles.contextPressed,
-                    busy && actionStyles.disabledButton,
+                    (busy || statusBusy) && actionStyles.disabledButton,
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Status: ${entry.status}`}
-                  accessibilityState={{ expanded: statusOpen, disabled: busy }}
+                  accessibilityState={{
+                    expanded: statusOpen,
+                    disabled: busy || statusBusy,
+                  }}
                 >
                   <View
                     style={[
@@ -268,7 +273,7 @@ export function ContextActionSheet({
                     {STATUSES.map((status) => (
                       <Pressable
                         key={status}
-                        disabled={busy}
+                        disabled={busy || statusBusy}
                         style={[
                           mediaStyles.statusOption,
                           entry.status === status &&
@@ -278,12 +283,13 @@ export function ContextActionSheet({
                         accessibilityLabel={status}
                         accessibilityState={{
                           selected: entry.status === status,
-                          disabled: busy,
+                          disabled: busy || statusBusy,
                         }}
                         onPress={() =>
                           void run(async () => {
-                            await onChangeStatus(status);
-                            if (mounted.current) setStatusOpen(false);
+                            const changed = await onChangeStatus(status);
+                            if (changed && mounted.current)
+                              setStatusOpen(false);
                           }, "Could not update status. Try again.")
                         }
                       >

@@ -13,6 +13,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { CatalogResult } from "../../catalog";
 import {
+  ActivityHistory,
+  type HistoryProps,
+} from "../../components/ActivityHistory";
+import {
   BookEditionControl,
   BookEditionInfo,
 } from "../../components/BookEditionControl";
@@ -41,13 +45,18 @@ import {
   type MediaEntry,
   type MediaStatus,
   openLibraryWorkId,
+  planPreview,
   STATUSES,
+  todayCalendarDate,
 } from "../../model";
 import { usePalette } from "../../themeContext";
 import { LookupImportScreen } from "../LookupImportScreen";
 import { useStyles } from "./styles";
 
 export function EntryDetails({
+  activities,
+  onActivity,
+  onHistoryEditing,
   detailEntry,
   backLabel = "Back to library",
   onClose,
@@ -55,6 +64,7 @@ export function EntryDetails({
   journal,
   journalDraft,
   setJournalDraft,
+  statusBusy = false,
   onChangeStatus,
   onChangeRating,
   lists,
@@ -64,27 +74,29 @@ export function EntryDetails({
   plans,
   onPlanningChange,
   onSavePlan,
-  onRemovePlan,
+  onRemovePlans,
   onRemove,
   onRelated,
-}: PlanChanges & {
-  plans: CalendarPlan[];
-  detailEntry: MediaEntry;
-  backLabel?: string;
-  onClose: () => void;
-  onEdit: (entry: MediaEntry) => void;
-  journal: JournalEntry[];
-  journalDraft: string;
-  setJournalDraft: (value: string) => void;
-  onChangeStatus: (status: MediaStatus) => void;
-  onChangeRating: (rating: number | null) => Promise<void>;
-  lists: CustomList[];
-  onToggleList: (listId: string, included: boolean) => void;
-  onOpenLists: () => void;
-  onAddJournal: () => void;
-  onRemove: () => Promise<void>;
-  onRelated: (result: CatalogResult) => void;
-}) {
+}: PlanChanges &
+  HistoryProps & {
+    plans: CalendarPlan[];
+    detailEntry: MediaEntry;
+    backLabel?: string;
+    onClose: () => void;
+    onEdit: (entry: MediaEntry) => void;
+    journal: JournalEntry[];
+    journalDraft: string;
+    setJournalDraft: (value: string) => void;
+    statusBusy?: boolean;
+    onChangeStatus: (status: MediaStatus) => void;
+    onChangeRating: (rating: number | null) => Promise<void>;
+    lists: CustomList[];
+    onToggleList: (listId: string, included: boolean) => void;
+    onOpenLists: () => void;
+    onAddJournal: () => void;
+    onRemove: () => Promise<void>;
+    onRelated: (result: CatalogResult) => void;
+  }) {
   const palette = usePalette();
   const layoutStyles = useLayoutStyles();
   const actionStyles = useActionStyles();
@@ -95,6 +107,10 @@ export function EntryDetails({
   const [journalComposerOpen, setJournalComposerOpen] = useState(false);
   const [managingLists, setManagingLists] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
+  const [allPlans, setAllPlans] = useState(false);
+  const visiblePlans = allPlans
+    ? plans
+    : planPreview(plans, todayCalendarDate());
   const [editingPlan, setEditingPlan] = useState<CalendarPlan | "new" | null>(
     null,
   );
@@ -116,9 +132,11 @@ export function EntryDetails({
         <Text style={layoutStyles.modalTitle}>Media Item Detail</Text>
         <Pressable
           onPress={() => onEdit(detailEntry)}
-          style={styles.saveAction}
+          style={[styles.saveAction, statusBusy && actionStyles.disabledButton]}
+          disabled={statusBusy}
           accessibilityRole="button"
           accessibilityLabel="Edit title"
+          accessibilityState={{ disabled: statusBusy }}
         >
           <Text style={styles.saveText}>Edit</Text>
         </Pressable>
@@ -143,11 +161,19 @@ export function EntryDetails({
         ) : null}
         <View style={styles.statusSelectWrap}>
           <Pressable
-            style={mediaStyles.statusSelector}
+            style={[
+              mediaStyles.statusSelector,
+              statusBusy && actionStyles.disabledButton,
+            ]}
+            disabled={statusBusy}
             onPress={() => setStatusMenuOpen((open) => !open)}
             accessibilityRole="button"
             accessibilityLabel={`Status: ${detailEntry.status}`}
-            accessibilityState={{ expanded: statusMenuOpen }}
+            accessibilityState={{
+              expanded: statusMenuOpen,
+              disabled: statusBusy,
+              busy: statusBusy,
+            }}
           >
             <View
               style={[
@@ -170,6 +196,7 @@ export function EntryDetails({
                     detailEntry.status === status &&
                       mediaStyles.statusOptionSelected,
                   ]}
+                  disabled={statusBusy}
                   onPress={() => {
                     onChangeStatus(status);
                     setStatusMenuOpen(false);
@@ -178,6 +205,7 @@ export function EntryDetails({
                   accessibilityLabel={status}
                   accessibilityState={{
                     selected: detailEntry.status === status,
+                    disabled: statusBusy,
                   }}
                 >
                   <View
@@ -246,7 +274,14 @@ export function EntryDetails({
           </>
         ) : null}
         <RelatedTitles title={detailEntry} onOpen={onRelated} />
-        {detailEntry.startDate || detailEntry.endDate ? (
+        <ActivityHistory
+          entry={detailEntry}
+          activities={activities}
+          onActivity={onActivity}
+          onHistoryEditing={onHistoryEditing}
+        />
+        {detailEntry.status === "Planned" &&
+        (detailEntry.startDate || detailEntry.endDate) ? (
           <>
             <Text style={styles.detailSection}>Your dates</Text>
             {detailEntry.startDate ? (
@@ -268,10 +303,10 @@ export function EntryDetails({
             onPress={() => setEditingPlan("new")}
             style={actionStyles.quietAction}
           >
-            <Text style={actionStyles.quietActionText}>Plan for a day</Text>
+            <Text style={actionStyles.quietActionText}>Add plan</Text>
           </Pressable>
         </View>
-        {plans.map((plan) => (
+        {visiblePlans.map((plan) => (
           <Pressable
             key={plan.id}
             accessibilityRole="button"
@@ -291,6 +326,18 @@ export function EntryDetails({
             <Icon name="pencil" size={18} color={palette.muted} />
           </Pressable>
         ))}
+        {plans.length > 3 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: allPlans }}
+            style={actionStyles.quietAction}
+            onPress={() => setAllPlans((expanded) => !expanded)}
+          >
+            <Text style={actionStyles.quietActionText}>
+              {allPlans ? "Show fewer plans" : `View all ${plans.length} plans`}
+            </Text>
+          </Pressable>
+        ) : null}
         <View style={formStyles.sectionHeader}>
           <Text style={styles.detailSection}>In lists</Text>
           <Pressable
@@ -377,9 +424,14 @@ export function EntryDetails({
           <Text style={styles.detailSection}>Your note</Text>
           <Pressable
             onPress={() => onEdit(detailEntry)}
-            style={actionStyles.quietAction}
+            style={[
+              actionStyles.quietAction,
+              statusBusy && actionStyles.disabledButton,
+            ]}
+            disabled={statusBusy}
             accessibilityRole="button"
             accessibilityLabel="Edit note"
+            accessibilityState={{ disabled: statusBusy }}
           >
             <Text style={actionStyles.quietActionText}>Edit</Text>
           </Pressable>
@@ -464,9 +516,10 @@ export function EntryDetails({
           title={detailEntry.title}
           mediaId={detailEntry.id}
           plan={editingPlan === "new" ? undefined : editingPlan}
+          plans={plans}
           onClose={() => setEditingPlan(null)}
           onSavePlan={onSavePlan}
-          onRemovePlan={onRemovePlan}
+          onRemovePlans={onRemovePlans}
         />
       ) : null}
       <DeleteConfirmationDialog
@@ -481,6 +534,8 @@ export function EntryDetails({
 
 export function EntryFormModal({
   visible,
+  saving = false,
+  saveDisabled = false,
   entries,
   onRelated,
   onClose,
@@ -495,6 +550,8 @@ export function EntryFormModal({
   formError,
 }: {
   visible: boolean;
+  saving?: boolean;
+  saveDisabled?: boolean;
   entries: MediaEntry[];
   onRelated: (
     result: CatalogResult,
@@ -534,8 +591,10 @@ export function EntryFormModal({
             <Pressable
               style={actionStyles.closeButton}
               onPress={onClose}
+              disabled={saving}
               accessibilityRole="button"
               accessibilityLabel="Close entry editor"
+              accessibilityState={{ disabled: saving }}
             >
               <Icon name="x" size={18} color={palette.ink} />
             </Pressable>
@@ -544,9 +603,17 @@ export function EntryFormModal({
             </Text>
             <Pressable
               onPress={onSave}
-              style={styles.saveAction}
+              style={[
+                styles.saveAction,
+                (saving || saveDisabled) && actionStyles.disabledButton,
+              ]}
+              disabled={saving || saveDisabled}
               accessibilityRole="button"
               accessibilityLabel="Save title"
+              accessibilityState={{
+                disabled: saving || saveDisabled,
+                busy: saving,
+              }}
             >
               <Text style={styles.saveText}>Save</Text>
             </Pressable>

@@ -158,7 +158,7 @@ test("delete dialog uses actual item preview and Cancel, backdrop, and Back neve
   assert.match(text(tree), /My book/);
   assert.match(
     text(tree),
-    /note, journal entries, calendar plans, and all list memberships/,
+    /note, journal entries, calendar plans, activity history, and all list memberships/,
   );
   assert.equal(
     nodes(tree).find((node) => node.type === "Cover").props.uri,

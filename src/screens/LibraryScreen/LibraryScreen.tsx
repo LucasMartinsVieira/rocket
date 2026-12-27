@@ -1,12 +1,10 @@
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { Icon } from "../../components/Icon";
+import {
+  CompletionOrder,
+  FinishDateFilter,
+  LibrarySearch,
+} from "../../components/LibraryControls";
 import { MediaTypeFilter } from "../../components/MediaTypeFilter";
 import {
   MediaCard,
@@ -18,6 +16,7 @@ import {
   getWideCoverGrid,
   useLayoutStyles,
 } from "../../components/shared/layout.styles";
+import type { CompletionSort, FinishFilter } from "../../library";
 import {
   type MediaEntry,
   type MediaStatus,
@@ -34,7 +33,6 @@ type Props = {
   onOpenUpdate: () => void;
   onDismissUpdate: () => void;
   entries: MediaEntry[];
-  totalCount: number;
   hasAnyEntries: boolean;
   layout: Layout;
   setLayout: (layout: Layout) => void;
@@ -44,6 +42,11 @@ type Props = {
   setTypeFilter: (value: MediaType | "All") => void;
   statusFilter: MediaStatus | "All";
   setStatusFilter: (value: MediaStatus | "All") => void;
+  finishFilter: FinishFilter;
+  setFinishFilter: (value: FinishFilter) => void;
+  completionSort: CompletionSort;
+  setCompletionSort: (value: CompletionSort) => void;
+  onAddFinishDate: (entry: MediaEntry) => void;
   wide: boolean;
   width: number;
   onOpen: (entry: MediaEntry) => void;
@@ -70,7 +73,6 @@ export function LibraryScreen({
   onOpenUpdate,
   onDismissUpdate,
   entries,
-  totalCount,
   hasAnyEntries,
   layout,
   setLayout,
@@ -80,6 +82,11 @@ export function LibraryScreen({
   setTypeFilter,
   statusFilter,
   setStatusFilter,
+  finishFilter,
+  setFinishFilter,
+  completionSort,
+  setCompletionSort,
+  onAddFinishDate,
   wide,
   width,
   onOpen,
@@ -93,6 +100,7 @@ export function LibraryScreen({
   const columns = covers ? (wideGrid?.columns ?? 2) : 1;
   const columnStyle = wide ? layoutStyles.wideGrid : styles.cardRow;
   const showTableHeader = !covers && wide && entries.length > 0;
+  const undated = finishFilter === "Not recorded";
 
   return (
     <>
@@ -100,32 +108,17 @@ export function LibraryScreen({
         <View style={styles.libraryTitleLine}>
           <Text style={styles.libraryTitle}>My library</Text>
           <Text style={styles.countText}>
-            {totalCount} {totalCount === 1 ? "title" : "titles"}
+            {entries.length} {entries.length === 1 ? "title" : "titles"}
           </Text>
         </View>
-      </View>
-      <View style={styles.searchBox}>
-        <Icon name="search" size={20} color={palette.faint} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search titles, alternate titles, creators…"
-          placeholderTextColor={palette.faint}
-          style={styles.searchInput}
-          returnKeyType="search"
-          accessibilityLabel="Search titles, alternate titles, and creators"
-        />
-        {search ? (
-          <Pressable
-            onPress={() => setSearch("")}
-            style={styles.iconTouch}
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-          >
-            <Icon name="x" size={18} color={palette.faint} />
-          </Pressable>
+        {undated ? (
+          <CompletionOrder
+            value={completionSort}
+            onChange={setCompletionSort}
+          />
         ) : null}
       </View>
+      <LibrarySearch value={search} onChange={setSearch} />
       <View style={styles.libraryTools}>
         <View style={styles.viewToggle}>
           <ToggleButton
@@ -141,6 +134,7 @@ export function LibraryScreen({
             onPress={() => setLayout("table")}
           />
         </View>
+        <FinishDateFilter value={finishFilter} onChange={setFinishFilter} />
       </View>
       <MediaTypeFilter value={typeFilter} onChange={setTypeFilter} />
       <ScrollView
@@ -160,7 +154,9 @@ export function LibraryScreen({
         ))}
       </ScrollView>
       <FlatList
-        key={`${layout}-${columns}`}
+        key={`${layout}-${columns}-${finishFilter}-${undated ? completionSort : ""}`}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         data={entries}
         keyExtractor={(entry) => entry.id}
         numColumns={columns}
@@ -172,11 +168,11 @@ export function LibraryScreen({
         style={layoutStyles.fill}
         contentContainerStyle={styles.libraryBody}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) =>
-          covers ? (
+        renderItem={({ item }) => {
+          const title = covers ? (
             <MediaCard
               entry={item}
-              width={wideGrid?.cardWidth}
+              width={undated ? "100%" : wideGrid?.cardWidth}
               onPress={() => onOpen(item)}
               onLongPress={() => onShowActions(item)}
             />
@@ -187,8 +183,33 @@ export function LibraryScreen({
               onPress={() => onOpen(item)}
               onLongPress={() => onShowActions(item)}
             />
-          )
-        }
+          );
+          if (!undated) return title;
+          return (
+            <View
+              style={
+                covers
+                  ? { width: wideGrid?.cardWidth ?? "48.3%" }
+                  : styles.dateRow
+              }
+            >
+              <View style={!covers && layoutStyles.fill}>{title}</View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Add finish date for ${item.title}`}
+                onPress={() => onAddFinishDate(item)}
+                style={({ pressed }) => [
+                  styles.addDate,
+                  !covers && (wide ? styles.wideDate : styles.narrowDate),
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Icon name="plus" size={16} color={palette.violetText} />
+                <Text style={styles.addDateText}>Add finish date</Text>
+              </Pressable>
+            </View>
+          );
+        }}
         ListHeaderComponent={
           updateVersion || showTableHeader ? (
             <>
@@ -233,6 +254,11 @@ export function LibraryScreen({
                   <Text style={styles.tableHeading}>Type</Text>
                   <Text style={styles.tableHeading}>Year</Text>
                   <Text style={styles.tableHeading}>Status</Text>
+                  {undated ? (
+                    <Text style={[styles.tableHeading, styles.wideDate]}>
+                      Finish date
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
             </>
@@ -257,6 +283,8 @@ export function LibraryScreen({
                   setSearch("");
                   setTypeFilter("All");
                   setStatusFilter("All");
+                  setFinishFilter("Any");
+                  setCompletionSort("Recently added");
                 }}
                 accessibilityRole="button"
               >

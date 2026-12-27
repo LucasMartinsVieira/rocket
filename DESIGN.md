@@ -61,7 +61,7 @@ Define spacing, text sizes, weights, and radii with `SPACING`, `FONT_SIZES`, `FO
 
 ## App structure and navigation
 
-The top-level destinations are **Library**, **Discovery**, and **Lists**. Use a bottom navigation bar on phones with clear text labels and simple icons. Use the theme’s accent for the selected destination and muted text for inactive items. Separate the bar from the content with a single seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
+The top-level destinations are **Library**, **Discovery**, **Lists**, and **Activity**. Use a bottom navigation bar on phones with clear text labels and simple icons. Use the theme’s accent for the selected destination and muted text for inactive items. Separate the bar from the content with a single seam line. A floating add button is available from Library and has the explicit label/accessibility name “Add title.”
 
 On wider devices, retain the same navigation vocabulary and use the extra space for a two-column detail layout or a wider table.
 
@@ -70,6 +70,8 @@ On wider devices, retain the same navigation vocabulary and use the extra space 
 ### Library: cover view
 
 The Library opens directly to the collection, not a dashboard. Its order is: app/title bar, search, media-type filters, status filters, optional active-list indicator, then the scrollable collection. Keep controls compact enough that covers appear without excessive scrolling. Search matches title, alternate titles, and creator. Type and status filter rails scroll horizontally and preserve their selection while the user browses.
+
+Place **Finish date** beside the view toggle. **Any** keeps all titles eligible. **Recorded** and **Not recorded** match at least one completed activity across the title’s entire history, independently of current status. Show each title once. In **Not recorded**, offer Recently added and alphabetical sorting, plus a separate **Add finish date** action in both layouts. Let users choose the specific completion when several lack a date.
 
 Use a two-column poster grid on a phone. Each item contains a large cover, title, and a quiet line for type and release year. Put the status in a small outlined or filled capsule below the title or at the cover’s lower edge only when legibility remains good over all artwork. Avoid metadata over busy artwork. Tapping any part of an item opens its details.
 
@@ -88,7 +90,7 @@ Use a two-column poster grid on a phone. Each item contains a large cover, title
 │ Type / year│ Type / year     │
 │ Planned    │ Completed       │
 │                              │
-│ Library             Lists    │
+│ Library Discovery Lists Activity │
 └──────────────────────────────┘
 ```
 
@@ -110,6 +112,22 @@ The Games shelf also offers **Upcoming** for future first releases. Put expected
 
 **Most watched movies** and **Most watched TV shows** show MDBList’s weekly charts and share the lookup key. **See all** opens a paginated poster grid in provider order. Fetch details on preview and show the available metadata and source link. Show IMDb, Letterboxd, and separate Rotten Tomatoes critics’ and audience scores when available; keep them out of personal ratings. Recognize saved titles by their source identity, including earlier imports with matching IMDb IDs. Use cached chart results for no more than seven days.
 
+### Activity
+
+Activity opens to **Calendar** and **Goals**. Keep Today within reach in Calendar. Planning a title never changes actual dates, status, or goal counts.
+
+**Plan a title** surfaces up to five recently planned titles from the selected day and preceding week. Keep them distinct from the remaining Library rows and search the full collection. New plans default to **One day**. In **Date range**, use the selected date as the first day, highlight the inclusive range, and show how many new plans will be saved. Skip dates already planned for that title. Each plan remains independently editable. Keep long schedules compact in title details with a preview and an option to view all.
+
+**Remove plan** opens a review with only the current plan checked. Show dates saved together, with shortcuts for all dates or the remaining dates from the current plan. Allow individual adjustments and show the exact removal count before confirming. Keep separately scheduled sessions out of a saved range. For ungrouped plans, suggest only consecutive matches for the same title, time, and label.
+
+Goals supports all six media types. Start with the current quarter, then remember the last period used for creation on this device. Offer calendar months, quarters, years, and custom date ranges. Show exact dates and the number of qualifying completions before Save. Each goal can count all completions or each distinct title once within the period.
+
+Keep the Goals overview easy to scan. Place Active, History, Filters and Add in one toolbar. Use a single filter sheet for media type and period across both views, independently of the creation preference. Show the selected filters on the toolbar. Give each goal a media label and a single count and target above a thin progress bar. Place the period and time remaining or result below it. Keep custom dates explicit. Open **In progress** in deadline order. Collapse **Achieved** and **Upcoming** by default. Show section counts and let users expand or collapse each section. Group History by ending year, initially expanding the newest matching year. Preserve the overview position and filters when returning from details.
+
+In **Filter goals**, use the same labeled media icons as the goal editor, with checkmarks for selections. Place **All media** and **All periods** beside their respective headings. Update the list and match count immediately, including collapsed sections. Keep the sheet open as selections change. Tapping a selected option clears that filter. Show **Clear all** in the header only while filters are active. Dismissing the sheet keeps the selections.
+
+Goal details show exact dates, percentage, and contributing titles with covers. Keep undated history out of the goal count and list. When applicable, offer **Find a missing completion** in the footer to search all-time undated completions for that media type. Never infer a finish date or present unknown dates as an outstanding task. Deleting a goal preserves the library and its history.
+
 ### Entry details
 
 Open a full-screen detail view on phones. Lead with the cover at a useful size and the title in plain text. Show alternate titles only when present, then status, type, release year, and creator with the appropriate role (director, author, developer, or studio/creator). Summary follows metadata. Keep the status easy to change without editing every field.
@@ -122,7 +140,9 @@ For title and list deletion, use a centered card in the current palette over an 
 
 ### Add and edit
 
-Start date and end date are optional personal calendar dates, separate from release year and status. Show their fields together after Status, and display only dates the user has set in entry details. Validate real calendar dates and chronological order when both are set. Status changes and catalog imports never set or overwrite them.
+Start and finish dates are optional personal calendar dates. Show the current pair together after Status. Validate real calendar dates and chronological order when both are set. Catalog imports never set or overwrite them. Settings → Activity dates controls missing dates on status changes: Ask me (default), Use today’s date, or Don’t ask. Resuming a paused title keeps its start date.
+
+Show the latest three records in a vertical timeline under **Activity history**, expandable to all records. Allow manual past completions and date corrections. Revisiting keeps previous completions. When switching from Completed to In Progress, offer to reopen the previous activity or start a new one as Revisiting. Explain the effect on goals before removing a completion.
 
 Use a full-screen form on Android rather than a tiny dialog. Group fields in this order: media type; title; alternate titles; cover image URL; creator and role; year; summary; status; note; custom lists. Labels sit above fields, use sentence case, and remain visible while typing. Use a numeric keyboard for year and multiline inputs for summary and note. Keep Save visible in the top bar or as a bottom action that clears the keyboard before saving. Do not let the keyboard cover the active field or Save.
 

@@ -1,10 +1,17 @@
+import {
+  type ActivityDates,
+  datesForStatus,
+  type StatusChange,
+} from "../activity";
 import { getDatabase } from "../database";
 import {
   type EntryDraft,
   entryDateError,
+  type MediaActivity,
   type MediaEntry,
   type MediaStatus,
 } from "../model";
+import { readActivities, recordChange } from "./activityRepository";
 import { type EntryRow, toEntry } from "./entryRow";
 import { makeId } from "./makeId";
 import {
@@ -33,7 +40,10 @@ async function getEntries(): Promise<MediaEntry[]> {
   return rows.map((row) => toEntry(row, listMap.get(row.id) ?? []));
 }
 
-async function saveEntry(draft: EntryDraft): Promise<string> {
+const currentDates =
+  "SELECT status, start_date AS startDate, end_date AS endDate FROM media_entries WHERE id=?";
+
+async function saveEntry(draft: EntryDraft, reopen = false): Promise<string> {
   const dateError = entryDateError(draft.startDate, draft.endDate);
   if (dateError) throw new Error(dateError);
   if (
@@ -50,6 +60,7 @@ async function saveEntry(draft: EntryDraft): Promise<string> {
   const id = draft.id ?? makeId();
   const updatedAt = new Date().toISOString();
   await db.withTransactionAsync(async () => {
+    const previous = await db.getFirstAsync<StatusChange>(currentDates, id);
     for (const listId of draft.listIds) {
       await assertListType(db, listId, draft.type);
     }
@@ -95,6 +106,13 @@ async function saveEntry(draft: EntryDraft): Promise<string> {
         ? JSON.stringify(draft.bookEdition)
         : null,
     );
+    if (
+      previous?.status !== draft.status ||
+      previous.startDate !== draft.startDate ||
+      previous.endDate !== draft.endDate
+    ) {
+      await recordChange(db, id, draft, reopen);
+    }
     for (const listId of draft.listIds) {
       if (!existingListIds.has(listId)) {
         await appendMembership(db, id, listId);
@@ -119,14 +137,36 @@ async function setEntryRating(id: string, rating: number | null) {
   );
 }
 
-async function setEntryStatus(id: string, status: MediaStatus) {
+async function setEntryStatus(
+  id: string,
+  status: MediaStatus,
+  dates?: ActivityDates,
+  reopen = false,
+) {
   const db = await getDatabase();
-  await db.runAsync(
-    "UPDATE media_entries SET status = ?, updated_at = ? WHERE id = ?",
-    status,
-    new Date().toISOString(),
-    id,
-  );
+  let result:
+    | { change: StatusChange; updatedAt: string; activities: MediaActivity[] }
+    | undefined;
+  await db.withTransactionAsync(async () => {
+    const previous = await db.getFirstAsync<StatusChange>(currentDates, id);
+    if (!previous || previous.status === status) return;
+    const { startDate, endDate } = dates ?? datesForStatus(previous, status);
+    const error = entryDateError(startDate, endDate);
+    if (error) throw new Error(error);
+    const updatedAt = new Date().toISOString();
+    await db.runAsync(
+      "UPDATE media_entries SET status=?, start_date=?, end_date=?, updated_at=? WHERE id=?",
+      status,
+      startDate,
+      endDate,
+      updatedAt,
+      id,
+    );
+    const change = { status, startDate, endDate };
+    await recordChange(db, id, change, reopen);
+    result = { change, updatedAt, activities: await readActivities(db, id) };
+  });
+  return result;
 }
 
 async function removeEntry(id: string) {

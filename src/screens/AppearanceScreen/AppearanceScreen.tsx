@@ -4,6 +4,7 @@ import { APPEARANCE_LABELS, type AppearancePreference } from "../../appearance";
 import { Icon } from "../../components/Icon";
 import { darkPalette, lightPalette, type Palette } from "../../theme";
 import { usePalette } from "../../themeContext";
+import { usePreferenceOptions } from "../shared/preferenceOptions.styles";
 import { useStyles } from "./styles";
 
 const choices: readonly AppearancePreference[] = ["dark", "light", "device"];
@@ -48,13 +49,14 @@ export function AppearanceScreen() {
   const { preference, failedChoice, select } = useAppearanceSettings();
   const palette = usePalette();
   const styles = useStyles();
+  const options = usePreferenceOptions();
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel="Theme"
-        style={styles.options}
+        style={options.options}
       >
         {choices.map((choice) => {
           const selected = choice === preference;
@@ -74,16 +76,16 @@ export function AppearanceScreen() {
               }
               onPress={() => select(choice)}
               style={({ pressed }) => [
-                styles.option,
-                selected && styles.selectedOption,
-                pressed && styles.pressed,
+                options.option,
+                selected && options.selectedOption,
+                pressed && options.pressed,
               ]}
             >
               <ThemeSwatch colors={colors} />
               <Text style={styles.optionLabel}>
                 {APPEARANCE_LABELS[choice]}
               </Text>
-              <View style={[styles.mark, selected && styles.selectedMark]}>
+              <View style={[options.mark, selected && options.selectedMark]}>
                 {selected ? (
                   <Icon name="check" size={14} color={palette.onViolet} />
                 ) : null}
