@@ -6,6 +6,8 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 const { DatabaseSync } = require("node:sqlite");
 const ts = require("typescript");
+const { mountApp } = require("./helpers/app.cjs");
+const { nodes } = require("./helpers/native-ui.cjs");
 
 function createLoader(dependencies = {}) {
   const modules = new Map();
@@ -231,6 +233,100 @@ test("pause, replay, completion, correction and manual history preserve independ
   } finally {
     db.close();
   }
+});
+
+test("resuming a dropped title asks for a new finish and credits only that period", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, activityRepository } = openDatabase(db);
+  await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "Book",
+    type: "Book",
+    status: "Dropped",
+    startDate: "2024-02-01",
+    endDate: "2024-02-20",
+  });
+  const app = await mountApp({ entryRepository, activityRepository });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type)?.props;
+  screen("LibraryScreen").onOpen(screen("LibraryScreen").entries[0]);
+  screen("EntryDetails").onChangeStatus("In Progress");
+  await new Promise(setImmediate);
+  const [resumed] = await activityRepository.list();
+  assert.equal(resumed.startDate, "2024-02-01");
+  assert.equal(resumed.endDate, null);
+  assert.equal(screen("EntryDetails").detailEntry.endDate, null);
+  screen("EntryDetails").onChangeStatus("Completed");
+  const question = screen("DateQuestion");
+  assert.equal(question.prompt.kind, "finish");
+  question.onAnswer({ ...question.prompt.entry, endDate: "2025-01-03" });
+  await new Promise(setImmediate);
+  const records = goals.completions(
+    await entryRepository.list(),
+    await activityRepository.list(),
+  );
+  const count = (year) =>
+    goals.goalProgress(
+      {
+        mediaType: "Book",
+        target: 1,
+        includeRepeats: true,
+        ...goals.periodRange("Year", `${year}-01-01`),
+      },
+      records,
+      "2025-01-03",
+    ).count;
+  assert.equal(count(2024), 0);
+  assert.equal(count(2025), 1);
+});
+
+test("after deleting the current completion, starting again respects date preferences and preserves older reads", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, activityRepository } = openDatabase(db);
+  const mediaId = await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "Book",
+    type: "Book",
+    status: "Completed",
+  });
+  const { activity: older } = await activityRepository.save({
+    mediaId,
+    startDate: null,
+    endDate: "2023-01-01",
+  });
+  const app = await mountApp({
+    entryRepository,
+    activityRepository,
+    activityPreferences: {
+      load: async () => ({ dates: "Use today’s date", period: "Quarter" }),
+    },
+  });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type)?.props;
+  screen("LibraryScreen").onOpen(screen("LibraryScreen").entries[0]);
+  const details = () => screen("EntryDetails");
+  const current = details().activities.find((item) => item.current);
+  details().onChangeStatus("In Progress");
+  assert.equal(screen("DateQuestion").prompt.kind, "correct");
+  screen("DateQuestion").onAnswer(null);
+  await new Promise(setImmediate);
+  await details().onActivity(current, true);
+  details().onChangeStatus("In Progress");
+  assert.equal(screen("DateQuestion"), undefined);
+  await new Promise(setImmediate);
+  const activities = await activityRepository.list();
+  const started = activities.find((item) => item.current);
+  assert.equal(started.state, "Ongoing");
+  assert.equal(started.startDate, model.todayCalendarDate());
+  assert.notEqual(started.id, current.id);
+  assert.deepEqual(
+    activities.find((item) => item.id === older.id),
+    older,
+  );
 });
 
 test("a revisit after dropping a title preserves the abandoned dates and counts only the new finish", async () => {

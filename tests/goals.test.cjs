@@ -585,6 +585,7 @@ test("ask, skip, automatic dates, resuming and explicit correction vs revisit", 
             : p.entry,
         );
       },
+      { canReopen: previous === "Completed" },
     );
     return result.then((change) => ({ change, prompts }));
   };
@@ -621,6 +622,7 @@ test("ask, skip, automatic dates, resuming and explicit correction vs revisit", 
       { ...book, status: "Completed" },
       "Ask me",
       (p) => p.resolve(null),
+      { canReopen: false },
     ),
     null,
   );
@@ -914,6 +916,22 @@ test("a freshly selected date preference applies to the editor, and a revisit st
   app.unmount();
 });
 
+test("editing a completed title without a current activity asks for a start date", async (t) => {
+  const entry = { ...book, status: "Completed" };
+  const app = await mountApp({ entries: [entry] });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type)?.props;
+  screen("LibraryScreen").onOpen(entry);
+  screen("EntryDetails").onEdit(entry);
+  screen("EntryFormModal").setValue("status", "In Progress");
+  screen("EntryFormModal").onSave();
+  assert.equal(screen("DateQuestion").prompt.kind, "start");
+  screen("DateQuestion").onAnswer(null);
+  await new Promise(setImmediate);
+  assert.equal(screen("EntryFormModal").visible, true);
+});
+
 test("a new visit uses manually entered dates even after draft status toggles", async () => {
   const completed = {
     ...book,
@@ -924,6 +942,9 @@ test("a new visit uses manually entered dates even after draft status toggles", 
   let saved;
   const app = await mountApp({
     entries: [completed],
+    activityRepository: {
+      list: async () => activity.initialActivity(completed),
+    },
     activityPreferences: {
       load: async () => ({ dates: "Use today’s date", period: "Quarter" }),
     },

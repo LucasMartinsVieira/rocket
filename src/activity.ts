@@ -70,6 +70,12 @@ export function datesForStatus(
   ) {
     return { startDate: null, endDate: null };
   }
+  if (
+    previous.status === "Dropped" &&
+    (status === "In Progress" || status === "Paused")
+  ) {
+    return { startDate: previous.startDate, endDate: null };
+  }
   if (previous.status === "Completed" && status !== "Completed") {
     return {
       startDate: status === "In Progress" ? previous.startDate : null,
@@ -92,14 +98,17 @@ export async function prepareActivity(
   entry: EntryDraft,
   preference: DatePreference,
   ask: (prompt: DatePrompt) => void,
-  editedDates?: Partial<ActivityDates>,
+  {
+    canReopen,
+    editedDates,
+  }: { canReopen: boolean; editedDates?: Partial<ActivityDates> },
 ): Promise<StatusChange | null> {
   const prompt = (kind: DatePrompt["kind"]) =>
     new Promise<StatusChange | null>((resolve) =>
       ask({ entry, kind, resolve }),
     );
   if (previous === entry.status) return entry;
-  if (previous === "Completed" && entry.status === "In Progress") {
+  if (canReopen && entry.status === "In Progress") {
     const choice = await prompt("correct");
     if (!choice || choice.status === "In Progress") return choice;
     entry = { ...entry, ...choice, ...editedDates };

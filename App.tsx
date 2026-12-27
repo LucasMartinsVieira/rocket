@@ -545,24 +545,34 @@ export function AppBody() {
       ]);
   };
 
+  // Removing the current activity leaves the title's status unchanged.
+  const hasCurrentCompletion = (entry?: MediaEntry) =>
+    entry?.status === "Completed" &&
+    activities.some(
+      (item) =>
+        item.mediaId === entry.id && item.current && item.state === "Completed",
+    );
+
   const changeStatus = async (entry: MediaEntry, status: MediaStatus) => {
     if (changingStatus.current || savingEntry.current) return false;
     if (status === entry.status) return true;
     changingStatus.current = true;
     setStatusBusy(true);
     try {
+      const canReopen = hasCurrentCompletion(entry);
       const change = await prepareActivity(
         entry.status,
         { ...entry, status, ...datesForStatus(entry, status) },
         preference,
         setPrompt,
+        { canReopen },
       );
       if (!change) return false;
       const result = await entryRepository.setStatus(
         entry.id,
         change.status,
         change,
-        entry.status === "Completed" && change.status === "In Progress",
+        canReopen && change.status === "In Progress",
       );
       if (result) {
         updateEntryDates(entry.id, {
@@ -677,6 +687,7 @@ export function AppBody() {
     savingEntry.current = true;
     setEntryBusy(true);
     try {
+      const canReopen = hasCurrentCompletion(original);
       const change = activityPrepared.current
         ? draft
         : await prepareActivity(
@@ -684,7 +695,7 @@ export function AppBody() {
             draft,
             preference,
             setPrompt,
-            editedDates.current,
+            { canReopen, editedDates: editedDates.current },
           );
       if (!change) return;
       const saved = { ...draft, ...change };
@@ -701,7 +712,7 @@ export function AppBody() {
       }
       const entryId = await entryRepository.save(
         saved,
-        original?.status === "Completed" && change.status === "In Progress",
+        canReopen && change.status === "In Progress",
       );
       setDraft({ ...saved, id: entryId });
       if (journalDraft.trim())
