@@ -279,7 +279,10 @@ export class TenraiAdapter implements CatalogAdapter {
   }
 
   async details(
-    result: CatalogResult,
+    result: Pick<
+      CatalogResult,
+      "id" | "adapterId" | "credits" | "creatorWorkRoles"
+    >,
     signal?: AbortSignal,
   ): Promise<CatalogResult> {
     const match = /^tenrai:(anime|manga):([1-9]\d*)$/.exec(result.id);
@@ -290,6 +293,8 @@ export class TenraiAdapter implements CatalogAdapter {
       signal,
     );
     const details = this.normalize(data.data);
+    if (details.id !== result.id)
+      throw new Error("Tenrai returned a different title.");
     return {
       ...details,
       creatorWorkRoles: result.creatorWorkRoles,

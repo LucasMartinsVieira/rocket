@@ -348,14 +348,22 @@ export function AppBody() {
     setDeletingList(list);
   };
 
+  const saveMembership = async (
+    mediaId: string,
+    listId: string,
+    included: boolean,
+  ) => {
+    await listRepository.setMembership(mediaId, listId, included);
+    await refresh();
+  };
+
   const changeListMembership = async (
     mediaId: string,
     listId: string,
     included: boolean,
   ) => {
     try {
-      await listRepository.setMembership(mediaId, listId, included);
-      await refresh();
+      await saveMembership(mediaId, listId, included);
     } catch (error) {
       Alert.alert(
         "Could not update list",
@@ -431,9 +439,12 @@ export function AppBody() {
     setPlans((current) => current.filter((plan) => !ids.has(plan.id)));
   };
 
-  const updateEntryDates = (
+  const updateEntry = (
     id: string,
-    change: EntryActivityDates & { status?: MediaStatus; updatedAt: string },
+    change: { updatedAt: string } & (
+      | (EntryActivityDates & { status?: MediaStatus })
+      | { note: string }
+    ),
   ) => {
     setEntries((current) =>
       current
@@ -454,7 +465,7 @@ export function AppBody() {
       return remove ? rest : [activity, ...rest];
     });
     if (activity.current) {
-      updateEntryDates(activity.mediaId, {
+      updateEntry(activity.mediaId, {
         startDate: remove ? null : activity.startDate,
         endDate: remove ? null : activity.endDate,
         updatedAt,
@@ -575,7 +586,7 @@ export function AppBody() {
         canReopen && change.status === "In Progress",
       );
       if (result) {
-        updateEntryDates(entry.id, {
+        updateEntry(entry.id, {
           ...result.change,
           updatedAt: result.updatedAt,
         });
@@ -594,16 +605,15 @@ export function AppBody() {
   const addJournalEntry = async (id: string) => {
     const body = detailJournalDrafts[id]?.trim();
     if (!body) return;
-    try {
-      await journalRepository.create(id, body);
-      await loadDetailJournal(id);
-      setDetailJournalDrafts((current) => ({ ...current, [id]: "" }));
-    } catch {
+    await journalRepository.create(id, body);
+    setDetailJournalDrafts((current) => ({ ...current, [id]: "" }));
+    // A failed refresh must not invite a second insert.
+    await loadDetailJournal(id).catch(() => {
       Alert.alert(
-        "Could not save journal entry",
-        "Your text is still here. Try again.",
+        "Journal entry saved",
+        "Could not refresh the journal. Reopen this title to see your entry.",
       );
-    }
+    });
   };
 
   const changeDetailRating = async (id: string, rating: number | null) => {
@@ -1226,6 +1236,11 @@ export function AppBody() {
                   : undefined;
               const openTitle = (title: CatalogResult) =>
                 openRelated(title, route.onImport);
+              const openCreator = (credit: CreatorCredit) =>
+                setDetailRoutes((routes) => [
+                  ...routes,
+                  { kind: "creator", credit, onImport: route.onImport },
+                ]);
               return (
                 <View
                   // biome-ignore lint/suspicious/noArrayIndexKey: Layers retain their position until popped.
@@ -1287,7 +1302,7 @@ export function AppBody() {
                       }
                       lists={lists}
                       onToggleList={(listId, included) =>
-                        void changeListMembership(entry.id, listId, included)
+                        saveMembership(entry.id, listId, included)
                       }
                       onOpenLists={() => {
                         setDetailRoutes([]);
@@ -1299,8 +1314,15 @@ export function AppBody() {
                         setViewingListId(null);
                         setTab("lists");
                       }}
-                      onAddJournal={() => void addJournalEntry(entry.id)}
+                      onSaveNote={async (note) => {
+                        updateEntry(
+                          entry.id,
+                          await entryRepository.setNote(entry.id, note),
+                        );
+                      }}
+                      onAddJournal={() => addJournalEntry(entry.id)}
                       onRemove={() => deleteDetailEntry(entry.id)}
+                      onCreator={openCreator}
                       onRelated={openTitle}
                     />
                   ) : route.kind === "creator" ? (
@@ -1323,12 +1345,7 @@ export function AppBody() {
                       onOpenSaved={(saved) =>
                         openDetails(saved, route.onImport)
                       }
-                      onCreator={(credit) =>
-                        setDetailRoutes((routes) => [
-                          ...routes,
-                          { kind: "creator", credit, onImport: route.onImport },
-                        ])
-                      }
+                      onCreator={openCreator}
                       onRelated={openTitle}
                     />
                   ) : null}
@@ -1375,12 +1392,7 @@ export function AppBody() {
           }
           onToggleMembership={async (listId, included) => {
             if (!contextEntry) return;
-            await listRepository.setMembership(
-              contextEntry.id,
-              listId,
-              included,
-            );
-            await refresh();
+            await saveMembership(contextEntry.id, listId, included);
           }}
           onDuplicate={async () => {
             if (!contextList) return;

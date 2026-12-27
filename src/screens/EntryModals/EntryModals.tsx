@@ -11,7 +11,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { CatalogResult } from "../../catalog";
+import type { CatalogResult, CreatorCredit } from "../../catalog";
+import {
+  Action,
+  ActivitySheet,
+  useActivityWrite,
+} from "../../components/ActivityControls";
 import {
   ActivityHistory,
   type HistoryProps,
@@ -27,6 +32,7 @@ import { type PlanChanges, PlanEditor } from "../../components/PlanEditor";
 import { RatingStars } from "../../components/RatingStars";
 import { RelatedTitles } from "../../components/RelatedTitles";
 import { useActionStyles } from "../../components/shared/actions.styles";
+import { useDetailStyles } from "../../components/shared/entryDetails.styles";
 import { useFormStyles } from "../../components/shared/form.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
 import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
@@ -38,7 +44,6 @@ import {
   type EntryDraft,
   editionEntryFields,
   formatCalendarDate,
-  formatDuration,
   hasUpcomingReminder,
   type JournalEntry,
   MEDIA_TYPES,
@@ -51,6 +56,8 @@ import {
 } from "../../model";
 import { usePalette } from "../../themeContext";
 import { LookupImportScreen } from "../LookupImportScreen";
+import { EntryOverview, EntrySummary } from "./EntryOverview";
+import { EntryWriting, type WritingProps } from "./EntryWriting";
 import { useStyles } from "./styles";
 
 export function EntryDetails({
@@ -71,42 +78,37 @@ export function EntryDetails({
   onToggleList,
   onOpenLists,
   onAddJournal,
+  onSaveNote,
   plans,
   onPlanningChange,
   onSavePlan,
   onRemovePlans,
   onRemove,
+  onCreator,
   onRelated,
 }: PlanChanges &
+  WritingProps &
   HistoryProps & {
     plans: CalendarPlan[];
     detailEntry: MediaEntry;
     backLabel?: string;
     onClose: () => void;
     onEdit: (entry: MediaEntry) => void;
-    journal: JournalEntry[];
-    journalDraft: string;
-    setJournalDraft: (value: string) => void;
     statusBusy?: boolean;
     onChangeStatus: (status: MediaStatus) => void;
     onChangeRating: (rating: number | null) => Promise<void>;
     lists: CustomList[];
-    onToggleList: (listId: string, included: boolean) => void;
+    onToggleList: (listId: string, included: boolean) => Promise<void>;
     onOpenLists: () => void;
-    onAddJournal: () => void;
     onRemove: () => Promise<void>;
+    onCreator: (credit: CreatorCredit) => void;
     onRelated: (result: CatalogResult) => void;
   }) {
   const palette = usePalette();
   const layoutStyles = useLayoutStyles();
-  const actionStyles = useActionStyles();
-  const styles = useStyles();
-  const formStyles = useFormStyles();
-  const mediaStyles = useMediaStyles();
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-  const [journalComposerOpen, setJournalComposerOpen] = useState(false);
+  const styles = useDetailStyles();
   const [managingLists, setManagingLists] = useState(false);
-  const [savingRating, setSavingRating] = useState(false);
+  const membership = useActivityWrite();
   const [allPlans, setAllPlans] = useState(false);
   const visiblePlans = allPlans
     ? plans
@@ -118,398 +120,238 @@ export function EntryDetails({
   const compatibleLists = lists.filter(
     (list) => list.type === detailEntry.type,
   );
+  const memberships = compatibleLists.filter((list) =>
+    detailEntry.listIds.includes(list.id),
+  );
   return (
     <View style={layoutStyles.screen}>
-      <View style={layoutStyles.modalHeader}>
+      <View style={styles.toolbar}>
         <Pressable
-          style={actionStyles.closeButton}
+          style={({ pressed }) => [styles.action, pressed && styles.dim]}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel={backLabel}
         >
-          <Icon name="chevronLeft" size={24} color={palette.ink} />
+          <Icon name="arrowLeft" size={22} color={palette.ink} />
+          <Text style={styles.toolbarText}>Back</Text>
         </Pressable>
-        <Text style={layoutStyles.modalTitle}>Media Item Detail</Text>
+        <View style={styles.fill} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Manage list memberships, in ${memberships.length} ${memberships.length === 1 ? "list" : "lists"}`}
+          accessibilityState={{ expanded: managingLists }}
+          onPress={() => setManagingLists(true)}
+          style={({ pressed }) => [styles.action, pressed && styles.dim]}
+        >
+          <Icon name="bookmark" size={18} color={palette.ink} />
+          <Text style={styles.toolbarText}>Lists</Text>
+        </Pressable>
         <Pressable
           onPress={() => onEdit(detailEntry)}
-          style={[styles.saveAction, statusBusy && actionStyles.disabledButton]}
+          style={({ pressed }) => [
+            styles.action,
+            (pressed || statusBusy) && styles.dim,
+          ]}
           disabled={statusBusy}
           accessibilityRole="button"
           accessibilityLabel="Edit title"
           accessibilityState={{ disabled: statusBusy }}
         >
-          <Text style={styles.saveText}>Edit</Text>
+          <Icon name="pencil" size={16} color={palette.violetText} />
+          <Text style={styles.actionText}>Edit</Text>
         </Pressable>
       </View>
       <ScrollView
-        contentContainerStyle={styles.detailBody}
+        contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.detailHero}>
-          <Cover
-            uri={detailEntry.coverUri}
-            type={detailEntry.type}
-            title={detailEntry.title}
-            large
-          />
-        </View>
-        <Text style={styles.detailTitle}>{detailEntry.title}</Text>
-        {detailEntry.alternateTitles.length ? (
-          <Text style={[formStyles.helperText, { textAlign: "center" }]}>
-            {detailEntry.alternateTitles.join(" · ")}
-          </Text>
-        ) : null}
-        <View style={styles.statusSelectWrap}>
-          <Pressable
-            style={[
-              mediaStyles.statusSelector,
-              statusBusy && actionStyles.disabledButton,
-            ]}
-            disabled={statusBusy}
-            onPress={() => setStatusMenuOpen((open) => !open)}
-            accessibilityRole="button"
-            accessibilityLabel={`Status: ${detailEntry.status}`}
-            accessibilityState={{
-              expanded: statusMenuOpen,
-              disabled: statusBusy,
-              busy: statusBusy,
-            }}
-          >
-            <View
-              style={[
-                mediaStyles.statusDot,
-                { backgroundColor: palette.statuses[detailEntry.status] },
-              ]}
-            />
-            <Text style={mediaStyles.statusSelectorText}>
-              {detailEntry.status}
-            </Text>
-            <Icon name="chevronDown" size={18} color={palette.faint} />
-          </Pressable>
-          {statusMenuOpen ? (
-            <View style={styles.statusMenu}>
-              {STATUSES.map((status) => (
-                <Pressable
-                  key={status}
-                  style={[
-                    mediaStyles.statusOption,
-                    detailEntry.status === status &&
-                      mediaStyles.statusOptionSelected,
-                  ]}
-                  disabled={statusBusy}
-                  onPress={() => {
-                    onChangeStatus(status);
-                    setStatusMenuOpen(false);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={status}
-                  accessibilityState={{
-                    selected: detailEntry.status === status,
-                    disabled: statusBusy,
-                  }}
-                >
-                  <View
-                    style={[
-                      mediaStyles.statusDot,
-                      { backgroundColor: palette.statuses[status] },
-                    ]}
-                  />
-                  <Text style={mediaStyles.statusOptionText}>{status}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.ratingDetail}>
-          <Text style={formStyles.fieldLabel}>Your rating</Text>
-          <RatingStars
-            value={detailEntry.rating}
-            disabled={savingRating}
-            onChange={(rating) => {
-              setSavingRating(true);
-              void onChangeRating(rating).finally(() => setSavingRating(false));
-            }}
-          />
-        </View>
-        <View style={styles.factRail}>
-          <View style={mediaStyles.mediaTypeFact}>
-            <Icon
-              name={MEDIA_TYPE_ICONS[detailEntry.type]}
-              size={16}
-              color={palette.ink}
-            />
-            <Text style={styles.factText}>{detailEntry.type}</Text>
+        <EntryOverview
+          entry={detailEntry}
+          statusBusy={statusBusy}
+          onChangeStatus={onChangeStatus}
+          onChangeRating={onChangeRating}
+          onCreator={onCreator}
+        />
+        {memberships.length ? (
+          <View style={styles.memberships}>
+            {memberships.slice(0, 2).map((list) => (
+              <Pressable
+                key={list.id}
+                accessibilityRole="button"
+                accessibilityLabel={`In ${list.name}, manage list memberships`}
+                style={({ pressed }) => [styles.badge, pressed && styles.dim]}
+                onPress={() => setManagingLists(true)}
+              >
+                <Icon
+                  name={list.icon}
+                  size={16}
+                  color={palette.listAccents[list.accent]}
+                />
+                <Text style={styles.metadata}>{list.name}</Text>
+              </Pressable>
+            ))}
+            {memberships.length > 2 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Manage all ${memberships.length} lists`}
+                style={({ pressed }) => [styles.action, pressed && styles.dim]}
+                onPress={() => setManagingLists(true)}
+              >
+                <Text style={styles.actionText}>
+                  +{memberships.length - 2} more
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
-          {detailEntry.releaseYear ? (
-            <>
-              <View style={styles.factSeparator} />
-              <Text style={styles.factText}>{detailEntry.releaseYear}</Text>
-            </>
-          ) : null}
-          {detailEntry.creator ? (
-            <>
-              <View style={styles.factSeparator} />
-              <Text style={styles.factText}>{detailEntry.creator}</Text>
-            </>
-          ) : null}
-          {formatDuration(detailEntry.type, detailEntry.duration) ? (
-            <>
-              <View style={styles.factSeparator} />
-              <Text style={styles.factText}>
-                {formatDuration(detailEntry.type, detailEntry.duration)}
-              </Text>
-            </>
-          ) : null}
-        </View>
+        ) : null}
         {detailEntry.bookEdition ? (
-          <>
-            <Text style={styles.detailSection}>Edition</Text>
+          <View style={styles.section}>
+            <Text style={styles.heading} accessibilityRole="header">
+              Edition
+            </Text>
             <BookEditionInfo edition={detailEntry.bookEdition} />
-          </>
+          </View>
         ) : null}
         {detailEntry.summary ? (
-          <>
-            <Text style={styles.detailSection}>Summary</Text>
-            <Text style={styles.detailCopy}>{detailEntry.summary}</Text>
-          </>
+          <EntrySummary summary={detailEntry.summary} />
         ) : null}
         <RelatedTitles title={detailEntry} onOpen={onRelated} />
+        <EntryWriting
+          note={detailEntry.note}
+          onSaveNote={onSaveNote}
+          journal={journal}
+          journalDraft={journalDraft}
+          setJournalDraft={setJournalDraft}
+          onAddJournal={onAddJournal}
+        />
         <ActivityHistory
           entry={detailEntry}
           activities={activities}
           onActivity={onActivity}
           onHistoryEditing={onHistoryEditing}
         />
-        {detailEntry.status === "Planned" &&
-        (detailEntry.startDate || detailEntry.endDate) ? (
-          <>
-            <Text style={styles.detailSection}>Your dates</Text>
-            {detailEntry.startDate ? (
-              <Text style={styles.detailCopy}>
-                Start date: {formatCalendarDate(detailEntry.startDate)}
-              </Text>
-            ) : null}
-            {detailEntry.endDate ? (
-              <Text style={styles.detailCopy}>
-                End date: {formatCalendarDate(detailEntry.endDate)}
-              </Text>
-            ) : null}
-          </>
-        ) : null}
-        <View style={formStyles.sectionHeader}>
-          <Text style={styles.detailSection}>Calendar plans</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setEditingPlan("new")}
-            style={actionStyles.quietAction}
-          >
-            <Text style={actionStyles.quietActionText}>Add plan</Text>
-          </Pressable>
-        </View>
-        {visiblePlans.map((plan) => (
-          <Pressable
-            key={plan.id}
-            accessibilityRole="button"
-            accessibilityHint="Edits this plan"
-            onPress={() => setEditingPlan(plan)}
-            style={styles.planRow}
-          >
-            <View style={layoutStyles.fill}>
-              <Text style={styles.detailCopy}>
-                {formatCalendarDate(plan.day)} · {plan.time ?? "Anytime"}
-                {hasUpcomingReminder(plan) ? " · Reminder on" : ""}
-              </Text>
-              {plan.label ? (
-                <Text style={formStyles.helperText}>{plan.label}</Text>
-              ) : null}
-            </View>
-            <Icon name="pencil" size={18} color={palette.muted} />
-          </Pressable>
-        ))}
-        {plans.length > 3 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: allPlans }}
-            style={actionStyles.quietAction}
-            onPress={() => setAllPlans((expanded) => !expanded)}
-          >
-            <Text style={actionStyles.quietActionText}>
-              {allPlans ? "Show fewer plans" : `View all ${plans.length} plans`}
-            </Text>
-          </Pressable>
-        ) : null}
-        <View style={formStyles.sectionHeader}>
-          <Text style={styles.detailSection}>In lists</Text>
-          <Pressable
-            onPress={() => setManagingLists((current) => !current)}
-            style={actionStyles.quietAction}
-            accessibilityRole="button"
-            accessibilityLabel="Manage list memberships"
-            accessibilityState={{ expanded: managingLists }}
-          >
-            <View style={mediaStyles.mediaTypeFact}>
-              <Icon name="plus" size={14} color={palette.violetText} />
-              <Text style={actionStyles.quietActionText}>
-                {managingLists ? "Done" : "Manage"}
-              </Text>
-            </View>
-          </Pressable>
-        </View>
-        {!managingLists ? (
-          <View style={styles.membershipWrap}>
-            {compatibleLists
-              .filter((list) => detailEntry.listIds.includes(list.id))
-              .map((list) => (
-                <View key={list.id} style={styles.membershipChip}>
-                  <Icon name={list.icon} size={14} color={palette.muted} />
-                  <Text style={styles.membershipLabel}>{list.name}</Text>
-                </View>
-              ))}
-            {!compatibleLists.some((list) =>
-              detailEntry.listIds.includes(list.id),
-            ) ? (
-              <Text style={formStyles.helperText}>Not in any lists yet.</Text>
-            ) : null}
-          </View>
-        ) : compatibleLists.length ? (
-          <View style={styles.membershipWrap}>
-            {compatibleLists.map((list) => {
-              const included = detailEntry.listIds.includes(list.id);
-              return (
-                <Pressable
-                  key={list.id}
-                  onPress={() => onToggleList(list.id, !included)}
-                  style={[
-                    styles.membershipChip,
-                    included && styles.membershipChipSelected,
-                  ]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: included }}
-                >
-                  <Text
-                    style={[
-                      styles.membershipMark,
-                      included && styles.membershipMarkSelected,
-                    ]}
-                  >
-                    {included ? "✓" : "+"}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.membershipLabel,
-                      included && styles.membershipLabelSelected,
-                    ]}
-                  >
-                    {list.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : (
-          <View style={styles.noListsPrompt}>
-            <Text style={formStyles.helperText}>
-              Create a {detailEntry.type} list to group this title with others.
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.heading} accessibilityRole="header">
+              Calendar plans
             </Text>
             <Pressable
-              onPress={onOpenLists}
-              style={actionStyles.quietAction}
               accessibilityRole="button"
+              onPress={() => setEditingPlan("new")}
+              style={({ pressed }) => [styles.action, pressed && styles.dim]}
             >
-              <Text style={actionStyles.quietActionText}>Create a list</Text>
+              <Icon name="plus" size={16} color={palette.violetText} />
+              <Text style={styles.actionText}>Add plan</Text>
             </Pressable>
           </View>
-        )}
-        <View style={formStyles.sectionHeader}>
-          <Text style={styles.detailSection}>Your note</Text>
-          <Pressable
-            onPress={() => onEdit(detailEntry)}
-            style={[
-              actionStyles.quietAction,
-              statusBusy && actionStyles.disabledButton,
-            ]}
-            disabled={statusBusy}
-            accessibilityRole="button"
-            accessibilityLabel="Edit note"
-            accessibilityState={{ disabled: statusBusy }}
-          >
-            <Text style={actionStyles.quietActionText}>Edit</Text>
-          </Pressable>
-        </View>
-        <View style={styles.noteCard}>
-          <Text style={styles.detailCopy}>
-            {detailEntry.note ||
-              "No note yet. Add one to keep a thought with this title."}
-          </Text>
-        </View>
-        <View style={formStyles.sectionHeader}>
-          <Text style={styles.detailSection}>Journal</Text>
-          <Pressable
-            onPress={() => setJournalComposerOpen((open) => !open)}
-            style={styles.journalAddButton}
-            accessibilityRole="button"
-            accessibilityLabel="Add journal entry"
-          >
-            <Text style={styles.journalAddText}>
-              {journalComposerOpen ? "Cancel" : "＋  Add entry"}
-            </Text>
-          </Pressable>
-        </View>
-        {journalComposerOpen ? (
-          <View style={styles.journalComposer}>
-            <TextInput
-              value={journalDraft}
-              onChangeText={setJournalDraft}
-              placeholder="Write a dated thought…"
-              placeholderTextColor={palette.faint}
-              style={[formStyles.input, formStyles.multiline]}
-              multiline
-              textAlignVertical="top"
-              accessibilityLabel="Journal entry"
-            />
+          {visiblePlans.map((plan) => (
             <Pressable
-              style={[
-                actionStyles.primaryButton,
-                !journalDraft.trim() && actionStyles.disabledButton,
-              ]}
-              onPress={() => {
-                onAddJournal();
-                setJournalComposerOpen(false);
-              }}
-              disabled={!journalDraft.trim()}
+              key={plan.id}
               accessibilityRole="button"
+              accessibilityHint="Edits this plan"
+              onPress={() => setEditingPlan(plan)}
+              style={({ pressed }) => [styles.planRow, pressed && styles.dim]}
             >
-              <Text style={actionStyles.primaryButtonText}>Save entry</Text>
+              <Icon name="calendar" size={18} color={palette.muted} />
+              <View style={layoutStyles.fill}>
+                <Text style={styles.copy}>
+                  {formatCalendarDate(plan.day)} · {plan.time ?? "Anytime"}
+                  {hasUpcomingReminder(plan) ? " · Reminder on" : ""}
+                </Text>
+                {plan.label ? (
+                  <Text style={styles.metadata}>{plan.label}</Text>
+                ) : null}
+              </View>
+              <Icon name="pencil" size={18} color={palette.muted} />
             </Pressable>
-          </View>
-        ) : null}
-        {journal.length ? (
-          journal.map((item) => (
-            <View key={item.id} style={styles.journalItem}>
-              <Text style={styles.journalDate}>
-                {new Date(item.createdAt).toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
+          ))}
+          {plans.length > 3 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: allPlans }}
+              style={({ pressed }) => [styles.action, pressed && styles.dim]}
+              onPress={() => setAllPlans((expanded) => !expanded)}
+            >
+              <Text style={styles.actionText}>
+                {allPlans
+                  ? "Show fewer plans"
+                  : `View all ${plans.length} plans`}
               </Text>
-              <Text style={styles.journalBody}>{item.body}</Text>
-            </View>
-          ))
-        ) : (
-          <Text style={formStyles.helperText}>Your journal is empty.</Text>
-        )}
+            </Pressable>
+          ) : null}
+        </View>
         <Pressable
-          style={styles.removeButton}
+          style={({ pressed }) => [styles.remove, pressed && styles.dim]}
           onPress={() => setConfirmingDelete(true)}
           accessibilityRole="button"
         >
-          <View style={mediaStyles.mediaTypeFact}>
-            <Icon name="trash" size={18} color={palette.red} />
-            <Text style={styles.removeButtonText}>Remove title</Text>
-          </View>
+          <Icon name="trash" size={18} color={palette.red} />
+          <Text style={styles.removeText}>Remove title</Text>
         </Pressable>
       </ScrollView>
+      {managingLists ? (
+        <ActivitySheet
+          title="Manage lists"
+          closeLabel="Close list memberships"
+          onClose={() => setManagingLists(false)}
+          busy={membership.busy}
+        >
+          {compatibleLists.length ? (
+            <View>
+              {compatibleLists.map((list) => {
+                const included = detailEntry.listIds.includes(list.id);
+                return (
+                  <Pressable
+                    key={list.id}
+                    disabled={membership.busy}
+                    onPress={() =>
+                      void membership.run(() =>
+                        onToggleList(list.id, !included),
+                      )
+                    }
+                    style={({ pressed }) => [
+                      styles.option,
+                      included && styles.selected,
+                      pressed && styles.dim,
+                    ]}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={list.name}
+                    accessibilityState={{
+                      checked: included,
+                      disabled: membership.busy,
+                    }}
+                  >
+                    <Icon
+                      name={list.icon}
+                      size={18}
+                      color={palette.listAccents[list.accent]}
+                    />
+                    <Text style={styles.optionText}>{list.name}</Text>
+                    <Icon
+                      name={included ? "check" : "plus"}
+                      size={20}
+                      color={included ? palette.violetText : palette.muted}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <>
+              <Text style={styles.copy}>
+                Create a {detailEntry.type} list to group this title with
+                others.
+              </Text>
+              <Action label="Open Lists" primary onPress={onOpenLists} />
+            </>
+          )}
+          {membership.error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {membership.error}
+            </Text>
+          ) : null}
+        </ActivitySheet>
+      ) : null}
       {editingPlan ? (
         <PlanEditor
           onPlanningChange={onPlanningChange}

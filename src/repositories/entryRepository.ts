@@ -122,6 +122,20 @@ async function saveEntry(draft: EntryDraft, reopen = false): Promise<string> {
   return id;
 }
 
+async function setEntryNote(id: string, value: string) {
+  const db = await getDatabase();
+  const note = value.trim();
+  const updatedAt = new Date().toISOString();
+  const result = await db.runAsync(
+    "UPDATE media_entries SET note = ?, updated_at = ? WHERE id = ?",
+    note,
+    updatedAt,
+    id,
+  );
+  if (!result.changes) throw new Error("Title no longer exists.");
+  return { note, updatedAt };
+}
+
 async function setEntryRating(id: string, rating: number | null) {
   if (
     rating !== null &&
@@ -177,6 +191,7 @@ async function removeEntry(id: string) {
 export const entryRepository = {
   list: getEntries,
   save: saveEntry,
+  setNote: setEntryNote,
   setRating: setEntryRating,
   setStatus: setEntryStatus,
   remove: removeEntry,

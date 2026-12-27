@@ -124,6 +124,8 @@ exports.mount = function mount(
     ).outputText,
     {
       AbortController,
+      setTimeout,
+      clearTimeout,
       setInterval,
       clearInterval,
       URL,

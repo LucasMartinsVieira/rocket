@@ -68,6 +68,7 @@ exports.mountApp = async function mountApp({
       "./src/screens/CreditsScreen": {},
       "./src/screens/DiscoveryScreen": {
         CatalogDetailsPreview: "CatalogDetailsPreview",
+        CreatorGrid: "CreatorGrid",
       },
       "./src/screens/EntryModals": {
         EntryDetails: "EntryDetails",

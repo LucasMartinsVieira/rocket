@@ -20,6 +20,7 @@ import {
 } from "../ActivityControls";
 import { Icon, MEDIA_TYPE_ICONS } from "../Icon";
 import { Cover } from "../MediaUI";
+import { useDetailStyles } from "../shared/entryDetails.styles";
 import { useStyles } from "./styles";
 
 export type HistoryProps = {
@@ -56,6 +57,7 @@ export function ActivityHistory({
 }: HistoryProps & { entry: MediaEntry }) {
   const s = useActivityStyles();
   const styles = useStyles();
+  const detail = useDetailStyles();
   const palette = usePalette();
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState<
@@ -76,10 +78,10 @@ export function ActivityHistory({
   const { past } = activityWords(entry.type);
   const count = records.filter((a) => a.state === "Completed").length;
   return (
-    <View style={styles.section}>
-      <View style={s.row}>
-        <View style={s.fill}>
-          <Text style={s.heading} accessibilityRole="header">
+    <View style={detail.section}>
+      <View style={detail.sectionHeader}>
+        <View>
+          <Text style={detail.heading} accessibilityRole="header">
             Activity history
           </Text>
           {count ? (
@@ -92,9 +94,10 @@ export function ActivityHistory({
           accessibilityRole="button"
           accessibilityLabel="Add past completion"
           onPress={() => setEditing("new")}
-          style={s.button}
+          style={({ pressed }) => [detail.action, pressed && detail.dim]}
         >
-          <Icon name="plus" color={palette.violetText} size={21} />
+          <Icon name="plus" color={palette.violetText} size={16} />
+          <Text style={detail.actionText}>Add completion</Text>
         </Pressable>
       </View>
       {!records.length ? (

@@ -24,7 +24,10 @@ export function RatingStars({
           key={rating}
           onPress={() => onChange(rating)}
           disabled={disabled}
-          style={styles.ratingStarButton}
+          style={({ pressed }) => [
+            styles.ratingStarButton,
+            pressed && styles.dim,
+          ]}
           accessibilityRole="radio"
           accessibilityLabel={`${rating} ${rating === 1 ? "star" : "stars"}`}
           accessibilityState={{ selected: value === rating, disabled }}
@@ -41,9 +44,10 @@ export function RatingStars({
         <Pressable
           onPress={() => onChange(null)}
           disabled={disabled}
-          style={styles.ratingClear}
+          style={({ pressed }) => [styles.ratingClear, pressed && styles.dim]}
           accessibilityRole="button"
           accessibilityLabel="Clear rating"
+          accessibilityState={{ disabled }}
         >
           <Text style={actionStyles.quietActionText}>Clear</Text>
         </Pressable>

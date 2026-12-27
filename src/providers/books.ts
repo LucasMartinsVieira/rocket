@@ -227,6 +227,26 @@ export class BooksAdapter implements CatalogAdapter {
     result: CatalogResult,
     signal?: AbortSignal,
   ): Promise<CatalogResult> {
+    const { data, credits, complete } = await this.workAuthors(result, signal);
+    return {
+      ...result,
+      credits: credits.length ? credits : result.credits,
+      creator:
+        credits.length && (complete || !result.creator)
+          ? credits.map(({ name }) => name).join(", ")
+          : result.creator,
+      releaseYear: result.releaseYear ?? year(data.first_publish_date),
+      summary: description(data.description) || result.summary,
+      coverUri:
+        result.coverUri ||
+        cover(Array.isArray(data.covers) ? data.covers[0] : null),
+    };
+  }
+
+  async workAuthors(
+    result: Pick<CatalogResult, "id" | "adapterId" | "credits">,
+    signal?: AbortSignal,
+  ) {
     const match = /^openlibrary:(OL\d+W)$/.exec(result.id);
     if (result.adapterId !== this.id || !match)
       throw new Error("Invalid book provider ID.");
@@ -234,6 +254,8 @@ export class BooksAdapter implements CatalogAdapter {
       `https://openlibrary.org/works/${match[1]}.json`,
       signal,
     );
+    if (data.key && data.key !== `/works/${match[1]}`)
+      throw new Error("Open Library returned a different work.");
     const known = new Map(result.credits?.map((credit) => [credit.id, credit]));
     const keys = Array.isArray(data.authors)
       ? [
@@ -256,26 +278,17 @@ export class BooksAdapter implements CatalogAdapter {
           `https://openlibrary.org/authors/${id}.json`,
           signal,
         ).catch(() => null);
-        const name = text(author?.name);
+        const name =
+          author?.key && author.key !== `/authors/${id}`
+            ? ""
+            : text(author?.name);
         return name
           ? { id, name, source: "openlibrary" as const, roles: ["Author"] }
           : undefined;
       }),
     );
     const credits = authors.filter((credit) => credit !== undefined);
-    return {
-      ...result,
-      credits: credits.length ? credits : result.credits,
-      creator:
-        credits.length && (credits.length === keys.length || !result.creator)
-          ? credits.map(({ name }) => name).join(", ")
-          : result.creator,
-      releaseYear: result.releaseYear ?? year(data.first_publish_date),
-      summary: description(data.description) || result.summary,
-      coverUri:
-        result.coverUri ||
-        cover(Array.isArray(data.covers) ? data.covers[0] : null),
-    };
+    return { data, credits, complete: credits.length === keys.length };
   }
 
   async editionDetails(

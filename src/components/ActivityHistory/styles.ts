@@ -2,7 +2,6 @@ import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((p) => ({
-  section: { marginTop: SPACING.roomy, gap: SPACING.sm },
   event: {
     flexDirection: "row",
     alignItems: "center",
