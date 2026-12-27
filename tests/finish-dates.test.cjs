@@ -51,6 +51,7 @@ const goalModules = {
   "../../components/MediaUI": {},
   "../../components/Icon": icons,
   "./GoalEditor": {},
+  "./GoalOverview": { GoalOverview: "GoalOverview" },
 };
 const entry = {
   ...model.emptyDraft(),

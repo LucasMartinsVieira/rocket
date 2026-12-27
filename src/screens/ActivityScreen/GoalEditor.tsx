@@ -19,7 +19,7 @@ import {
   useActivityStyles,
   useActivityWrite,
 } from "../../components/ActivityControls";
-import { Icon, MEDIA_TYPE_ICONS } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
 import {
@@ -36,12 +36,12 @@ import {
   GOAL_PERIODS,
   type Goal,
   type GoalPeriod,
-  MEDIA_TYPES,
   type MediaType,
 } from "../../model";
 import type { GoalDraft } from "../../repositories/goalRepository";
 import { usePalette } from "../../themeContext";
 import { useEditorStyles } from "./editor.styles";
+import { GoalMediaOptions } from "./GoalMediaOptions";
 import { useStyles } from "./styles";
 
 export function GoalEditor({
@@ -178,53 +178,14 @@ export function GoalEditor({
             <View style={editor.section}>
               <Text style={editor.label}>Media type</Text>
               <View
-                style={editor.mediaGrid}
                 accessibilityRole="radiogroup"
                 accessibilityLabel="Media type"
               >
-                {MEDIA_TYPES.map((type) => {
-                  const selected = type === mediaType;
-                  return (
-                    <Pressable
-                      key={type}
-                      accessibilityRole="radio"
-                      accessibilityLabel={mediaLabels[type]}
-                      accessibilityState={{ checked: selected }}
-                      disabled={busy}
-                      onPress={() => setType(type)}
-                      style={({ pressed }) => [
-                        editor.mediaOption,
-                        scaledWidth < 300 && editor.twoColumns,
-                        selected && editor.selectedMedia,
-                        pressed && s.pressed,
-                      ]}
-                    >
-                      <Icon
-                        name={MEDIA_TYPE_ICONS[type]}
-                        size={22}
-                        color={selected ? palette.violetText : palette.muted}
-                      />
-                      <Text
-                        style={[
-                          editor.choiceLabel,
-                          selected && editor.selectedLabel,
-                        ]}
-                      >
-                        {mediaLabels[type]}
-                      </Text>
-                      {selected ? (
-                        <View style={editor.marker}>
-                          <Icon
-                            name="check"
-                            size={12}
-                            strokeWidth={3}
-                            color={palette.onViolet}
-                          />
-                        </View>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
+                <GoalMediaOptions
+                  value={mediaType}
+                  onChange={setType}
+                  disabled={busy}
+                />
               </View>
             </View>
             <View style={editor.section}>

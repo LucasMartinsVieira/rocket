@@ -143,7 +143,7 @@ test("date preferences default to Ask me and Quarter and survive a fresh load", 
   );
 });
 
-test("goal summaries keep a small preview without truncating counts or goal details", () => {
+test("goal overviews retain exact counts without collecting detail records", () => {
   const records = goals.completions(
     [book, ...[2, 3, 4].map((id) => ({ ...book, id }))],
     [book.id, 2, 3, 4, book.id].map((mediaId, index) => ({
@@ -164,8 +164,410 @@ test("goal summaries keep a small preview without truncating counts or goal deta
     assert.equal(summary.count, count);
     assert.equal(summary.achieved, includeRepeats);
     assert.equal(detail.items.length, count);
-    assert.deepEqual(summary.items, detail.items.slice(0, 3));
+    assert.equal(summary.items.length, 0);
   }
+});
+
+const overviewModules = {
+  "./GoalMediaOptions": { GoalMediaOptions: "GoalMediaOptions" },
+  "../../model": model,
+  "../../goals": goals,
+  "../../components/ActivityControls": {
+    useActivityStyles: () => ({}),
+    Action: "Action",
+    ActivitySheet: "ActivitySheet",
+  },
+  "../../components/Icon": { Icon: "Icon", MEDIA_TYPE_ICONS: {} },
+};
+
+function mediaOption(tree, label, dimensions) {
+  const grid = nodes(tree).find((node) => node.type === "GoalMediaOptions");
+  if (!grid) return;
+  const choices = mount(
+    "screens/ActivityScreen/GoalMediaOptions.tsx",
+    "GoalMediaOptions",
+    grid.props,
+    overviewModules,
+    dimensions ? { useWindowDimensions: () => dimensions } : {},
+  );
+  return nodes(choices.render()).find(
+    (node) => node.props.accessibilityLabel === label,
+  )?.props;
+}
+
+function mountOverview(
+  groups,
+  props = {},
+  dimensions = { width: 400, fontScale: 1 },
+) {
+  const screen = mount(
+    "screens/ActivityScreen/GoalOverview.tsx",
+    "GoalOverview",
+    {
+      groups,
+      today: "2024-02-15",
+      past: false,
+      onPastChange: (past) => screen.render({ past }),
+      ...props,
+    },
+    overviewModules,
+    { SectionList: "SectionList", useWindowDimensions: () => dimensions },
+  );
+  const field = (name) => {
+    const tree = screen.render();
+    if (Object.values(goals.mediaLabels).includes(name))
+      return mediaOption(tree, name, dimensions);
+    const sheet = nodes(tree).find((node) => node.type === "ActivitySheet");
+    return nodes([tree, sheet?.props.headerAction, sheet?.props.footer]).find(
+      (node) =>
+        node.type === name ||
+        (node.type === "Action" && node.props.label === name) ||
+        (node.type === "Pressable" &&
+          (text(node) === name || node.props.accessibilityLabel === name)),
+    )?.props;
+  };
+  const list = () => field("SectionList");
+  const section = (key) => list().sections.find((item) => item.key === key);
+  const header = (key) =>
+    list().renderSectionHeader({ section: section(key) }).props;
+  return { screen, field, list, section, header };
+}
+
+test("18 concurrent goals can be narrowed by period and media while retaining section choices", () => {
+  const today = "2024-02-15";
+  const targets = model.MEDIA_TYPES.flatMap((mediaType) =>
+    ["Year", "Quarter", "Month"].map((period) => ({
+      ...quarter,
+      id: `${mediaType}-${period}`,
+      mediaType,
+      period,
+      target: period === "Month" ? 1 : 2,
+      ...goals.periodRange(period, today),
+    })),
+  );
+  targets.push({
+    ...quarter,
+    id: "next",
+    ...goals.periodRange("Quarter", today, 1),
+  });
+  const records = model.MEDIA_TYPES.map((type) => ({
+    entry: { ...book, type, id: type },
+    activity: { id: type, endDate: today },
+  }));
+  const { field, header, list, section } = mountOverview(
+    goals.groupGoals(targets, records, today),
+  );
+  assert.equal(field("Active (18)").accessibilityState.selected, true);
+  assert.deepEqual(
+    Array.from(list().sections, ({ key, count, data }) => [
+      key,
+      count,
+      data.length,
+    ]),
+    [
+      ["In progress", 12, 12],
+      ["Achieved", 6, 0],
+      ["Upcoming", 1, 0],
+    ],
+  );
+  assert.equal(section("In progress").data[0].goal.period, "Quarter");
+  assert.equal(section("In progress").data.at(-1).goal.period, "Year");
+  assert.equal(header("Upcoming").accessibilityState.expanded, false);
+  header("Upcoming").onPress();
+  assert.equal(section("Upcoming").data[0].goal.id, "next");
+  header("Achieved").onPress();
+  assert.equal(field("ActivitySheet"), undefined);
+  assert.equal(field("Books"), undefined);
+  field("Filter goals").onPress();
+  assert.equal(field("ActivitySheet").subtitle, "19 matching goals");
+  assert.equal(field("ActivitySheet").footer, undefined);
+  assert.equal(field("Clear all"), undefined);
+  field("Books").onPress();
+  assert.equal(field("ActivitySheet").subtitle, "4 matching goals");
+  assert.equal(field("ActivitySheet").headerAction.props.label, "Clear all");
+  assert.equal(field("Books").accessibilityState.checked, true);
+  assert.equal(
+    nodes(field("Books").children).some((n) => n.props.name === "check"),
+    true,
+  );
+  assert.equal(field("Active (3)").accessibilityState.selected, true);
+  assert.equal(section("Achieved").data[0].goal.id, "Book-Month");
+  for (const name of [
+    "All periods",
+    "Monthly",
+    "Quarterly",
+    "Yearly",
+    "Custom",
+  ])
+    assert.equal(field(name).accessibilityRole, "radio");
+  field("Quarterly").onPress();
+  assert.equal(field("ActivitySheet").subtitle, "2 matching goals");
+  assert.equal(
+    nodes(field("Quarterly").children).some((n) => n.props.name === "check"),
+    true,
+  );
+  assert.equal(section("In progress").data[0].goal.id, "Book-Quarter");
+  field("ActivitySheet").onClose();
+  assert.equal(field("ActivitySheet"), undefined);
+  assert.equal(
+    field("Filter goals").accessibilityValue.text,
+    "Books · Quarterly",
+  );
+  assert.equal(field("Active (1)").accessibilityState.selected, true);
+  assert.equal(section("In progress").data[0].goal.id, "Book-Quarter");
+  assert.equal(section("Achieved"), undefined);
+  assert.equal(section("Upcoming").open, true);
+  header("In progress").onPress();
+  assert.equal(section("In progress").data.length, 0);
+  field("Filter goals").onPress();
+  assert.equal(field("Books").accessibilityState.checked, true);
+  assert.equal(field("Quarterly").accessibilityState.checked, true);
+  field("Books").onPress();
+  assert.equal(field("All media").accessibilityState.checked, true);
+  assert.equal(field("Quarterly").accessibilityState.checked, true);
+  assert.equal(field("ActivitySheet").subtitle, "7 matching goals");
+  field("Books").onPress();
+  field("Quarterly").onPress();
+  assert.equal(field("Books").accessibilityState.checked, true);
+  assert.equal(field("All periods").accessibilityState.checked, true);
+  assert.equal(field("ActivitySheet").subtitle, "4 matching goals");
+  field("Quarterly").onPress();
+  field("Clear all").onPress();
+  assert.equal(field("Clear all"), undefined);
+  assert.equal(field("ActivitySheet").subtitle, "19 matching goals");
+  assert.equal(field("All periods").accessibilityState.checked, true);
+  assert.equal(field("All media").accessibilityState.checked, true);
+  field("ActivitySheet").onClose();
+  assert.equal(
+    field("Filter goals").accessibilityValue.text,
+    "All media and periods",
+  );
+  field("Filter goals").onPress();
+  field("Custom").onPress();
+  assert.equal(field("ActivitySheet").subtitle, "No matching goals");
+  assert.equal(list().sections.length, 0);
+  field("ActivitySheet").onClose();
+  assert.match(text(list().ListEmptyComponent), /No goals match/);
+  nodes(list().ListEmptyComponent)
+    .find((n) => n.props.label === "Clear filters")
+    .props.onPress();
+  assert.equal(
+    field("Filter goals").accessibilityValue.text,
+    "All media and periods",
+  );
+  assert.equal(section("In progress").open, false);
+  assert.equal(section("Achieved").data.length, 6);
+});
+
+test("Back, backdrop and close keep live goal filters without a footer", () => {
+  const { field } = mountOverview(
+    goals.groupGoals([quarter], [], "2024-02-15"),
+  );
+  for (const [period, dismiss] of [
+    ["Monthly", (tree) => tree.props.onRequestClose()],
+    [
+      "Quarterly",
+      (tree) =>
+        nodes(tree)
+          .find((n) => n.props.accessible === false)
+          .props.onPress(),
+    ],
+    [
+      "Yearly",
+      (tree) =>
+        nodes(tree)
+          .find((n) => n.props.accessibilityLabel === "Close goal filters")
+          .props.onPress(),
+    ],
+  ]) {
+    field("Filter goals").onPress();
+    field(period).onPress();
+    const sheet = mount(
+      "components/ActivityControls/ActivityControls.tsx",
+      "ActivitySheet",
+      field("ActivitySheet"),
+      {
+        "../../model": model,
+        "../Icon": { Icon: "Icon" },
+        "@react-native-community/datetimepicker": {},
+      },
+    ).render();
+    assert.deepEqual(
+      nodes(sheet)
+        .filter((n) => n.type === "Action")
+        .map((n) => n.props.label),
+      ["Clear all"],
+    );
+    assert.doesNotMatch(text(sheet), /Apply filters|Reset|Cancel/);
+    dismiss(sheet);
+    assert.equal(field("ActivitySheet"), undefined);
+    assert.equal(field("Filter goals").accessibilityValue.text, period);
+  }
+});
+
+test("quarterly filter labels keep every media name in a single line on narrow phones", () => {
+  for (const dimensions of [
+    { width: 320, fontScale: 1 },
+    { width: 360, fontScale: 1 },
+    { width: 390, fontScale: 1.2 },
+  ]) {
+    const { field } = mountOverview(
+      goals.groupGoals([], [], "2024-02-15"),
+      {},
+      dimensions,
+    );
+    for (const type of model.MEDIA_TYPES) {
+      const media = goals.mediaLabels[type];
+      field("Filter goals").onPress();
+      field(media).onPress();
+      if (!field("Quarterly").accessibilityState.checked)
+        field("Quarterly").onPress();
+      field("ActivitySheet").onClose();
+      const filter = field("Filter goals");
+      const label = nodes(filter.children).find((node) => node.type === "Text");
+      assert.equal(text(label), `${media} · Quarterly`);
+      assert.equal(filter.accessibilityValue.text, text(label));
+      assert.equal(label.props.numberOfLines, 1);
+      assert.equal(label.props.adjustsFontSizeToFit, true);
+    }
+  }
+});
+
+test("history expands the newest matching year, remembers toggles and keeps custom dates", () => {
+  const older = {
+    ...quarter,
+    id: "custom",
+    period: "Custom",
+    startDate: "2021-12-30",
+    endDate: "2022-02-02",
+  };
+  const recent = {
+    ...quarter,
+    mediaType: "Movie",
+    ...goals.periodRange("Quarter", "2023-10-01"),
+  };
+  const { field, section, header, list } = mountOverview(
+    goals.groupGoals([older, recent], [], "2024-02-15"),
+  );
+  assert.match(text(list().ListEmptyComponent), /No active goals/);
+  field("History").onPress();
+  assert.equal(section("2023").open, true);
+  assert.equal(section("2022").open, false);
+  field("Filter goals").onPress();
+  assert.equal(field("ActivitySheet").subtitle, "2 matching goals");
+  field("Books").onPress();
+  assert.equal(field("ActivitySheet").subtitle, "1 matching goal");
+  field("All media").onPress();
+  assert.equal(field("ActivitySheet").subtitle, "2 matching goals");
+  field("Books").onPress();
+  field("Yearly").onPress();
+  field("All periods").onPress();
+  assert.equal(field("Books").accessibilityState.checked, true);
+  assert.equal(field("ActivitySheet").subtitle, "1 matching goal");
+  field("Custom").onPress();
+  field("ActivitySheet").onClose();
+  assert.equal(section("2023"), undefined);
+  assert.equal(section("2022").open, true);
+  const props = list().renderItem({ item: section("2022").data[0] }).props;
+  let selected;
+  const row = mount(
+    "screens/ActivityScreen/GoalOverview.tsx",
+    "GoalRow",
+    {
+      ...props,
+      onSelect: (id) => {
+        selected = id;
+      },
+    },
+    overviewModules,
+  ).render();
+  assert.ok(text(row).includes(model.formatCalendarDate(older.startDate)));
+  assert.ok(text(row).includes(model.formatCalendarDate(older.endDate)));
+  assert.match(row.props.accessibilityLabel, /0 of 2, Not achieved/);
+  row.props.onPress();
+  assert.equal(selected, "custom");
+  header("2022").onPress();
+  field("Active (0)").onPress();
+  field("History").onPress();
+  assert.equal(section("2022").open, false);
+});
+
+test("compact rows announce progress and deadlines without rendering cover previews", () => {
+  const row = mount(
+    "screens/ActivityScreen/GoalOverview.tsx",
+    "GoalRow",
+    {
+      today: "2024-03-30",
+      item: { goal: quarter, count: 1, achieved: false },
+    },
+    overviewModules,
+  );
+  assert.match(
+    row.render().props.accessibilityLabel,
+    /Read 2 books, Q1 2024, 1 of 2, 1 day left/,
+  );
+  assert.match(text(row.render()), /Books/);
+  assert.doesNotMatch(text(row.render()), /Read 2 books/);
+  assert.match(text(row.render({ today: "2024-03-31" })), /Ends today/);
+  assert.match(text(row.render({ today: "2023-12-31" })), /Starts tomorrow/);
+  const achieved = row.render({
+    today: "2024-03-31",
+    item: { goal: quarter, count: 3, achieved: true },
+  });
+  assert.match(achieved.props.accessibilityLabel, /3 of 2, Achieved/);
+  assert.equal(
+    nodes(achieved).some(
+      (n) => n.type === "Cover" || n.type?.name === "Thumbnail",
+    ),
+    false,
+  );
+  assert.equal(goals.goalPercent(3, 2), 100);
+  assert.equal(goals.goalPercent(999, 1000), 99);
+});
+
+test("opening goal details leaves the overview mounted and hides it from touch and accessibility until Back", (t) => {
+  const screen = mount(
+    "screens/ActivityScreen/Goals.tsx",
+    "Goals",
+    {
+      entries: [book],
+      activities: [],
+      goals: [quarter],
+      period: "Year",
+      onEditing() {},
+    },
+    {
+      ...overviewModules,
+      "../../components/LibraryControls": {},
+      "../../model": { ...model, todayCalendarDate: () => "2024-02-15" },
+      "../../activity": activity,
+      "../../library": {},
+      "../../components/MediaUI": {},
+      "./GoalEditor": { GoalEditor: "GoalEditor" },
+      "./GoalOverview": { GoalOverview: "GoalOverview" },
+    },
+    { AppState: { addEventListener: () => ({ remove() {} }) } },
+  );
+  t.after(() => screen.unmount());
+  const overview = () =>
+    nodes(screen.render()).find((node) => node.type === "GoalOverview").props;
+  const layer = () =>
+    nodes(screen.render()).find((node) => node.props.pointerEvents).props;
+  assert.equal(layer().pointerEvents, "auto");
+  overview().onSelect(quarter.id);
+  assert.ok(overview());
+  assert.equal(layer().importantForAccessibility, "no-hide-descendants");
+  assert.equal(layer().pointerEvents, "none");
+  nodes(screen.render())
+    .find((n) => n.type?.name === "GoalDetails")
+    .props.onBack();
+  assert.equal(layer().accessibilityElementsHidden, false);
+  assert.equal(layer().pointerEvents, "auto");
+  overview().onCreate();
+  assert.equal(
+    nodes(screen.render()).find((n) => n.type === "GoalEditor").props.period,
+    "Year",
+  );
 });
 
 test("ask, skip, automatic dates, resuming and explicit correction vs revisit", async () => {
@@ -225,6 +627,7 @@ test("ask, skip, automatic dates, resuming and explicit correction vs revisit", 
 });
 
 const uiModules = {
+  "./GoalMediaOptions": { GoalMediaOptions: "GoalMediaOptions" },
   "../../activity": activity,
   "../../goals": goals,
   "../../model": model,
@@ -290,7 +693,10 @@ test("goal editor navigates to next quarter, previews actual dates, rejects zero
         node.props.label === label || node.props.accessibilityLabel === label,
     ).props;
   assert.equal(field("Quarter").accessibilityState.checked, true);
-  assert.equal(field("Books").accessibilityState.checked, true);
+  assert.equal(
+    mediaOption(screen.render(), "Books").accessibilityState.checked,
+    true,
+  );
   field("Increase target").onPress();
   assert.equal(field("Target").value, "1");
   assert.equal(field("Decrease target").disabled, true);
@@ -358,7 +764,7 @@ test("editing a goal keeps its dates and ID and previews covers from qualifying 
     ).props;
   assert.match(text(screen.render()), /Edit goal.*Q1 2024.*Read 2 books/);
   assert.ok(nodes(screen.render()).some((node) => node.type === "Cover"));
-  field("Games").onPress();
+  mediaOption(screen.render(), "Games").onPress();
   assert.match(text(screen.render()), /Finish 2 games/);
   assert.ok(!nodes(screen.render()).some((node) => node.type === "Cover"));
   assert.equal(field("Include replays").accessibilityState.checked, true);

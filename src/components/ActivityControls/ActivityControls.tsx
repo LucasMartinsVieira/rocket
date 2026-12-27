@@ -61,12 +61,18 @@ export function ActivitySheet({
   onClose,
   busy,
   title,
+  subtitle,
+  headerAction,
+  closeLabel = "Close activity editor",
   footer,
 }: {
   children: ReactNode;
   onClose: () => void;
   busy?: boolean;
   title?: string;
+  subtitle?: string;
+  headerAction?: ReactNode;
+  closeLabel?: string;
   footer?: ReactNode;
 }) {
   const s = useActivityStyles();
@@ -91,16 +97,26 @@ export function ActivitySheet({
         >
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={title ? s.editorContent : s.content}
+            contentContainerStyle={
+              title && footer ? s.editorContent : s.content
+            }
           >
             {title ? (
               <View style={s.row}>
-                <Text style={[s.heading, s.fill]} accessibilityRole="header">
-                  {title}
-                </Text>
+                <View style={s.fill}>
+                  <Text style={s.heading} accessibilityRole="header">
+                    {title}
+                  </Text>
+                  {subtitle ? (
+                    <Text style={s.hint} accessibilityLiveRegion="polite">
+                      {subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+                {headerAction}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Close activity editor"
+                  accessibilityLabel={closeLabel}
                   accessibilityState={{ disabled: !!busy }}
                   disabled={busy}
                   onPress={dismiss}

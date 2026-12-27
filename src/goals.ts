@@ -37,6 +37,19 @@ export function daysBetween(start: string, end: string) {
   return (Date.parse(end) - Date.parse(start)) / 86_400_000;
 }
 
+export function goalPercent(count: number, target: number) {
+  return count >= target
+    ? 100
+    : Math.min(99, Math.round((100 * count) / target));
+}
+
+export function goalTimeLeft(today: string, endDate: string) {
+  const days = daysBetween(today, endDate);
+  if (days < 0) return "Period ended";
+  if (!days) return "Ends today";
+  return `${days} ${days === 1 ? "day" : "days"} left`;
+}
+
 export function validGoal(goal: Omit<Goal, "id">) {
   if (
     !MEDIA_TYPES.includes(goal.mediaType) ||
@@ -137,7 +150,7 @@ export function groupGoals(
     else byType.set(item.entry.type, [item]);
   }
   const progress = goals.map((goal) =>
-    goalProgress(goal, byType.get(goal.mediaType) ?? [], today, 3),
+    goalProgress(goal, byType.get(goal.mediaType) ?? [], today, 0),
   );
   const active = progress
     .filter(({ goal }) => goal.startDate <= today && goal.endDate >= today)

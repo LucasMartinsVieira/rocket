@@ -43,6 +43,14 @@ Plans created together stay linked even if you change a label or time. Moving a 
 
 Only completed activities with a finish date in the period, through today, count. A completion can count toward multiple goals, even ones you create later. Open a goal to see its titles, edit the target, or delete the goal. Deleting a goal keeps all your titles and activity history. When a period ends, the goal moves to **History** under the year it ended.
 
+### Browse goals
+
+**Active** shows goals whose periods are underway, including those you’ve already achieved. **In progress** lists the nearest deadlines first. Tap **Achieved** or **Upcoming** to expand those sections. **History** groups past goals by the year they ended and opens the newest matching year first.
+
+Tap **Filters** to choose a media type, period, or both. The list and match count update immediately, including goals in collapsed sections. Tap a selected option again to clear it, or use **All media** or **All periods**. **Clear all** removes both filters. Closing the sheet keeps your selections.
+
+Filtering leaves your preferred period for new goals unchanged. Open a goal for its exact dates, percentage, and completed titles. Back returns to your place in the list with your filters and expanded sections intact.
+
 ### Record or correct dates
 
 **Settings → Activity dates** lets you choose **Ask me**, **Use today’s date**, or **Don’t ask** when starting or finishing a title. You can always skip a date when asked.

@@ -5,7 +5,6 @@ import {
   BackHandler,
   FlatList,
   Pressable,
-  ScrollView,
   Text,
   View,
 } from "react-native";
@@ -20,11 +19,12 @@ import {
   CompletionOrder,
   LibrarySearch,
 } from "../../components/LibraryControls";
-import { Chip, Cover } from "../../components/MediaUI";
+import { Cover } from "../../components/MediaUI";
 import {
   completions,
-  daysBetween,
+  goalPercent,
   goalProgress,
+  goalTimeLeft,
   goalTitle,
   groupGoals,
   mediaLabels,
@@ -47,6 +47,7 @@ import {
 import type { GoalDraft } from "../../repositories/goalRepository";
 import { usePalette } from "../../themeContext";
 import { GoalEditor } from "./GoalEditor";
+import { GoalOverview } from "./GoalOverview";
 import { useStyles } from "./styles";
 
 type Props = {
@@ -87,27 +88,17 @@ function Thumbnail({ entry }: { entry: MediaEntry }) {
 function GoalSummary({
   progress,
   today,
-  preview = false,
 }: {
   progress: Progress;
   today: string;
-  preview?: boolean;
 }) {
-  const { goal, items, count, achieved } = progress;
+  const { goal, count, achieved } = progress;
   const { mediaType, target, period, startDate, endDate } = goal;
   const s = useActivityStyles();
   const styles = useStyles();
   const palette = usePalette();
-  const percent = achieved
-    ? 100
-    : Math.min(99, Math.round((100 * count) / target));
-  const days = daysBetween(today, endDate);
-  const remaining =
-    days === 0
-      ? "Ends today"
-      : days < 0
-        ? "Period ended"
-        : `${days} ${days === 1 ? "day" : "days"} left`;
+  const percent = goalPercent(count, target);
+  const remaining = goalTimeLeft(today, endDate);
   return (
     <View style={styles.goal}>
       <View style={s.row}>
@@ -119,9 +110,6 @@ function GoalSummary({
         <View style={s.fill}>
           <Text style={s.heading}>{goalTitle(mediaType, target)}</Text>
         </View>
-        {preview ? (
-          <Icon name="chevronRight" size={20} color={palette.muted} />
-        ) : null}
       </View>
       <Text style={s.hint}>
         {period === "Custom" ? "" : `${periodLabel(period, startDate)} · `}
@@ -151,21 +139,11 @@ function GoalSummary({
         <Text style={s.hint}>
           {startDate > today
             ? `Starts ${formatCalendarDate(startDate)}`
-            : days < 0
+            : endDate < today
               ? remaining
               : `${target - count} remaining · ${remaining}`}
         </Text>
       )}
-      {preview && items.length > 0 ? (
-        <View style={styles.covers}>
-          {items.map((item) => (
-            <Thumbnail key={item.activity.id} entry={item.entry} />
-          ))}
-          {count > items.length ? (
-            <Text style={s.hint}>+{count - items.length}</Text>
-          ) : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -464,7 +442,6 @@ export function Goals({
 }: Props) {
   const s = useActivityStyles();
   const styles = useStyles();
-  const palette = usePalette();
   const [today, setToday] = useState(todayCalendarDate());
   useEffect(() => {
     const update = () => setToday(todayCalendarDate());
@@ -482,7 +459,7 @@ export function Goals({
     () => completions(entries, activities),
     [entries, activities],
   );
-  const { active, upcoming, history } = useMemo(
+  const groups = useMemo(
     () => groupGoals(goals, records, today),
     [goals, records, today],
   );
@@ -491,109 +468,42 @@ export function Goals({
     setEditing(open);
     onEditing(open);
   };
-  const summary = (progress: Progress) => (
-    <Pressable
-      key={progress.goal.id}
-      accessibilityRole="button"
-      accessibilityHint="Open goal details"
-      onPress={() => setSelected(progress.goal.id)}
-      style={({ pressed }) => pressed && s.pressed}
-    >
-      <GoalSummary progress={progress} today={today} preview />
-    </Pressable>
-  );
   return (
-    <>
-      {goal ? (
-        <GoalDetails
-          progress={goalProgress(goal, records, today)}
-          hasUndated={records.some(
-            ({ entry, activity }) =>
-              entry.type === goal.mediaType && !activity.endDate,
-          )}
-          entries={entries}
-          activities={activities}
-          onAddFinishDate={onAddFinishDate}
+    <View style={s.fill}>
+      <View
+        style={s.fill}
+        pointerEvents={goal ? "none" : "auto"}
+        accessibilityElementsHidden={!!goal}
+        importantForAccessibility={goal ? "no-hide-descendants" : "auto"}
+      >
+        <GoalOverview
+          groups={groups}
           today={today}
-          onBack={() => setSelected(null)}
-          onEdit={() => edit(true)}
-          onOpen={onOpen}
-          onRemove={onRemove}
+          past={past}
+          onPastChange={setPast}
+          onSelect={setSelected}
+          onCreate={() => edit(true)}
         />
-      ) : (
-        <>
-          <View style={styles.bar}>
-            <Chip
-              label={`Active (${active.length})`}
-              selected={!past}
-              onPress={() => setPast(false)}
-            />
-            <Chip
-              label="History"
-              selected={past}
-              onPress={() => setPast(true)}
-            />
-            <View style={s.fill} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="New goal"
-              style={s.button}
-              onPress={() => edit(true)}
-            >
-              <Icon name="plus" size={24} color={palette.violetText} />
-            </Pressable>
-          </View>
-          <ScrollView
-            key={past ? "history" : "active"}
-            contentContainerStyle={styles.body}
-          >
-            {past ? (
-              history.size ? (
-                Array.from(history, ([year, list]) => (
-                  <View key={year}>
-                    <Text accessibilityRole="header" style={styles.section}>
-                      {year}
-                    </Text>
-                    {list.map(summary)}
-                  </View>
-                ))
-              ) : (
-                <View style={styles.empty}>
-                  <Text style={s.hint}>
-                    Goals appear here when their period ends.
-                  </Text>
-                </View>
-              )
-            ) : (
-              <>
-                {active.length ? (
-                  active.map(summary)
-                ) : (
-                  <View style={styles.empty}>
-                    <Icon name="trophy" size={34} color={palette.violetText} />
-                    <Text style={s.heading}>No active goals</Text>
-                    <Text style={[s.hint, styles.center]}>
-                      Choose a target and a period. Rocket counts the titles you
-                      finish, including ones you’ve already logged.
-                    </Text>
-                    <Action
-                      primary
-                      label="Create goal"
-                      onPress={() => edit(true)}
-                    />
-                  </View>
-                )}
-                {upcoming.length ? (
-                  <Text style={styles.section} accessibilityRole="header">
-                    Upcoming
-                  </Text>
-                ) : null}
-                {upcoming.map(summary)}
-              </>
+      </View>
+      {goal ? (
+        <View style={styles.detailLayer}>
+          <GoalDetails
+            progress={goalProgress(goal, records, today)}
+            hasUndated={records.some(
+              ({ entry, activity }) =>
+                entry.type === goal.mediaType && !activity.endDate,
             )}
-          </ScrollView>
-        </>
-      )}
+            entries={entries}
+            activities={activities}
+            onAddFinishDate={onAddFinishDate}
+            today={today}
+            onBack={() => setSelected(null)}
+            onEdit={() => edit(true)}
+            onOpen={onOpen}
+            onRemove={onRemove}
+          />
+        </View>
+      ) : null}
       {editing ? (
         <GoalEditor
           goal={goal}
@@ -609,6 +519,6 @@ export function Goals({
           }}
         />
       ) : null}
-    </>
+    </View>
   );
 }
