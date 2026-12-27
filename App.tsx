@@ -62,6 +62,7 @@ import {
   type MediaStatus,
   type MediaType,
   openLibraryWorkId,
+  type PlanDraft,
 } from "./src/model";
 import { findSavedRelatedTitle } from "./src/relatedTitles";
 import { activityPreferences } from "./src/repositories/activityPreferences";
@@ -413,20 +414,21 @@ export function AppBody() {
     });
   };
 
-  const savePlan = async (
-    draft: Omit<CalendarPlan, "id"> & { id?: string },
-  ) => {
-    const saved = await calendarPlanRepository.save(draft);
+  const savePlan = async (draft: PlanDraft, through?: string) => {
+    const saved = through
+      ? await calendarPlanRepository.saveRange(draft, through)
+      : [await calendarPlanRepository.save(draft)];
     setPlans((current) =>
-      [...current.filter((plan) => plan.id !== saved.id), saved].sort(
+      [...current.filter((plan) => plan.id !== draft.id), ...saved].sort(
         comparePlans,
       ),
     );
   };
 
-  const removePlan = async (id: string) => {
-    await calendarPlanRepository.remove(id);
-    setPlans((current) => current.filter((plan) => plan.id !== id));
+  const removePlans = async (selection: CalendarPlan[]) => {
+    await calendarPlanRepository.remove(selection);
+    const ids = new Set(selection.map((item) => item.id));
+    setPlans((current) => current.filter((plan) => !ids.has(plan.id)));
   };
 
   const updateEntryDates = (
@@ -938,7 +940,7 @@ export function AppBody() {
                 entries={entries}
                 onOpenEntry={(entry) => openDetails(entry)}
                 onSavePlan={savePlan}
-                onRemovePlan={removePlan}
+                onRemovePlans={removePlans}
               />
             ) : (
               <>
@@ -1125,7 +1127,7 @@ export function AppBody() {
           }}
           onOpenEntry={(entry) => void openDetails(entry)}
           onSavePlan={savePlan}
-          onRemovePlan={removePlan}
+          onRemovePlans={removePlans}
         />
       ) : null}
       {!calendarOpen &&
@@ -1249,7 +1251,7 @@ export function AppBody() {
                       plans={plans.filter((plan) => plan.mediaId === entry.id)}
                       onPlanningChange={setPlanning}
                       onSavePlan={savePlan}
-                      onRemovePlan={removePlan}
+                      onRemovePlans={removePlans}
                       onClose={popDetails}
                       statusBusy={statusBusy || entryBusy}
                       onEdit={openEditor}

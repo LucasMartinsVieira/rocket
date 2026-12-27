@@ -18,6 +18,25 @@ title: Library and lists
 
 Open **Activity → Calendar** to plan a title. Plans don't change your status or count toward goals.
 
+### Plan several days
+
+Choose the first day and tap **Plan a title**. **Recently planned** shows up to five titles from the selected day and the previous seven days. Search still covers your whole library.
+
+Choose **Date range** and tap the last day, changing months if needed. Rocket highlights the dates and shows how many plans it will save. Tap another date to start a new range. You can also start from **Calendar plans → Add plan** in a title’s details.
+
+Ranges include both dates, up to 366 days. Rocket skips days that already have a plan for this title. Use **One day** to add a second session on the same day. New plans share the time and label you choose, and optional reminders apply only to future times. You can edit or remove each day independently. In title details, use **View all** to expand longer schedules.
+
+### Remove several plans
+
+Tap the pencil beside a plan in Calendar, or open a plan from the title’s details. Choose **Remove plan**. Only the plan you opened starts checked.
+
+- To cancel the whole range, tap **Select all**. To keep the beginning of a range, open the first day you want to cancel and tap **From** followed by that date.
+- Check or uncheck individual dates, then confirm the count on the **Remove** button. Rocket also cancels reminders for the selected plans.
+
+Plans created together stay linked even if you change a label or time. Moving a plan to another day separates it from the range. New ranges exclude any sessions Rocket skipped when you saved them. For older plans and individual sessions, Rocket suggests consecutive days with the same title, time, and label. Review those dates before confirming.
+
+### Set a goal
+
 1. Open **Activity → Goals** and tap **+**. Choose the media type and target.
 2. Pick a month, quarter, year, or custom range. Use the arrows to move between periods. The first goal starts with this quarter; Rocket remembers the last period you used on this device.
 3. Choose whether repeats count. With repeats off, each title counts once within that goal's period. Tap **Save**.

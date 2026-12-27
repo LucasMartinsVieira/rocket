@@ -227,6 +227,8 @@ export function validateBackup(value: unknown): LibraryBackup {
   const plans = (version >= 4 ? array(root.plans) : []).map((value) => {
     const plan = object(value);
     const mediaId = id(plan.mediaId);
+    const rangeId =
+      version >= 6 && plan.rangeId != null ? id(plan.rangeId) : null;
     const day = text(plan.day);
     const label = text(plan.label);
     const time = version >= 5 ? plan.time : null;
@@ -240,7 +242,7 @@ export function validateBackup(value: unknown): LibraryBackup {
       label.length > MAX_PLAN_LABEL_LENGTH
     )
       invalid();
-    return { id: id(plan.id), mediaId, day, label, time, reminder };
+    return { id: id(plan.id), mediaId, rangeId, day, label, time, reminder };
   });
   unique(plans.map((plan) => plan.id));
   const byId = new Map(entries.map((entry) => [entry.id, entry]));

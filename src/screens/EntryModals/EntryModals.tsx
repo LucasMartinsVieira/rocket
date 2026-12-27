@@ -45,7 +45,9 @@ import {
   type MediaEntry,
   type MediaStatus,
   openLibraryWorkId,
+  planPreview,
   STATUSES,
+  todayCalendarDate,
 } from "../../model";
 import { usePalette } from "../../themeContext";
 import { LookupImportScreen } from "../LookupImportScreen";
@@ -72,7 +74,7 @@ export function EntryDetails({
   plans,
   onPlanningChange,
   onSavePlan,
-  onRemovePlan,
+  onRemovePlans,
   onRemove,
   onRelated,
 }: PlanChanges &
@@ -105,6 +107,10 @@ export function EntryDetails({
   const [journalComposerOpen, setJournalComposerOpen] = useState(false);
   const [managingLists, setManagingLists] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
+  const [allPlans, setAllPlans] = useState(false);
+  const visiblePlans = allPlans
+    ? plans
+    : planPreview(plans, todayCalendarDate());
   const [editingPlan, setEditingPlan] = useState<CalendarPlan | "new" | null>(
     null,
   );
@@ -297,10 +303,10 @@ export function EntryDetails({
             onPress={() => setEditingPlan("new")}
             style={actionStyles.quietAction}
           >
-            <Text style={actionStyles.quietActionText}>Plan for a day</Text>
+            <Text style={actionStyles.quietActionText}>Add plan</Text>
           </Pressable>
         </View>
-        {plans.map((plan) => (
+        {visiblePlans.map((plan) => (
           <Pressable
             key={plan.id}
             accessibilityRole="button"
@@ -320,6 +326,18 @@ export function EntryDetails({
             <Icon name="pencil" size={18} color={palette.muted} />
           </Pressable>
         ))}
+        {plans.length > 3 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: allPlans }}
+            style={actionStyles.quietAction}
+            onPress={() => setAllPlans((expanded) => !expanded)}
+          >
+            <Text style={actionStyles.quietActionText}>
+              {allPlans ? "Show fewer plans" : `View all ${plans.length} plans`}
+            </Text>
+          </Pressable>
+        ) : null}
         <View style={formStyles.sectionHeader}>
           <Text style={styles.detailSection}>In lists</Text>
           <Pressable
@@ -498,9 +516,10 @@ export function EntryDetails({
           title={detailEntry.title}
           mediaId={detailEntry.id}
           plan={editingPlan === "new" ? undefined : editingPlan}
+          plans={plans}
           onClose={() => setEditingPlan(null)}
           onSavePlan={onSavePlan}
-          onRemovePlan={onRemovePlan}
+          onRemovePlans={onRemovePlans}
         />
       ) : null}
       <DeleteConfirmationDialog

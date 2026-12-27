@@ -102,13 +102,29 @@ export type Goal = {
 export type CalendarPlan = {
   id: string;
   mediaId: string;
+  rangeId: string | null;
   day: string;
   label: string;
   time: string | null;
   reminder: boolean;
 };
 
+export type PlanDraft = Omit<CalendarPlan, "id" | "rangeId"> & { id?: string };
+
+export const MAX_PLAN_DAYS = 366;
 export const MAX_PLAN_LABEL_LENGTH = 120;
+
+// Step through calendar dates in UTC so a daylight-saving transition never
+// skips or repeats a day. Times and reminders still use local wall-clock time.
+export function planRangeDays(start: string, end: string) {
+  if (!isCalendarDate(start) || !isCalendarDate(end) || end <= start) return [];
+  const first = Date.parse(start);
+  const count = (Date.parse(end) - first) / 86_400_000 + 1;
+  if (count > MAX_PLAN_DAYS) return [];
+  return Array.from({ length: count }, (_, index) =>
+    new Date(first + index * 86_400_000).toISOString().slice(0, 10),
+  );
+}
 
 export function isCalendarTime(value: unknown): value is string {
   return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -138,6 +154,41 @@ export function comparePlans(a: CalendarPlan, b: CalendarPlan) {
     (a.time ?? "24:00").localeCompare(b.time ?? "24:00") ||
     a.id.localeCompare(b.id)
   );
+}
+
+// Only plans created together share a range ID. For older calendars, offer
+// adjacent matches for manual selection, stopping at gaps or ambiguous days.
+export function planRemovalOptions(plan: CalendarPlan, plans: CalendarPlan[]) {
+  const related = plans.filter(
+    (item) => item.mediaId === plan.mediaId && item.rangeId === plan.rangeId,
+  );
+  if (!related.some((item) => item.id === plan.id)) return [plan];
+  if (plan.rangeId) return related.sort(comparePlans);
+
+  const matches = new Map<number, CalendarPlan | null>();
+  for (const item of related) {
+    if (item.time !== plan.time || item.label !== plan.label) continue;
+    const date = Date.parse(item.day);
+    matches.set(date, matches.has(date) ? null : item);
+  }
+  const start = Date.parse(plan.day);
+  const options = [plan];
+  for (const step of [-86_400_000, 86_400_000]) {
+    for (let date = start + step; ; date += step) {
+      const match = matches.get(date);
+      if (!match) break;
+      options.push(match);
+    }
+  }
+  return options.sort(comparePlans);
+}
+
+// Title details receive plans in agenda order. Keep the next dates visible
+// even when the title has months of past plans.
+export function planPreview(plans: CalendarPlan[], today: string) {
+  if (plans.length <= 3) return plans;
+  const next = plans.findIndex((plan) => plan.day >= today);
+  return next < 0 ? plans.slice(-3) : plans.slice(next, next + 3);
 }
 
 export function todayCalendarDate(now = new Date()): string {

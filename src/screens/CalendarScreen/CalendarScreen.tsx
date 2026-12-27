@@ -34,7 +34,7 @@ export function CalendarScreen({
   onBack,
   onOpenEntry,
   onSavePlan,
-  onRemovePlan,
+  onRemovePlans,
 }: PlanChanges & {
   initialDay?: string;
   renderTabs?: (today: () => void) => ReactNode;
@@ -53,6 +53,7 @@ export function CalendarScreen({
   const [selected, setSelected] = useState(initialDay ?? today);
   const [month, setMonth] = useState(selected.slice(0, 7));
   const [pickingTitle, setPickingTitle] = useState(false);
+  const [lastPlanned, setLastPlanned] = useState<string | null>(null);
   const [editing, setEditing] = useState<{
     plan?: CalendarPlan;
     entry: MediaEntry;
@@ -102,6 +103,8 @@ export function CalendarScreen({
         <PlanTitlePicker
           day={selected}
           entries={entries}
+          plans={plans}
+          lastPlanned={lastPlanned}
           onBack={() => setPickingTitle(false)}
           onPick={(entry) => setEditing({ entry })}
         />
@@ -236,12 +239,14 @@ export function CalendarScreen({
           title={editing.entry.title}
           mediaId={editing.entry.id}
           plan={editing.plan}
+          plans={plans}
           initialDay={selected}
           onSavePlan={onSavePlan}
-          onRemovePlan={onRemovePlan}
+          onRemovePlans={onRemovePlans}
           onClose={(savedDay) => {
             setEditing(null);
             if (savedDay) {
+              setLastPlanned(editing.entry.id);
               setPickingTitle(false);
               select(savedDay);
             }

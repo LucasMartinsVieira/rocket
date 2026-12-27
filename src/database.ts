@@ -90,6 +90,9 @@ async function migrateDatabase(db: SQLite.SQLiteDatabase) {
   const planColumns = await db.getAllAsync<{ name: string }>(
     "PRAGMA table_info(calendar_plans)",
   );
+  if (!planColumns.some((column) => column.name === "range_id")) {
+    await db.execAsync("ALTER TABLE calendar_plans ADD COLUMN range_id TEXT");
+  }
   if (!planColumns.some((column) => column.name === "time")) {
     await db.execAsync("ALTER TABLE calendar_plans ADD COLUMN time TEXT");
   }

@@ -62,6 +62,20 @@ export const useStyles = createThemedStyles((palette) => ({
     color: palette.muted,
     fontSize: FONT_SIZES.small,
   },
+  pickerSection: {
+    color: palette.ink,
+    fontSize: FONT_SIZES.body,
+    fontWeight: FONT_WEIGHTS.semibold,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xs,
+  },
+  lastPlan: {
+    marginTop: SPACING.xs,
+    color: palette.violetText,
+    fontSize: FONT_SIZES.caption,
+    fontWeight: FONT_WEIGHTS.medium,
+  },
   heading: {
     flexShrink: 1,
     color: palette.ink,

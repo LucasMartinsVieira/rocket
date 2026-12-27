@@ -11,6 +11,7 @@ exports.mountApp = async function mountApp({
   },
   entryRepository = { list: async () => entries },
   activityRepository = { list: async () => [] },
+  calendarPlanRepository = { list: async () => [] },
   goalRepository = { list: async () => [] },
 }) {
   const ui = mount(
@@ -51,9 +52,7 @@ exports.mountApp = async function mountApp({
       "./src/components/MediaUI": { BottomTab: "BottomTab" },
       "./src/model": load("model.ts"),
       "./src/relatedTitles": related,
-      "./src/repositories/calendarPlanRepository": {
-        calendarPlanRepository: { list: async () => [] },
-      },
+      "./src/repositories/calendarPlanRepository": { calendarPlanRepository },
       "./src/repositories/entryRepository": {
         entryRepository,
       },

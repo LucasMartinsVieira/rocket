@@ -4,6 +4,20 @@ const { mountApp } = require("./helpers/app.cjs");
 const { mount, nodes, text } = require("./helpers/native-ui.cjs");
 const { load } = require("./helpers/catalog-module.cjs");
 const model = load("model.ts");
+const library = load("library.ts");
+
+test("long title schedules preview the next plans or the last three past days", () => {
+  const days = Array.from({ length: 10 }, (_, index) => ({
+    day: `2026-01-${String(index + 1).padStart(2, "0")}`,
+  }));
+  assert.deepEqual(model.planPreview(days, "2026-01-05"), days.slice(4, 7));
+  assert.deepEqual(model.planPreview(days, "2026-01-10"), days.slice(-1));
+  assert.deepEqual(model.planPreview(days, "2026-01-11"), days.slice(-3));
+  assert.deepEqual(
+    model.planPreview(days.slice(0, 3), "2026-01-02"),
+    days.slice(0, 3),
+  );
+});
 
 function mountCalendar(
   props,
@@ -132,6 +146,7 @@ test("a failed plan save retains the selected date and label for retry", async (
         MAX_PLAN_LABEL_LENGTH: 120,
       },
       "../CalendarGrid": { CalendarGrid: "CalendarGrid" },
+      "./PlanRemoval": { PlanRemoval: "PlanRemoval" },
       "../TimeField": { TimeField: "TimeField" },
       "../NotificationSwitch": { NotificationSwitch: "NotificationSwitch" },
       "../Icon": { Icon: "Icon" },
@@ -190,6 +205,7 @@ test("choosing a future time allows a reminder, clearing the time removes it", a
     {
       "../../model": model,
       "../CalendarGrid": { CalendarGrid: "CalendarGrid" },
+      "./PlanRemoval": { PlanRemoval: "PlanRemoval" },
       "../TimeField": { TimeField: "TimeField" },
       "../NotificationSwitch": { NotificationSwitch: "NotificationSwitch" },
       "../Icon": { Icon: "Icon" },
@@ -449,6 +465,7 @@ test("the calendar picker searches saved titles, alternate titles, and creators"
     {
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
+      "../../library": library,
       "../../model": { formatCalendarDate: (day) => day },
     },
   );
@@ -470,4 +487,388 @@ test("the calendar picker searches saved titles, alternate titles, and creators"
   search("missing");
   assert.equal(list().data.length, 0);
   assert.match(text(list().ListEmptyComponent), /No matching titles/);
+});
+
+test("planning an older book promotes it for the next day and leaves Library and search intact", () => {
+  const entries = Array.from({ length: 80 }, (_, i) => ({
+    ...model.emptyDraft(),
+    type: "Book",
+    id: String(i),
+    title: `Title ${i}`,
+  }));
+  const book = entries.at(-1);
+  const plans = [
+    { mediaId: "10", day: "2026-12-24" },
+    { mediaId: "11", day: "2027-01-02" },
+    { mediaId: "12", day: "2026-12-31" },
+    { mediaId: book.id, day: "2026-12-30" },
+    { mediaId: book.id, day: "2026-12-31" },
+    { mediaId: book.id, day: "2026-12-31" },
+  ];
+  const calendar = mountCalendar({ entries, plans: [] });
+  const grid = () =>
+    nodes(
+      nodes(calendar.render()).find((n) => n.type === "FlatList").props
+        .ListHeaderComponent,
+    );
+  const picker = () =>
+    nodes(calendar.render()).find((n) => n.type === "PlanTitlePicker").props;
+  const open = (date) => {
+    grid()
+      .find((n) => n.type === "CalendarGrid")
+      .props.onSelect(date);
+    grid()
+      .find((n) => n.type === "Pressable" && text(n).includes("Plan a title"))
+      .props.onPress();
+  };
+  open("2026-12-31");
+  picker().onPick(book);
+  nodes(calendar.render())
+    .find((n) => n.type === "PlanEditor")
+    .props.onClose("2026-12-31");
+  calendar.render({ plans });
+  open("2027-01-01");
+  const screen = mount(
+    "screens/CalendarScreen/PlanTitlePicker.tsx",
+    "PlanTitlePicker",
+    picker(),
+    {
+      "../../components/Icon": { Icon: "Icon" },
+      "../../components/MediaUI": { Cover: "Cover" },
+      "../../library": library,
+      "../../model": model,
+    },
+  );
+  const list = () =>
+    nodes(screen.render()).find((n) => n.type === "FlatList").props;
+  const row = (index) => list().renderItem({ index, item: list().data[index] });
+  assert.equal(list().data[0], book);
+  assert.equal(list().data[1], entries[12]);
+  assert.equal(list().data[2], entries[0]);
+  assert.equal(new Set(list().data).size, 80);
+  assert.equal(list().data.length, 80);
+  assert.equal(entries.at(-1), book);
+  assert.match(text(row(0)), /Recently planned.*Title 79.*Planned for/);
+  assert.match(text(row(2)), /Library/);
+  nodes(screen.render())
+    .find((n) => n.type === "TextInput")
+    .props.onChangeText("Title 79");
+  assert.deepEqual(list().data, [book]);
+  assert.doesNotMatch(text(row(0)), /Recently planned/);
+  calendar.unmount();
+});
+
+function planEditor(props) {
+  const editor = mount(
+    "components/PlanEditor/PlanEditor.tsx",
+    "PlanEditor",
+    {
+      title: "Book",
+      mediaId: "book",
+      initialDay: "2099-12-30",
+      ...props,
+    },
+    {
+      "../../model": model,
+      "../CalendarGrid": { CalendarGrid: "CalendarGrid" },
+      "./PlanRemoval": { PlanRemoval: "PlanRemoval" },
+      "../TimeField": { TimeField: "TimeField" },
+      "../NotificationSwitch": { NotificationSwitch: "NotificationSwitch" },
+      "../Icon": { Icon: "Icon" },
+    },
+    {
+      Platform: { OS: "android" },
+      KeyboardAvoidingView: "KeyboardAvoidingView",
+    },
+  );
+  const field = (name) =>
+    nodes(editor.render()).find(
+      (node) =>
+        node.type === name ||
+        (node.type === "Pressable" && text(node) === name),
+    )?.props;
+  return { editor, field };
+}
+
+test("ranges keep the first day across months, skip existing plans and retain the draft on failure", async () => {
+  const closed = [];
+  const saved = [];
+  const { editor, field } = planEditor({
+    plans: [
+      { id: "existing", mediaId: "book", day: "2099-12-30" },
+      { id: "other", mediaId: "movie", day: "2099-12-31" },
+    ],
+    onSavePlan: async (draft, through) => {
+      saved.push({ ...draft, through });
+      if (saved.length === 1) throw new Error("failed");
+    },
+    onClose: (day) => closed.push(day),
+  });
+  field("Date range").onPress();
+  assert.equal(field("Save plans").disabled, true);
+  field("CalendarGrid").onMonthChange("2100-01");
+  field("CalendarGrid").onSelect("2100-01-02");
+  assert.equal(field("CalendarGrid").selected, "2099-12-30");
+  assert.equal(field("CalendarGrid").through, "2100-01-02");
+  assert.match(text(editor.render()), /Skipping 1 day/);
+  field("TextInput").onChangeText("Evening reading");
+  field("TimeField").onChange("19:30");
+  field("NotificationSwitch").onChange(true);
+  const save = field("Save 3 plans");
+  save.onPress();
+  save.onPress();
+  editor.render().props.onRequestClose();
+  assert.equal(field("CalendarGrid").disabled, true);
+  await new Promise(setImmediate);
+  assert.equal(saved.length, 1);
+  assert.deepEqual(closed, []);
+  assert.match(text(editor.render()), /Could not save the plans/);
+  assert.equal(field("CalendarGrid").through, "2100-01-02");
+  field("Save 3 plans").onPress();
+  await new Promise(setImmediate);
+  assert.deepEqual(saved[1], {
+    id: undefined,
+    mediaId: "book",
+    day: "2099-12-30",
+    through: "2100-01-02",
+    time: "19:30",
+    label: "Evening reading",
+    reminder: true,
+  });
+  assert.deepEqual(closed, ["2099-12-31"]);
+});
+
+test("range selection resets, rejects overlong and completely covered ranges, and edits stay single-day", () => {
+  const plan = {
+    id: "one",
+    mediaId: "book",
+    day: "2099-12-30",
+    label: "",
+    time: null,
+    reminder: false,
+  };
+  const { editor, field } = planEditor({
+    plans: [plan, { ...plan, id: "two", day: "2099-12-31" }],
+  });
+  field("Date range").onPress();
+  field("CalendarGrid").onSelect("2099-12-31");
+  assert.equal(field("Save plans").disabled, true);
+  assert.match(text(editor.render()), /already planned for every day/);
+  field("CalendarGrid").onSelect("2099-12-01");
+  assert.equal(field("CalendarGrid").through, undefined);
+  field("CalendarGrid").onSelect("2101-02-01");
+  assert.equal(field("Save plans").disabled, true);
+  assert.match(text(editor.render()), /366 days/);
+  field("One day").onPress();
+  assert.equal(field("CalendarGrid").through, undefined);
+  assert.equal(field("Save plan").disabled, false);
+  const edit = planEditor({ plan });
+  assert.equal(edit.field("Date range"), undefined);
+  assert.ok(edit.field("Remove plan"));
+});
+
+test("calendar grid announces both endpoints, every included day and existing plans", () => {
+  const grid = mount(
+    "components/CalendarGrid/CalendarGrid.tsx",
+    "CalendarGrid",
+    {
+      month: "2028-02",
+      selected: "2028-02-27",
+      through: "2028-02-29",
+      today: "2028-02-01",
+      planCounts: new Map([["2028-02-28", 1]]),
+    },
+    { "../../model": model, "../Icon": { Icon: "Icon" } },
+  );
+  const selected = nodes(grid.render()).filter(
+    (node) => node.props.accessibilityState?.selected,
+  );
+  assert.equal(selected.length, 3);
+  assert.match(selected[0].props.accessibilityLabel, /First day/);
+  assert.match(selected[1].props.accessibilityLabel, /In range.*1 plan/);
+  assert.match(selected[2].props.accessibilityLabel, /Last day/);
+});
+
+function weekOfPlans(rangeId = "week") {
+  return model.planRangeDays("2099-12-28", "2100-01-03").map((day) => ({
+    id: day,
+    day,
+    rangeId,
+    mediaId: "book",
+    time: "19:00",
+    label: "Read",
+    reminder: true,
+  }));
+}
+
+function removalReview(field) {
+  const review = mount(
+    "components/PlanEditor/PlanRemoval.tsx",
+    "PlanRemoval",
+    field("PlanRemoval"),
+    {
+      "../../model": model,
+      "../Icon": { Icon: "Icon" },
+    },
+  );
+  const render = () => review.render(field("PlanRemoval"));
+  const list = () =>
+    nodes(render()).find((item) => item.type === "FlatList").props;
+  const button = (label) =>
+    nodes([render(), list().ListHeaderComponent]).find(
+      (item) => item.type === "Pressable" && text(item) === label,
+    )?.props;
+  const row = (index) => list().renderItem({ item: list().data[index] }).props;
+  return { render, list, button, row };
+}
+
+test("removing a week defaults to one plan, supports all or remaining days and retries the reviewed selection", async () => {
+  const plans = weekOfPlans();
+  const plan = plans[2];
+  const removed = [];
+  const closed = [];
+  const { editor, field } = planEditor({
+    plan,
+    plans: [
+      ...plans,
+      { ...plan, id: "other", mediaId: "movie" },
+      { ...plan, id: "separate", rangeId: null },
+      { ...plan, id: "other-range", rangeId: "another" },
+    ],
+    onRemovePlans: async (items) => {
+      removed.push(items);
+      if (removed.length === 1) throw new Error("busy");
+    },
+    onClose: (day) => closed.push(day),
+  });
+  field("TextInput").onChangeText("Unsaved changes");
+  field("Remove plan").onPress();
+  editor.render().props.onRequestClose();
+  assert.equal(field("TextInput").value, "Unsaved changes");
+  assert.equal(removed.length, 0);
+  field("Remove plan").onPress();
+  const { list, row, button, render } = removalReview(field);
+  assert.deepEqual(Array.from(list().data), Array.from(plans));
+  assert.ok(button("Remove 1 plan"));
+  assert.equal(row(2).accessibilityState.checked, true);
+  assert.equal(row(1).accessibilityState.checked, false);
+  row(2).onPress();
+  assert.equal(button("Select plans to remove").disabled, true);
+  button(`From ${model.formatCalendarDate(plan.day)}`).onPress();
+  assert.ok(button("Remove 5 plans"));
+  assert.equal(row(1).accessibilityState.checked, false);
+  assert.equal(row(6).accessibilityState.checked, true);
+  button("Select all 7").onPress();
+  row(3).onPress();
+  assert.ok(button("Remove 6 plans"));
+  row(3).onPress();
+  const confirm = button("Remove 7 plans");
+  confirm.onPress();
+  confirm.onPress();
+  assert.equal(button("Cancel").disabled, true);
+  assert.equal(row(1).disabled, true);
+  editor.render().props.onRequestClose();
+  await new Promise(setImmediate);
+  assert.match(text(render()), /Could not remove/);
+  assert.equal(removed.length, 1);
+  assert.deepEqual(closed, []);
+  button("Remove 7 plans").onPress();
+  await new Promise(setImmediate);
+  assert.deepEqual(Array.from(removed[1]), Array.from(plans));
+  assert.deepEqual(closed, [undefined]);
+});
+
+test("older plans only suggest adjacent matching sessions and can still be removed individually", async () => {
+  const plans = weekOfPlans(null);
+  const plan = plans[2];
+  const removed = [];
+  const { field } = planEditor({
+    plan,
+    plans,
+    onRemovePlans: async (items) => removed.push(...items),
+    onClose() {},
+  });
+  field("Remove plan").onPress();
+  const { button, list } = removalReview(field);
+  assert.match(text(list().ListHeaderComponent), /consecutive days/);
+  assert.ok(button("Select all 7"));
+  button("Remove 1 plan").onPress();
+  await new Promise(setImmediate);
+  assert.deepEqual(removed, [plan]);
+  for (const change of [
+    { mediaId: "other" },
+    { label: "Watch" },
+    { time: null },
+    { rangeId: "other" },
+  ]) {
+    const candidates = [...plans];
+    candidates[3] = { ...plans[3], ...change };
+    assert.deepEqual(
+      Array.from(model.planRemovalOptions(plan, candidates)),
+      Array.from(plans.slice(0, 3)),
+    );
+  }
+  const duplicate = { ...plans[3], id: "second" };
+  assert.deepEqual(
+    Array.from(model.planRemovalOptions(plan, [...plans, duplicate])),
+    Array.from(plans.slice(0, 3)),
+  );
+  assert.deepEqual(
+    Array.from(model.planRemovalOptions(plan, [plan, plans[4]])),
+    [plan],
+  );
+});
+
+test("saving and removing a range updates every agenda in one pass and preserves unrelated plans", async () => {
+  const entry = { ...model.emptyDraft(), id: "book" };
+  const original = {
+    id: "prior",
+    mediaId: entry.id,
+    day: "2026-12-31",
+    label: "",
+    time: null,
+    reminder: false,
+  };
+  const app = await mountApp({
+    entries: [entry],
+    calendarPlanRepository: {
+      list: async () => [original],
+      remove: async (plans) => {
+        assert.deepEqual(
+          Array.from(plans, (item) => item.id),
+          ["new1", "new2"],
+        );
+      },
+      saveRange: async (draft, through) => {
+        assert.equal(through, "2027-01-01");
+        return [
+          { ...draft, id: "new1" },
+          { ...draft, id: "new2", day: through },
+        ];
+      },
+    },
+  });
+  const details = (name) =>
+    nodes(app.render()).find((n) => n.type === name).props;
+  details("LibraryScreen").onOpen(entry);
+  await details("EntryDetails").onSavePlan(
+    {
+      mediaId: entry.id,
+      day: "2026-12-30",
+      time: null,
+      label: "",
+      reminder: false,
+    },
+    "2027-01-01",
+  );
+  assert.deepEqual(
+    Array.from(details("EntryDetails").plans, (plan) => plan.id),
+    ["new1", "prior", "new2"],
+  );
+  const detailsScreen = details("EntryDetails");
+  await detailsScreen.onRemovePlans(
+    detailsScreen.plans.filter((item) => item !== original),
+  );
+  assert.deepEqual(Array.from(details("EntryDetails").plans), [original]);
+  app.unmount();
 });

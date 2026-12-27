@@ -26,7 +26,9 @@ Rocket is an offline-first Android media library built with React Native and Exp
 
 ## Calendar
 
-The [plan repository](src/repositories/calendarPlanRepository.ts) stores a local day, optional time, label, and reminder flag per plan. The [notification repository](src/repositories/notificationRepository.ts) keeps the daily summary preference on the device. [Calendar notifications](src/calendarNotifications.ts) are one-time local requests derived from saved plans and titles. The [notification hook](src/useCalendarNotifications.ts) refreshes them after library and preference changes and whenever Rocket returns to the foreground. It waits for the library to load and for active editors to close before handling a notification tap.
+The [plan repository](src/repositories/calendarPlanRepository.ts) stores a local day, optional time, label, and reminder flag per plan. Plans created in one range share a `range_id` for selection. Moving a plan clears that link. Removal checks the reviewed rows and deletes them in one transaction.
+
+The [notification repository](src/repositories/notificationRepository.ts) keeps the daily summary preference on the device. [Calendar notifications](src/calendarNotifications.ts) are one-time local requests derived from saved plans and titles. The [notification hook](src/useCalendarNotifications.ts) refreshes them after library and preference changes and whenever Rocket returns to the foreground. It waits for the library to load and for active editors to close before handling a notification tap.
 
 Rocket schedules up to the next 450 notifications on Android or 64 on iOS and warns when more are pending. After a time zone change, reopen Rocket to refresh scheduled times. Android may delay delivery to save battery.
 

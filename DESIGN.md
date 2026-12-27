@@ -116,6 +116,10 @@ The Games shelf also offers **Upcoming** for future first releases. Put expected
 
 Activity opens to **Calendar** and **Goals**. Keep Today within reach in Calendar. Planning a title never changes actual dates, status, or goal counts.
 
+**Plan a title** surfaces up to five recently planned titles from the selected day and preceding week. Keep them distinct from the remaining Library rows and search the full collection. New plans default to **One day**. In **Date range**, use the selected date as the first day, highlight the inclusive range, and show how many new plans will be saved. Skip dates already planned for that title. Each plan remains independently editable. Keep long schedules compact in title details with a preview and an option to view all.
+
+**Remove plan** opens a review with only the current plan checked. Show dates saved together, with shortcuts for all dates or the remaining dates from the current plan. Allow individual adjustments and show the exact removal count before confirming. Keep separately scheduled sessions out of a saved range. For ungrouped plans, suggest only consecutive matches for the same title, time, and label.
+
 Goals supports all six media types. Start with the current quarter, then remember the last period used for creation on this device. Offer calendar months, quarters, years, and custom date ranges. Show exact dates and the number of qualifying completions before Save. Each goal can count all completions or each distinct title once within the period.
 
 Show active goals in deadline order, followed by achieved goals and an Upcoming section. Use a labeled count, a compact progress bar, time remaining and recent covers. History groups ended goals by end year. Details link to contributing titles. Keep undated history out of the goal count and list. When applicable, offer **Find a missing completion** in the footer to search all-time undated completions for that media type. Never infer a finish date or present unknown dates as an outstanding task. Deleting a goal preserves the library and its history.
