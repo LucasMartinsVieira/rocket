@@ -213,7 +213,7 @@ export function MediaCard({
   entry: MediaEntry;
   onPress: () => void;
   onLongPress?: () => void;
-  width?: number;
+  width?: number | "100%";
 }) {
   const styles = useStyles();
   const mediaStyles = useMediaStyles();

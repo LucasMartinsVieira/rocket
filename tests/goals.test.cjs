@@ -386,6 +386,7 @@ test("a title's timeline shows three recent records, expands, and opens the requ
       "../../goals": goals,
       "../../model": model,
       "../ActivityControls": uiModules["../../components/ActivityControls"],
+      "../MediaUI": { Cover: "Cover" },
       "../Icon": { Icon: "Icon" },
     },
   );
@@ -395,6 +396,10 @@ test("a title's timeline shows three recent records, expands, and opens the requ
     );
   assert.equal(records().length, 3);
   records()[0].props.onPress();
+  assert.equal(
+    nodes(screen.render()).find((node) => node.props.record).props.label,
+    "Read 4",
+  );
   assert.equal(
     nodes(screen.render()).find((node) => node.props.record).props.record.id,
     "4",

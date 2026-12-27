@@ -9,6 +9,7 @@ title: Library and lists
 ## Browse and track titles
 
 - Search the **Library** by title, alternate title, or creator. Use the media-type and status filters to narrow the view, and switch between covers and rows as needed.
+- **Finish date** defaults to **Any**. Choose **Recorded** or **Not recorded** to find titles with at least one matching completion. A book with a dated read and an undated reread appears in both filters, even if you're reading it again.
 - Tap a title to see its details. Its status can be **Planned**, **In Progress**, **Completed**, **Paused**, **Dropped**, or **Revisiting**.
 - Use **Your note** for one editable note and **Journal** for separate dated entries. Personal ratings and start/end dates are optional.
 - Touch and hold a title for quick actions. On a list title, this still opens the title overview rather than starting a drag.
@@ -21,11 +22,15 @@ Open **Activity → Calendar** to plan a title. Plans don't change your status o
 2. Pick a month, quarter, year, or custom range. Use the arrows to move between periods. The first goal starts with this quarter; Rocket remembers the last period you used on this device.
 3. Choose whether repeats count. With repeats off, each title counts once within that goal's period. Tap **Save**.
 
-Only completed activities with a finish date in the period, through today, count. A completion can count toward multiple goals, even ones you create later. Open a goal to see its titles, review missing finish dates, edit the target, or delete the goal. Deleting a goal keeps all your titles and activity history. When a period ends, the goal moves to **History** under the year it ended.
+Only completed activities with a finish date in the period, through today, count. A completion can count toward multiple goals, even ones you create later. Open a goal to see its titles, edit the target, or delete the goal. Deleting a goal keeps all your titles and activity history. When a period ends, the goal moves to **History** under the year it ended.
 
 ### Record or correct dates
 
 **Settings → Activity dates** lets you choose **Ask me**, **Use today’s date**, or **Don’t ask** when starting or finishing a title. You can always skip a date when asked.
+
+If you don't remember when you finished something, leave the date blank. The completion stays in your history. To add a date later, choose **Library → Finish date → Not recorded**. For a goal that has started, **Find a missing completion** appears below the counted titles when that media type has undated completions. It searches across all time.
+
+Search by title, alternate title, or creator. Sort by **Recently added** (when the activity was added to Rocket), **Title A–Z**, or **Title Z–A**. Tap **Add finish date**, choose the completion if asked, and save the date. The title leaves the results once all its completions have dates.
 
 Open a title's **Activity history** to see its three most recent activities. Expand the timeline to see older records. Tap a record to edit its dates or remove it. Use **+** to add a past completion without changing the current status. Corrections update all affected goals, including past ones.
 

@@ -16,22 +16,32 @@ import {
   useActivityWrite,
 } from "../../components/ActivityControls";
 import { Icon, MEDIA_TYPE_ICONS } from "../../components/Icon";
+import {
+  CompletionOrder,
+  LibrarySearch,
+} from "../../components/LibraryControls";
 import { Chip, Cover } from "../../components/MediaUI";
 import {
-  type Completion,
   completions,
   daysBetween,
   goalProgress,
   goalTitle,
   groupGoals,
+  mediaLabels,
   periodLabel,
 } from "../../goals";
+import {
+  type CompletionSort,
+  completionIndex,
+  filterLibrary,
+} from "../../library";
 import {
   formatCalendarDate,
   type Goal,
   type GoalPeriod,
   type MediaActivity,
   type MediaEntry,
+  type MediaType,
   todayCalendarDate,
 } from "../../model";
 import type { GoalDraft } from "../../repositories/goalRepository";
@@ -45,6 +55,7 @@ type Props = {
   goals: Goal[];
   period: GoalPeriod;
   onOpen: (entry: MediaEntry) => void;
+  onAddFinishDate: (entry: MediaEntry) => void;
   onSave: (draft: GoalDraft) => Promise<Goal>;
   onRemove: (id: string) => Promise<void>;
   onEditing: (editing: boolean) => void;
@@ -159,18 +170,127 @@ function GoalSummary({
   );
 }
 
-function GoalDetails({
+export function CompletionFinder({
+  type,
+  entries,
+  activities,
+  onAddFinishDate,
+  onBack,
+}: Pick<Props, "entries" | "activities" | "onAddFinishDate"> & {
+  type: MediaType;
+  onBack: () => void;
+}) {
+  const s = useActivityStyles();
+  const styles = useStyles();
+  const palette = usePalette();
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<CompletionSort>("Recently added");
+  const undated = useMemo(
+    () => completionIndex(activities, "Not recorded"),
+    [activities],
+  );
+  const matches = useMemo(
+    () =>
+      filterLibrary(entries, {
+        type,
+        search,
+        completions: undated,
+        sort,
+      }),
+    [entries, type, search, undated, sort],
+  );
+  return (
+    <View style={styles.finder}>
+      <View style={styles.bar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to goal details"
+          onPress={onBack}
+          style={({ pressed }) => [styles.goalIconButton, pressed && s.pressed]}
+        >
+          <Icon name="arrowLeft" size={21} color={palette.ink} />
+        </Pressable>
+        <Text style={s.heading} accessibilityRole="header">
+          Undated completions
+        </Text>
+      </View>
+      <LibrarySearch value={search} onChange={setSearch} />
+      <View style={styles.bar}>
+        <Icon name={MEDIA_TYPE_ICONS[type]} size={18} color={palette.muted} />
+        <Text style={s.hint}>{mediaLabels[type]} · All time</Text>
+        <View style={s.fill} />
+        <CompletionOrder value={sort} onChange={setSort} />
+      </View>
+      <FlatList
+        key={sort}
+        data={matches}
+        style={s.fill}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        keyExtractor={(entry) => entry.id}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={s.hint}>
+              {search.trim()
+                ? "No titles in this view"
+                : "No undated completions for this media type."}
+            </Text>
+            {search.trim() ? (
+              <Action label="Clear search" onPress={() => setSearch("")} />
+            ) : null}
+          </View>
+        }
+        renderItem={({ item }) => {
+          const detail = [item.releaseYear, item.creator]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Add finish date for ${item.title}${detail ? `, ${detail}` : ""}`}
+              onPress={() => onAddFinishDate(item)}
+              style={({ pressed }) => [styles.entry, pressed && s.pressed]}
+            >
+              <Thumbnail entry={item} />
+              <View style={s.fill}>
+                <Text style={s.body} numberOfLines={2}>
+                  {item.title}
+                </Text>
+                {detail ? (
+                  <Text style={s.hint} numberOfLines={1}>
+                    {detail}
+                  </Text>
+                ) : null}
+                <Text style={styles.editGoalLabel}>Add finish date</Text>
+              </View>
+              <Icon name="plus" size={19} color={palette.violetText} />
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+export function GoalDetails({
   progress,
   today,
-  records,
+  hasUndated,
+  entries,
+  activities,
+  onAddFinishDate,
   onBack,
   onEdit,
   onRemove,
   onOpen,
-}: Pick<Props, "onRemove" | "onOpen"> & {
+}: Pick<
+  Props,
+  "onRemove" | "onOpen" | "entries" | "activities" | "onAddFinishDate"
+> & {
   progress: Progress;
   today: string;
-  records: Completion[];
+  hasUndated: boolean;
   onBack: () => void;
   onEdit: () => void;
 }) {
@@ -179,18 +299,26 @@ function GoalDetails({
   const styles = useStyles();
   const palette = usePalette();
   const { run, busy, error } = useActivityWrite();
-  const [review, setReview] = useState(false);
-  const undated = records.filter(
-    (item) => item.entry.type === goal.mediaType && !item.activity.endDate,
-  );
-  const reviewing = review && undated.length > 0;
+  const [finding, setFinding] = useState(false);
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!busy) onBack();
+      if (finding) setFinding(false);
+      else if (!busy) onBack();
       return true;
     });
     return () => sub.remove();
-  }, [busy, onBack]);
+  }, [busy, finding, onBack]);
+  if (finding) {
+    return (
+      <CompletionFinder
+        type={goal.mediaType}
+        entries={entries}
+        activities={activities}
+        onAddFinishDate={onAddFinishDate}
+        onBack={() => setFinding(false)}
+      />
+    );
+  }
   const remove = () =>
     Alert.alert(
       "Delete goal?",
@@ -210,7 +338,7 @@ function GoalDetails({
     );
   return (
     <FlatList
-      data={reviewing ? undated : items}
+      data={items}
       contentContainerStyle={styles.body}
       keyExtractor={(item) => item.activity.id}
       ListHeaderComponent={
@@ -264,33 +392,42 @@ function GoalDetails({
             </Text>
           ) : null}
           <GoalSummary progress={progress} today={today} />
-          <Text style={styles.section}>
-            {reviewing ? "Missing finish dates" : "Completed titles"}
-          </Text>
+          <Text style={styles.section}>Completed titles</Text>
           <Text style={s.hint}>
-            {reviewing
-              ? "Open a title and edit its activity history to add a finish date."
-              : goal.includeRepeats
-                ? `Includes ${activityWords(goal.mediaType).repeat}.`
-                : "Each title counts once in this period."}
+            {goal.includeRepeats
+              ? `Includes ${activityWords(goal.mediaType).repeat}.`
+              : "Each title counts once in this period."}
           </Text>
-          {undated.length ? (
-            <Action
-              label={
-                reviewing
-                  ? "Show counted titles"
-                  : `Review missing finish dates (${undated.length})`
-              }
-              onPress={() => setReview(!reviewing)}
-            />
-          ) : null}
         </>
       }
       ListEmptyComponent={
-        <Text style={s.hint}>
-          Finish a title during this period and add its finish date to count it
-          here.
-        </Text>
+        <Text style={s.hint}>No completions counted for this period.</Text>
+      }
+      ListFooterComponent={
+        <View style={styles.goalFooter}>
+          <Text style={s.hint}>
+            Only completions with a finish date in this period count toward the
+            goal.
+          </Text>
+          {hasUndated && goal.startDate <= today ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Search undated completions for this media type across all time"
+              disabled={busy}
+              accessibilityState={{ disabled: busy }}
+              style={({ pressed }) => [
+                styles.findLink,
+                (pressed || busy) && s.pressed,
+              ]}
+              onPress={() => setFinding(true)}
+            >
+              <Text style={styles.editGoalLabel}>
+                Find a missing completion
+              </Text>
+              <Icon name="chevronRight" size={17} color={palette.violetText} />
+            </Pressable>
+          ) : null}
+        </View>
       }
       renderItem={({ item }) => (
         <Pressable
@@ -301,11 +438,11 @@ function GoalDetails({
           <Thumbnail entry={item.entry} />
           <View style={s.fill}>
             <Text style={s.body}>{item.entry.title}</Text>
-            <Text style={s.hint}>
-              {item.activity.endDate
-                ? `Finished ${formatCalendarDate(item.activity.endDate)}`
-                : "No finish date"}
-            </Text>
+            {item.activity.endDate ? (
+              <Text style={s.hint}>
+                Finished {formatCalendarDate(item.activity.endDate)}
+              </Text>
+            ) : null}
           </View>
           <Icon name="chevronRight" size={18} color={palette.muted} />
         </Pressable>
@@ -322,6 +459,7 @@ export function Goals({
   onSave,
   onRemove,
   onOpen,
+  onAddFinishDate,
   onEditing,
 }: Props) {
   const s = useActivityStyles();
@@ -369,7 +507,13 @@ export function Goals({
       {goal ? (
         <GoalDetails
           progress={goalProgress(goal, records, today)}
-          records={records}
+          hasUndated={records.some(
+            ({ entry, activity }) =>
+              entry.type === goal.mediaType && !activity.endDate,
+          )}
+          entries={entries}
+          activities={activities}
+          onAddFinishDate={onAddFinishDate}
           today={today}
           onBack={() => setSelected(null)}
           onEdit={() => edit(true)}

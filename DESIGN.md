@@ -71,6 +71,8 @@ On wider devices, retain the same navigation vocabulary and use the extra space 
 
 The Library opens directly to the collection, not a dashboard. Its order is: app/title bar, search, media-type filters, status filters, optional active-list indicator, then the scrollable collection. Keep controls compact enough that covers appear without excessive scrolling. Search matches title, alternate titles, and creator. Type and status filter rails scroll horizontally and preserve their selection while the user browses.
 
+Place **Finish date** beside the view toggle. **Any** keeps all titles eligible. **Recorded** and **Not recorded** match at least one completed activity across the title’s entire history, independently of current status. Show each title once. In **Not recorded**, offer Recently added and alphabetical sorting, plus a separate **Add finish date** action in both layouts. Let users choose the specific completion when several lack a date.
+
 Use a two-column poster grid on a phone. Each item contains a large cover, title, and a quiet line for type and release year. Put the status in a small outlined or filled capsule below the title or at the cover’s lower edge only when legibility remains good over all artwork. Avoid metadata over busy artwork. Tapping any part of an item opens its details.
 
 ```text
@@ -116,7 +118,7 @@ Activity opens to **Calendar** and **Goals**. Keep Today within reach in Calenda
 
 Goals supports all six media types. Start with the current quarter, then remember the last period used for creation on this device. Offer calendar months, quarters, years, and custom date ranges. Show exact dates and the number of qualifying completions before Save. Each goal can count all completions or each distinct title once within the period.
 
-Show active goals in deadline order, followed by achieved goals and an Upcoming section. Use a labeled count, a compact progress bar, time remaining and recent covers. History groups ended goals by end year. Details link to contributing titles and let the user review missing finish dates. Deleting a goal preserves the library and its history.
+Show active goals in deadline order, followed by achieved goals and an Upcoming section. Use a labeled count, a compact progress bar, time remaining and recent covers. History groups ended goals by end year. Details link to contributing titles. Keep undated history out of the goal count and list. When applicable, offer **Find a missing completion** in the footer to search all-time undated completions for that media type. Never infer a finish date or present unknown dates as an outstanding task. Deleting a goal preserves the library and its history.
 
 ### Entry details
 

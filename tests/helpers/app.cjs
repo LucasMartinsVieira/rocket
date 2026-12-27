@@ -10,6 +10,7 @@ exports.mountApp = async function mountApp({
     load: async () => ({ dates: "Ask me", period: "Quarter" }),
   },
   entryRepository = { list: async () => entries },
+  activityRepository = { list: async () => [] },
   goalRepository = { list: async () => [] },
 }) {
   const ui = mount(
@@ -19,10 +20,14 @@ exports.mountApp = async function mountApp({
     {
       "./src/AppearanceProvider": {},
       "./src/activity": load("activity.ts", { "./model": load("model.ts") }),
-      "./src/components/ActivityHistory": { DateQuestion: "DateQuestion" },
+      "./src/components/ActivityHistory": {
+        DateQuestion: "DateQuestion",
+        FinishDateEditor: "FinishDateEditor",
+      },
+      "./src/library": load("library.ts"),
       "./src/repositories/activityPreferences": { activityPreferences },
       "./src/repositories/activityRepository": {
-        activityRepository: { list: async () => [] },
+        activityRepository,
       },
       "./src/repositories/goalRepository": { goalRepository },
       "./src/screens/ActivityScreen": {

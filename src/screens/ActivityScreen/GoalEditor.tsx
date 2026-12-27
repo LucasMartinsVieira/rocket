@@ -26,6 +26,7 @@ import {
   type Completion,
   goalProgress,
   goalTitle,
+  mediaLabels,
   periodLabel,
   periodRange,
   validGoal,
@@ -42,15 +43,6 @@ import type { GoalDraft } from "../../repositories/goalRepository";
 import { usePalette } from "../../themeContext";
 import { useEditorStyles } from "./editor.styles";
 import { useStyles } from "./styles";
-
-const mediaLabels: Record<MediaType, string> = {
-  Anime: "Anime",
-  Manga: "Manga",
-  Movie: "Movies",
-  "TV Show": "TV shows",
-  Book: "Books",
-  Game: "Games",
-};
 
 export function GoalEditor({
   goal,

@@ -32,6 +32,12 @@ function load(file, reducedMotion = false) {
     "../../model": { LIST_ACCENT_COLOR: { Dusk: "#7C3AED" }, STATUSES: [] },
     "../Icon": { Icon: "Icon" },
     "../../components/Icon": { Icon: "Icon" },
+    "../../components/LibraryControls": {
+      LibrarySearch: "LibrarySearch",
+      FinishDateFilter: "FinishDateFilter",
+      CompletionOrder: "CompletionOrder",
+      useLibraryControlStyles: () => ({}),
+    },
     "../../components/MediaUI": {
       Cover: "Cover",
       MediaCard: "MediaCard",
@@ -72,7 +78,6 @@ test("library delegates rendering to FlatList without limiting available titles"
   const actions = [];
   const props = {
     entries,
-    totalCount: entries.length,
     hasAnyEntries: true,
     onOpen: (entry) => opened.push(entry),
     onShowActions: (entry) => actions.push(entry),
@@ -109,6 +114,49 @@ test("library delegates rendering to FlatList without limiting available titles"
   }
   assert.deepEqual(opened, [last, last, last, last]);
   assert.deepEqual(actions, [last, last, last, last]);
+});
+
+test("undated covers and table rows keep title actions separate from date editing and reset all filters", () => {
+  const { LibraryScreen } = load("screens/LibraryScreen/LibraryScreen.tsx");
+  const entry = { id: "id", title: "Book" };
+  for (const layout of ["covers", "table"]) {
+    const actions = [];
+    const tree = LibraryScreen({
+      entries: [entry],
+      layout,
+      hasAnyEntries: true,
+      width: 400,
+      finishFilter: "Not recorded",
+      completionSort: "Title A–Z",
+      onOpen: (item) => actions.push(["open", item]),
+      onAddFinishDate: (item) => actions.push(["edit", item]),
+      setSearch: (value) => actions.push(value),
+      setTypeFilter: (value) => actions.push(value),
+      setStatusFilter: (value) => actions.push(value),
+      setFinishFilter: (value) => actions.push(value),
+      setCompletionSort: (value) => actions.push(value),
+    });
+    const list = nodes(tree).find((node) => node.type === "FlatList").props;
+    const cell = nodes(list.renderItem({ item: entry }));
+    cell.find((node) => node.props.entry === entry).props.onPress();
+    cell
+      .find(
+        (node) => node.props.accessibilityLabel === "Add finish date for Book",
+      )
+      .props.onPress();
+    nodes(list.ListEmptyComponent)
+      .find((node) => node.type === "Pressable")
+      .props.onPress();
+    assert.deepEqual(actions, [
+      ["open", entry],
+      ["edit", entry],
+      "",
+      "All",
+      "All",
+      "Any",
+      "Recently added",
+    ]);
+  }
 });
 
 test("the update notice opens and dismisses separately alongside wide table headings", () => {

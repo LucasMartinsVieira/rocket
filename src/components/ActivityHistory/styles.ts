@@ -1,4 +1,4 @@
-import { BORDER_RADIUS, SPACING } from "../../theme";
+import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((p) => ({
@@ -28,4 +28,82 @@ export const useStyles = createThemedStyles((p) => ({
   },
   current: { backgroundColor: p.violetText },
   copy: { flex: 1, gap: SPACING.xs, paddingVertical: SPACING.sm },
+  preview: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.lg,
+    paddingBottom: SPACING.xs,
+  },
+  poster: {
+    width: 56,
+    height: 84,
+    borderRadius: BORDER_RADIUS.md,
+    backgroundColor: p.surfaceRaised,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewCopy: { flex: 1, gap: SPACING.xs },
+  title: {
+    color: p.ink,
+    fontSize: FONT_SIZES.subtitle,
+    fontWeight: FONT_WEIGHTS.semibold,
+    letterSpacing: -0.3,
+  },
+  meta: { color: p.muted, fontSize: FONT_SIZES.label, lineHeight: 18 },
+  dates: {
+    borderRadius: BORDER_RADIUS.lg,
+    borderWidth: 1,
+    borderColor: p.line,
+    backgroundColor: p.surface,
+    overflow: "hidden",
+  },
+  seam: { height: 1, marginHorizontal: SPACING.lg, backgroundColor: p.line },
+  shortcuts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.md,
+  },
+  shortcut: {
+    flexBasis: 112,
+    flexGrow: 1,
+    minHeight: 44,
+    minWidth: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: BORDER_RADIUS.pill,
+    borderWidth: 1,
+    borderColor: "transparent",
+    backgroundColor: p.surfaceBadge,
+  },
+  shortcutText: {
+    color: p.ink,
+    fontSize: FONT_SIZES.small,
+    fontWeight: FONT_WEIGHTS.medium,
+    flexShrink: 1,
+  },
+  selected: { backgroundColor: p.violetWash, borderColor: p.violetText },
+  note: { color: p.muted, fontSize: FONT_SIZES.label, lineHeight: 19 },
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    padding: SPACING.roomy,
+  },
+  remove: {
+    width: 48,
+    height: 48,
+    borderRadius: BORDER_RADIUS.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: p.errorSurface,
+    borderColor: p.line,
+    borderWidth: 1,
+  },
 }));

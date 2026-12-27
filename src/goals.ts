@@ -11,6 +11,15 @@ import {
 } from "./model";
 
 const months = { Month: 1, Quarter: 3, Year: 12 };
+export const mediaLabels: Record<MediaType, string> = {
+  Anime: "Anime",
+  Manga: "Manga",
+  Movie: "Movies",
+  "TV Show": "TV shows",
+  Book: "Books",
+  Game: "Games",
+};
+
 export function periodRange(
   period: Exclude<GoalPeriod, "Custom">,
   day: string,

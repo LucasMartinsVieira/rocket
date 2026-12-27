@@ -74,6 +74,15 @@ export const useStyles = createThemedStyles((p) => ({
     gap: SPACING.sm,
     paddingTop: SPACING.lg,
   },
+  goalFooter: { paddingTop: SPACING.roomy },
+  findLink: {
+    minHeight: 44,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xs,
+  },
+  finder: { flex: 1, width: "100%", maxWidth: 740, alignSelf: "center" },
   goalIconButton: {
     width: 44,
     height: 44,

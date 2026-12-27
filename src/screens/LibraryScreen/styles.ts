@@ -3,6 +3,7 @@ import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
   libraryHeading: {
+    flexWrap: "wrap",
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.snug,
     flexDirection: "row",
@@ -10,6 +11,7 @@ export const useStyles = createThemedStyles((palette) => ({
     alignItems: "center",
   },
   libraryTitleLine: {
+    flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "baseline",
     gap: SPACING.sm,
@@ -20,6 +22,8 @@ export const useStyles = createThemedStyles((palette) => ({
     fontWeight: FONT_WEIGHTS.semibold,
   },
   libraryTools: {
+    flexWrap: "wrap",
+    justifyContent: "space-between",
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: SPACING.lg,
@@ -39,22 +43,25 @@ export const useStyles = createThemedStyles((palette) => ({
     borderWidth: 1,
     borderColor: palette.line,
   },
-  searchBox: {
-    height: 48,
-    marginHorizontal: SPACING.lg,
-    paddingHorizontal: SPACING.md,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: BORDER_RADIUS.lg,
+  dateRow: {
     flexDirection: "row",
     alignItems: "center",
   },
-  searchInput: {
-    flex: 1,
-    height: "100%",
-    color: palette.ink,
-    fontSize: FONT_SIZES.small,
+  narrowDate: { width: 100 },
+  wideDate: { width: 140, textAlign: "center" },
+  addDate: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: SPACING.xs,
+  },
+  addDateText: {
+    flexShrink: 1,
+    color: palette.violetText,
+    fontSize: FONT_SIZES.label,
+    fontWeight: FONT_WEIGHTS.semibold,
+    textAlign: "center",
   },
   iconTouch: {
     minWidth: 44,

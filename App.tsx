@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   BackHandler,
+  Keyboard,
   Modal,
   Pressable,
   StyleSheet,
@@ -22,7 +23,10 @@ import {
 } from "./src/activity";
 import { restoredLibrary } from "./src/backup";
 import type { CatalogResult, CreatorCredit } from "./src/catalog";
-import { DateQuestion } from "./src/components/ActivityHistory";
+import {
+  DateQuestion,
+  FinishDateEditor,
+} from "./src/components/ActivityHistory";
 import {
   ContextActionSheet,
   type ContextTarget,
@@ -32,6 +36,12 @@ import { Icon } from "./src/components/Icon";
 import { BottomTab, isUsableImageUrl } from "./src/components/MediaUI";
 import { useActionStyles } from "./src/components/shared/actions.styles";
 import { useLayoutStyles } from "./src/components/shared/layout.styles";
+import {
+  type CompletionSort,
+  completionIndex,
+  type FinishFilter,
+  filterLibrary,
+} from "./src/library";
 import {
   type CalendarPlan,
   CREATOR_ROLE,
@@ -139,6 +149,7 @@ export function AppBody() {
   const [section, setSection] = useState<"Calendar" | "Goals">("Calendar");
   const [editingGoal, setEditingGoal] = useState(false);
   const [editingHistory, setEditingHistory] = useState(false);
+  const [finishEntry, setFinishEntry] = useState<MediaEntry | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const changingStatus = useRef(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -184,6 +195,9 @@ export function AppBody() {
     "All",
   );
   const [statusFilter, setStatusFilter] = useState<MediaStatus | "All">("All");
+  const [finishFilter, setFinishFilter] = useState<FinishFilter>("Any");
+  const [completionSort, setCompletionSort] =
+    useState<CompletionSort>("Recently added");
   const [search, setSearch] = useState("");
   const [editorVisible, setEditorVisible] = useState(false);
   const [detailRoutes, setDetailRoutes] = useState<DetailRoute[]>([]);
@@ -258,17 +272,29 @@ export function AppBody() {
     void initialize();
   }, []);
 
-  const shownEntries = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-    return entries.filter((entry) => {
-      if (typeFilter !== "All" && entry.type !== typeFilter) return false;
-      if (statusFilter !== "All" && entry.status !== statusFilter) return false;
-      const words = [entry.title, ...entry.alternateTitles, entry.creator]
-        .join(" ")
-        .toLocaleLowerCase();
-      return !term || words.includes(term);
-    });
-  }, [entries, typeFilter, statusFilter, search]);
+  const matchingCompletions = useMemo(
+    () => completionIndex(activities, finishFilter),
+    [activities, finishFilter],
+  );
+  const shownEntries = useMemo(
+    () =>
+      filterLibrary(entries, {
+        search,
+        type: typeFilter,
+        status: statusFilter,
+        completions: matchingCompletions,
+        sort: finishFilter === "Not recorded" ? completionSort : undefined,
+      }),
+    [
+      entries,
+      typeFilter,
+      statusFilter,
+      search,
+      matchingCompletions,
+      finishFilter,
+      completionSort,
+    ],
+  );
 
   const viewingList = lists.find((list) => list.id === viewingListId);
   const contextEntry =
@@ -414,6 +440,11 @@ export function AppBody() {
     );
   };
 
+  const openFinishDate = (entry: MediaEntry) => {
+    Keyboard.dismiss();
+    setFinishEntry(entry);
+  };
+
   const saveActivity = async (edit: ActivityEdit, remove = false) => {
     const { activity, updatedAt } = await activityRepository.save(edit, remove);
     setActivities((current) => {
@@ -482,6 +513,7 @@ export function AppBody() {
       !planning &&
       !editingGoal &&
       !editingHistory &&
+      !finishEntry &&
       !statusBusy &&
       !prompt &&
       settingsPage !== "backup" &&
@@ -768,6 +800,8 @@ export function AppBody() {
           setSearch("");
           setTypeFilter("All");
           setStatusFilter("All");
+          setFinishFilter("Any");
+          setCompletionSort("Recently added");
           setSettingsPage(null);
         }}
         onRestored={(backup) => {
@@ -912,6 +946,7 @@ export function AppBody() {
                 <Goals
                   entries={entries}
                   activities={activities}
+                  onAddFinishDate={openFinishDate}
                   goals={goals}
                   period={period}
                   onOpen={(entry) => openDetails(entry)}
@@ -937,7 +972,6 @@ export function AppBody() {
               onOpenUpdate={() => setSettingsPage("libraryUpdate")}
               onDismissUpdate={updates.dismiss}
               entries={shownEntries}
-              totalCount={entries.length}
               hasAnyEntries={entries.length > 0}
               layout={layout}
               setLayout={setLayout}
@@ -947,6 +981,11 @@ export function AppBody() {
               setTypeFilter={setTypeFilter}
               statusFilter={statusFilter}
               setStatusFilter={setStatusFilter}
+              finishFilter={finishFilter}
+              setFinishFilter={setFinishFilter}
+              completionSort={completionSort}
+              setCompletionSort={setCompletionSort}
+              onAddFinishDate={openFinishDate}
               wide={wide}
               width={width}
               onOpen={(entry) => void openDetails(entry)}
@@ -1340,6 +1379,16 @@ export function AppBody() {
             else if (contextList) await listRepository.remove(contextList.id);
             await refresh();
           }}
+        />
+      ) : null}
+      {finishEntry ? (
+        <FinishDateEditor
+          entry={finishEntry}
+          activities={activities.filter(
+            (activity) => activity.mediaId === finishEntry.id,
+          )}
+          onActivity={saveActivity}
+          close={() => setFinishEntry(null)}
         />
       ) : null}
       {prompt ? (

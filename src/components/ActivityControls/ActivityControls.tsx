@@ -22,13 +22,11 @@ export function Action({
   label,
   onPress,
   primary,
-  danger,
   disabled,
 }: {
   label: string;
   onPress: () => void;
   primary?: boolean;
-  danger?: boolean;
   disabled?: boolean;
 }) {
   const s = useActivityStyles();
@@ -41,10 +39,17 @@ export function Action({
       style={({ pressed }) => [
         s.button,
         primary && s.primary,
-        (pressed || disabled) && s.pressed,
+        primary && disabled && s.inactivePrimary,
+        (pressed || (disabled && !primary)) && s.pressed,
       ]}
     >
-      <Text style={[s.label, primary && s.primaryLabel, danger && s.error]}>
+      <Text
+        style={[
+          s.label,
+          primary && s.primaryLabel,
+          primary && disabled && s.inactiveLabel,
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -55,19 +60,22 @@ export function ActivitySheet({
   children,
   onClose,
   busy,
+  title,
+  footer,
 }: {
   children: ReactNode;
   onClose: () => void;
   busy?: boolean;
+  title?: string;
+  footer?: ReactNode;
 }) {
   const s = useActivityStyles();
+  const palette = usePalette();
+  const dismiss = () => {
+    if (!busy) onClose();
+  };
   return (
-    <Modal
-      transparent
-      onRequestClose={() => {
-        if (!busy) onClose();
-      }}
-    >
+    <Modal transparent onRequestClose={dismiss}>
       <View style={s.overlay}>
         <Pressable
           accessible={false}
@@ -75,14 +83,42 @@ export function ActivitySheet({
           style={s.fill}
           onPress={onClose}
         />
-        <SafeAreaView edges={["bottom"]} style={s.sheet}>
+        <SafeAreaView
+          edges={["bottom"]}
+          style={s.sheet}
+          accessibilityViewIsModal
+          onAccessibilityEscape={dismiss}
+        >
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={s.content}
+            contentContainerStyle={title ? s.editorContent : s.content}
           >
+            {title ? (
+              <View style={s.row}>
+                <Text style={[s.heading, s.fill]} accessibilityRole="header">
+                  {title}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close activity editor"
+                  accessibilityState={{ disabled: !!busy }}
+                  disabled={busy}
+                  onPress={dismiss}
+                  style={({ pressed }) => [
+                    s.close,
+                    (pressed || busy) && s.pressed,
+                  ]}
+                >
+                  <Icon name="x" size={20} color={palette.muted} />
+                </Pressable>
+              </View>
+            ) : null}
             {children}
-            <Action label="Cancel" disabled={busy} onPress={onClose} />
+            {!title ? (
+              <Action label="Cancel" disabled={busy} onPress={onClose} />
+            ) : null}
           </ScrollView>
+          {footer}
         </SafeAreaView>
       </View>
     </Modal>
@@ -95,17 +131,27 @@ export function DateField({
   onChange,
   onClear,
   disabled,
+  icon,
+  optional,
 }: {
   label: string;
   value: string | null;
   onChange: (day: string) => void;
   onClear?: () => void;
   disabled?: boolean;
+  icon?: "calendar" | "calendarCheck" | "calendarOff";
+  optional?: boolean;
 }) {
   const s = useActivityStyles();
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const day = value ? new Date(`${value}T12:00:00`) : new Date();
+  const caption = optional ? `${label} (optional)` : label;
+  const date = value
+    ? formatCalendarDate(value)
+    : optional
+      ? "Not set"
+      : "Choose date";
   const pick = () => {
     Keyboard.dismiss();
     if (Platform.OS !== "android") return setOpen(!open);
@@ -119,24 +165,54 @@ export function DateField({
   };
   return (
     <View>
-      <View style={s.row}>
+      <View style={icon ? s.dateRow : s.row}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={`${caption}: ${date}`}
+          accessibilityState={{ disabled: !!disabled }}
           disabled={disabled}
-          style={({ pressed }) => [s.field, pressed && s.pressed]}
+          style={({ pressed }) => [
+            icon ? s.dateButton : s.field,
+            pressed && s.pressed,
+          ]}
           onPress={pick}
         >
-          <Text style={s.hint}>{label}</Text>
-          <Text style={s.label}>
-            {value ? formatCalendarDate(value) : "Choose date"}
-          </Text>
+          {icon ? (
+            <>
+              <Icon
+                name={icon}
+                size={21}
+                color={optional && !value ? palette.quiet : palette.violetText}
+              />
+              <View style={s.dateCopy}>
+                <Text style={s.dateCaption}>{caption}</Text>
+                <Text
+                  style={[
+                    s.dateValue,
+                    !value && (optional ? s.inactiveLabel : s.datePlaceholder),
+                  ]}
+                >
+                  {date}
+                </Text>
+              </View>
+              {!value || !onClear ? (
+                <Icon name="chevronRight" color={palette.quiet} size={18} />
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Text style={s.hint}>{caption}</Text>
+              <Text style={s.label}>{date}</Text>
+            </>
+          )}
         </Pressable>
         {value && onClear ? (
           <Pressable
             accessibilityLabel={`Clear ${label.toLowerCase()}`}
             accessibilityRole="button"
+            accessibilityState={{ disabled: !!disabled }}
             disabled={disabled}
-            style={s.button}
+            style={({ pressed }) => [s.button, pressed && s.pressed]}
             onPress={() => {
               setOpen(false);
               onClear();

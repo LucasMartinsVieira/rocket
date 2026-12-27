@@ -1,4 +1,5 @@
 import { Text, View } from "react-native";
+import { useLibraryControlStyles } from "../../components/LibraryControls";
 import {
   getWideCoverGrid,
   useLayoutStyles,
@@ -28,6 +29,7 @@ export function LibrarySkeleton({
   width: number;
 }) {
   const styles = useStyles();
+  const controls = useLibraryControlStyles();
   const skeletonStyles = useSkeletonStyles();
   const layoutStyles = useLayoutStyles();
   const wideGrid = wide ? getWideCoverGrid(width) : undefined;
@@ -42,7 +44,7 @@ export function LibrarySkeleton({
           <View style={skeletonStyles.count} />
         </View>
       </View>
-      <View style={styles.searchBox}>
+      <View style={controls.searchBox}>
         <View style={skeletonStyles.searchLine} />
       </View>
       <View style={styles.libraryTools}>
