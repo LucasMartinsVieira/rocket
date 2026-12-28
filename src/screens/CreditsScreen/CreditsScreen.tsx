@@ -3,6 +3,7 @@ import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { Action, ActivitySheet } from "../../components/ActivityControls";
 import { Icon } from "../../components/Icon";
 import { usePalette } from "../../themeContext";
+import { useProviderRows } from "../shared/providerRows.styles";
 import { lucideLicense } from "./lucideLicense";
 import { useStyles } from "./styles";
 
@@ -75,7 +76,8 @@ const notices = [
 ] as const;
 
 export function CreditsScreen() {
-  const styles = useStyles();
+  const styles = useProviderRows();
+  const licenses = useStyles();
   const palette = usePalette();
   const [notice, setNotice] = useState<(typeof notices)[number] | null>(null);
   const [failedUrl, setFailedUrl] = useState("");
@@ -147,7 +149,7 @@ export function CreditsScreen() {
           <Text accessibilityRole="header" style={styles.heading}>
             Licenses & terms
           </Text>
-          <View style={styles.notices}>
+          <View style={licenses.notices}>
             {notices.map((item, index) => (
               <Pressable
                 key={item.kind}
@@ -180,14 +182,14 @@ export function CreditsScreen() {
           closeLabel={`Close ${notice.title.toLowerCase()}`}
           onClose={close}
           footer={
-            <View style={styles.footer}>
+            <View style={licenses.footer}>
               <Action label="Done" onPress={close} />
             </View>
           }
         >
           {notice.kind === "catalog" ? (
             sources.map((source) => (
-              <View key={source.url} style={styles.notice}>
+              <View key={source.url} style={licenses.notice}>
                 <Text accessibilityRole="header" style={styles.name}>
                   {source.name}
                 </Text>

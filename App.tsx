@@ -890,7 +890,7 @@ export function AppBody() {
             : { display: "none" }
         }
       >
-        <View>
+        <View style={settingsPage ? layoutStyles.fill : undefined}>
           {settingsPage ? (
             <View style={styles.createListTopRow}>
               <Pressable
@@ -905,7 +905,10 @@ export function AppBody() {
               >
                 <Icon name="chevronLeft" size={22} color={palette.ink} />
               </Pressable>
-              <Text style={styles.screenTitle}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.screenTitle, layoutStyles.fill]}
+              >
                 {settingsTitles[settingsPage]}
               </Text>
             </View>

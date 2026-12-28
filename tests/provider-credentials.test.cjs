@@ -79,47 +79,288 @@ test("the registry clears its IGDB adapter after SecureStore updates, removal, a
   assert.equal(storage.size, 0);
 });
 
-test("Provider Integrations shows Open Library without credential controls", async () => {
-  const reads = [];
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+const controls = {
+  "../../components/Icon": { Icon: "Icon" },
+  "../../components/ActivityControls": {
+    Action: "Action",
+    ActivitySheet: "Sheet",
+  },
+};
+const igdb = load("providers/igdb.ts", { "../catalog": catalog });
+const find = (tree, label) =>
+  nodes(tree).find(
+    (node) =>
+      node.props.onPress &&
+      (node.props.label === label ||
+        node.props.accessibilityLabel === label ||
+        text(node).includes(label)),
+  );
+function press(tree, label) {
+  const control = find(tree, label);
+  assert.ok(control, `Missing action: ${label}`);
+  assert.ok(!control.props.disabled, `Disabled: ${label}`);
+  control.props.onPress();
+}
+function input(tree, label) {
+  return nodes(tree).find(
+    (node) =>
+      node.type === "TextInput" && node.props.accessibilityLabel === label,
+  ).props;
+}
+async function settings(vault = {}, native = {}) {
   const ui = mount(
     "screens/ProviderIntegrationsScreen/ProviderIntegrationsScreen.tsx",
     "ProviderIntegrationsScreen",
     {},
     {
-      "react-native": {
-        ActivityIndicator: "ActivityIndicator",
-        Platform: { OS: "android" },
-        Pressable: "Pressable",
-        ScrollView: "ScrollView",
-        Text: "Text",
-        TextInput: "TextInput",
-        View: "View",
-      },
-      "../../components/Icon": { Icon: "Icon" },
+      ...controls,
+      "./CredentialEditor": { CredentialEditor: "Editor" },
       "../../providerCredentials": {
         isProviderVaultAvailable: async () => true,
-        getProviderCredential: async (id) => {
-          reads.push(id);
-          return null;
-        },
+        getProviderCredential: async () => null,
+        ...vault,
       },
-      "../../providers/igdb": {},
     },
+    { Platform: { OS: "android" }, ...native },
   );
   ui.render();
-  await new Promise((resolve) => setImmediate(resolve));
+  await flush();
+  return ui;
+}
+
+async function edit(ui, name, vault, native = {}) {
+  press(ui.render(), name);
+  const editor = mount(
+    "screens/ProviderIntegrationsScreen/CredentialEditor.tsx",
+    "CredentialEditor",
+    nodes(ui.render()).find((node) => node.type === "Editor").props,
+    {
+      ...controls,
+      "../../providerCredentials": vault,
+      "../../providers/igdb": igdb,
+    },
+    { AppState: { addEventListener: () => ({ remove() {} }) }, ...native },
+  );
+  editor.render();
+  await flush();
+  return editor;
+}
+
+test("public catalogs have no credential controls even if secure storage fails", async () => {
+  const reads = [];
+  let available = false;
+  const ui = await settings({
+    isProviderVaultAvailable: async () => available,
+    getProviderCredential: async (id) => {
+      reads.push(id);
+      return null;
+    },
+  });
+  assert.match(text(ui.render()), /Secure storage is unavailable/);
+  assert.match(text(ui.render()), /Books by title, author or ISBN/);
+  assert.equal(find(ui.render(), "Tenrai"), undefined);
+  assert.equal(find(ui.render(), "MDBList"), undefined);
+  assert.deepEqual(reads, []);
+  available = true;
+  press(ui.render(), "Try again");
+  ui.render();
+  await flush();
   const tree = ui.render();
   assert.deepEqual(reads, ["mdblist", "igdb"]);
-  assert.match(text(tree), /Public book lookup by title, author, or ISBN/);
+  assert.equal(find(tree, "Open Library"), undefined);
+  assert.equal(find(tree, "Remove all credentials"), undefined);
+  assert.match(text(find(tree, "MDBList")), /Set up/);
+});
+
+test("MDBList keeps a failed draft masked, blocks duplicate writes and shows saved status after success", async () => {
+  const ui = await settings();
+  let finish;
+  const writes = [];
+  const editor = await edit(ui, "MDBList", {
+    saveProviderCredential: async (id, value) => {
+      writes.push([id, value]);
+      if (writes.length === 1) throw new Error("Storage failed");
+      await new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  });
+  assert.equal(find(editor.render(), "Save").props.disabled, true);
+  input(editor.render(), "Personal API key").onChangeText("  example-key  ");
+  press(editor.render(), "Save");
+  await flush();
+  assert.match(text(editor.render()), /Couldn’t save/);
   assert.equal(
-    nodes(tree).some(
-      (node) => node.props.accessibilityLabel === "Add Open Library credential",
+    input(editor.render(), "Personal API key").value,
+    "  example-key  ",
+  );
+  assert.equal(
+    input(editor.render(), "Personal API key").secureTextEntry,
+    true,
+  );
+  const draft = editor.render();
+  press(draft, "Save");
+  press(draft, "Save");
+  editor.render().props.onClose();
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1], ["mdblist", "example-key"]);
+  assert.ok(nodes(ui.render()).some((node) => node.type === "Editor"));
+  finish();
+  await flush();
+  assert.match(text(find(ui.render(), "MDBList")), /Saved/);
+  assert.doesNotMatch(text(ui.render()), /example-key/);
+  assert.ok(!nodes(ui.render()).some((node) => node.type === "Editor"));
+});
+
+test("IGDB validates both Twitch fields, conceals secrets on background and preserves the stored format", async () => {
+  let changed;
+  let saved;
+  const ui = await settings();
+  const editor = await edit(
+    ui,
+    "IGDB",
+    {
+      saveProviderCredential: async (id, value) => {
+        saved = [id, JSON.parse(value)];
+      },
+    },
+    {
+      AppState: {
+        addEventListener: (_, listener) => {
+          changed = listener;
+          return { remove() {} };
+        },
+      },
+      Linking: {
+        openURL: async () => {
+          throw new Error("No browser");
+        },
+      },
+    },
+  );
+  press(editor.render(), "Open Twitch Developer Console");
+  await flush();
+  assert.ok(
+    nodes(editor.render()).some(
+      (node) =>
+        node.props.selectable &&
+        text(node) === "https://dev.twitch.tv/console/apps",
     ),
+  );
+  input(editor.render(), "Twitch Client ID").onChangeText("client!");
+  assert.equal(find(editor.render(), "Save").props.disabled, true);
+  input(editor.render(), "Twitch Client Secret").onChangeText("secret123");
+  press(editor.render(), "Show Twitch Client Secret");
+  assert.equal(
+    input(editor.render(), "Twitch Client Secret").secureTextEntry,
     false,
   );
-  const purge = nodes(tree).find(
-    (node) =>
-      node.props.accessibilityLabel === "Purge all saved provider credentials",
+  changed("background");
+  assert.equal(
+    input(editor.render(), "Twitch Client Secret").secureTextEntry,
+    true,
   );
-  assert.equal(purge.props.disabled, true);
+  press(editor.render(), "Save");
+  assert.equal(saved, undefined);
+  assert.match(text(editor.render()), /letters and numbers/);
+  input(editor.render(), "Twitch Client ID").onChangeText(" client1 ");
+  press(editor.render(), "Save");
+  await flush();
+  assert.deepEqual(saved, [
+    "igdb",
+    { clientId: "client1", clientSecret: "secret123" },
+  ]);
+  assert.match(text(find(ui.render(), "IGDB")), /Saved/);
+});
+
+test("closing a saved credential discards changes; confirmed removal only clears the chosen provider", async () => {
+  let confirm;
+  const native = {
+    Alert: {
+      alert: (_title, _message, actions) => {
+        confirm = actions[1].onPress;
+      },
+    },
+  };
+  const removed = [];
+  const vault = {
+    getProviderCredential: async (id) =>
+      id === "igdb"
+        ? JSON.stringify({ clientId: "id", clientSecret: "secret" })
+        : "key",
+    deleteProviderCredential: async (id) => removed.push(id),
+    purgeProviderCredentials: async () => removed.push("all"),
+  };
+  const ui = await settings(vault, native);
+  const editor = await edit(ui, "IGDB", vault, native);
+  assert.equal(
+    input(editor.render(), "Twitch Client Secret").secureTextEntry,
+    true,
+  );
+  assert.ok(find(editor.render(), "Save").props.disabled);
+  input(editor.render(), "Twitch Client Secret").onChangeText("draft");
+  editor.render().props.onClose();
+  const reopened = await edit(ui, "IGDB", vault, native);
+  assert.equal(
+    input(reopened.render(), "Twitch Client Secret").value,
+    "secret",
+  );
+  press(reopened.render(), "Remove credentials");
+  assert.deepEqual(removed, []);
+  confirm();
+  await flush();
+  assert.deepEqual(removed, ["igdb"]);
+  assert.match(text(find(ui.render(), "IGDB")), /Set up/);
+  assert.match(text(find(ui.render(), "MDBList")), /Saved/);
+  press(ui.render(), "Remove all credentials");
+  assert.deepEqual(removed, ["igdb"]);
+  confirm();
+  await flush();
+  assert.deepEqual(removed, ["igdb", "all"]);
+  assert.equal(find(ui.render(), "Remove all credentials"), undefined);
+});
+
+test("partial removal waits for pending deletes and refreshes the remaining saved providers", async () => {
+  let finish;
+  let confirm;
+  const storage = new Map([
+    ["rocket-provider-mdblist", "key"],
+    ["rocket-provider-igdb", "credentials"],
+  ]);
+  const vault = load("providerCredentials.ts", {
+    "expo-secure-store": {
+      isAvailableAsync: async () => true,
+      getItemAsync: async (key) => storage.get(key) ?? null,
+      deleteItemAsync: async (key) => {
+        if (key === "rocket-provider-mdblist") throw new Error("Unavailable");
+        if (key === "rocket-provider-igdb") {
+          await new Promise((resolve) => {
+            finish = resolve;
+          });
+        }
+        storage.delete(key);
+      },
+    },
+  });
+  const ui = await settings(vault, {
+    Alert: {
+      alert: (_, __, actions) => {
+        confirm = actions[1].onPress;
+      },
+    },
+  });
+  press(ui.render(), "Remove all credentials");
+  confirm();
+  await flush();
+  assert.ok(find(ui.render(), "MDBList").props.disabled);
+  finish();
+  await flush();
+  ui.render();
+  await flush();
+  const tree = ui.render();
+  assert.match(text(tree), /Couldn’t remove all credentials/);
+  assert.match(text(find(tree, "IGDB")), /Set up/);
+  assert.match(text(find(tree, "MDBList")), /Saved/);
+  assert.equal(find(tree, "Remove all credentials").props.disabled, false);
 });

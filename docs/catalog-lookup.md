@@ -10,7 +10,7 @@ In **Add title**, open **Lookup & Import**. Enter a query, choose a provider fil
 
 ## Providers and credentials
 
-Add optional credentials in **Settings → Provider Integrations**.
+Open **Settings → Provider Integrations**. Tap **Set up** beside MDBList or IGDB for the setup link and credential fields. Tap a **Saved** provider to view, change, or remove its credentials. Saving stores them on this device without checking them with the provider.
 
 | Media | Provider | What you need |
 | --- | --- | --- |
