@@ -33,8 +33,7 @@ function load(file, reducedMotion = false) {
     "../Icon": { Icon: "Icon" },
     "../../components/Icon": { Icon: "Icon" },
     "../../components/LibraryControls": {
-      LibrarySearch: "LibrarySearch",
-      FinishDateFilter: "FinishDateFilter",
+      LibraryFilters: "LibraryFilters",
       CompletionOrder: "CompletionOrder",
       useLibraryControlStyles: () => ({}),
     },
@@ -42,6 +41,7 @@ function load(file, reducedMotion = false) {
       Cover: "Cover",
       MediaCard: "MediaCard",
       MediaRow: "MediaRow",
+      ToggleButton: "ToggleButton",
     },
     "../../components/MediaTypeFilter": { MediaTypeFilter: "MediaTypeFilter" },
   };
@@ -127,14 +127,14 @@ test("undated covers and table rows keep title actions separate from date editin
       hasAnyEntries: true,
       width: 400,
       finishFilter: "Not recorded",
-      completionSort: "Title A–Z",
+      librarySort: "Title A–Z",
       onOpen: (item) => actions.push(["open", item]),
       onAddFinishDate: (item) => actions.push(["edit", item]),
       setSearch: (value) => actions.push(value),
       setTypeFilter: (value) => actions.push(value),
       setStatusFilter: (value) => actions.push(value),
       setFinishFilter: (value) => actions.push(value),
-      setCompletionSort: (value) => actions.push(value),
+      setLibrarySort: (value) => actions.push(value),
     });
     const list = nodes(tree).find((node) => node.type === "FlatList").props;
     const cell = nodes(list.renderItem({ item: entry }));
@@ -154,7 +154,6 @@ test("undated covers and table rows keep title actions separate from date editin
       "All",
       "All",
       "Any",
-      "Recently added",
     ]);
   }
 });
@@ -174,6 +173,7 @@ test("the update notice opens and dismisses separately alongside wide table head
   const list = nodes(tree).find((node) => node.type === "FlatList");
   const header = nodes(list.props.ListHeaderComponent);
   assert.ok(header.some((node) => node.props.children === "Status"));
+  assert.ok(header.some((node) => node.props.children === "Rating"));
   const [open, dismiss] = header.filter((node) => node.type === "Pressable");
   assert.match(dismiss.props.accessibilityLabel, /Dismiss.*1\.5\.0/);
   open.props.onPress();
@@ -260,6 +260,50 @@ test("library table rows have no right chevron and remain pressable", () => {
       ),
       false,
     );
+  }
+});
+
+test("library covers and both table layouts show only the saved personal rating", () => {
+  const { MediaCard, MediaRow } = load("components/MediaUI/MediaUI.tsx");
+  for (const [Component, wide] of [
+    [MediaCard, false],
+    [MediaRow, false],
+    [MediaRow, true],
+  ]) {
+    for (const rating of [null, 1, 5]) {
+      const tree = Component({
+        entry: {
+          title: "Title",
+          type: "Book",
+          status: "Completed",
+          releaseYear: 2026,
+          rating,
+        },
+        wide,
+      });
+      const score = nodes(tree).find(
+        (node) => node.type.name === "PersonalRating",
+      );
+      const content = score.type(score.props);
+      if (rating === null) {
+        assert.equal(content, null);
+        assert.doesNotMatch(tree.props.accessibilityLabel, /rating/i);
+        continue;
+      }
+      assert.equal(
+        tree.props.accessibilityLabel,
+        `Title, Book, 2026, Completed, Your rating: ${rating} out of 5`,
+      );
+      const star = nodes(content).find((node) => node.props.name === "star");
+      assert.ok(star.props.fill);
+      assert.ok(
+        nodes(content).some((node) => node.props.children === `${rating}/5`),
+      );
+      assert.equal(
+        nodes(content).some((node) => node.type === "Pressable"),
+        false,
+      );
+    }
   }
 });
 

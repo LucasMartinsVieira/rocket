@@ -8,6 +8,7 @@ export const useMediaStyles = createThemedStyles((palette) => ({
     opacity: 0.9,
   },
   entryPressedMotion: { transform: [{ scale: 0.98 }] },
+  ratingColumn: { width: 72 },
   statusDot: { width: 7, height: 7, borderRadius: BORDER_RADIUS.pill },
   statusSelector: {
     minHeight: 44,

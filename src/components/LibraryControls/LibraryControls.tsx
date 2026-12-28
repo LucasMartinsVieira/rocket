@@ -1,11 +1,6 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
-import {
-  COMPLETION_SORTS,
-  type CompletionSort,
-  FINISH_FILTERS,
-  type FinishFilter,
-} from "../../library";
+import { COMPLETION_SORTS, type CompletionSort } from "../../library";
 import { usePalette } from "../../themeContext";
 import { ActivitySheet, useActivityStyles } from "../ActivityControls";
 import { Icon } from "../Icon";
@@ -13,7 +8,11 @@ import { useStyles } from "./styles";
 
 type Control<T> = { value: T; onChange: (value: T) => void };
 
-export function LibrarySearch({ value, onChange }: Control<string>) {
+export function LibrarySearch({
+  value,
+  onChange,
+  children,
+}: Control<string> & { children?: ReactNode }) {
   const styles = useStyles();
   const palette = usePalette();
   return (
@@ -22,7 +21,11 @@ export function LibrarySearch({ value, onChange }: Control<string>) {
       <TextInput
         value={value}
         onChangeText={onChange}
-        placeholder="Search titles, alternate titles, creators…"
+        placeholder={
+          children
+            ? "Search library"
+            : "Search titles, alternate titles, creators…"
+        }
         placeholderTextColor={palette.faint}
         style={styles.searchInput}
         returnKeyType="search"
@@ -38,61 +41,41 @@ export function LibrarySearch({ value, onChange }: Control<string>) {
           <Icon name="x" size={18} color={palette.faint} />
         </Pressable>
       ) : null}
+      {children}
     </View>
   );
 }
 
-function Choice<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  description,
-  filter,
-}: Control<T> & {
-  label: string;
-  options: readonly T[];
-  description: string;
-  filter?: boolean;
-}) {
+export function CompletionOrder({ value, onChange }: Control<CompletionSort>) {
   const [open, setOpen] = useState(false);
   const s = useActivityStyles();
   const styles = useStyles();
   const palette = usePalette();
-  const active = filter && value !== "Any";
   return (
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${value}`}
+        accessibilityLabel={`Sort by: ${value}`}
         accessibilityState={{ expanded: open }}
         onPress={() => {
           Keyboard.dismiss();
           setOpen(true);
         }}
-        style={({ pressed }) => [
-          styles.control,
-          active && styles.active,
-          pressed && s.pressed,
-        ]}
+        style={({ pressed }) => [styles.control, pressed && s.pressed]}
       >
-        <View style={styles.copy}>
-          {filter ? <Text style={styles.caption}>{label}</Text> : null}
-          {!filter || active ? <Text style={styles.value}>{value}</Text> : null}
-        </View>
-        <Icon
-          name="chevronDown"
-          size={16}
-          color={active ? palette.violetText : palette.muted}
-        />
+        <Text style={styles.value}>{value}</Text>
+        <Icon name="chevronDown" size={16} color={palette.violetText} />
       </Pressable>
       {open ? (
         <ActivitySheet onClose={() => setOpen(false)}>
           <Text style={s.heading} accessibilityRole="header">
-            {label}
+            Sort by
           </Text>
-          <Text style={s.hint}>{description}</Text>
-          {options.map((option) => (
+          <Text style={s.hint}>
+            Recently added uses the date the activity was added to Rocket. It
+            never sets a finish date.
+          </Text>
+          {COMPLETION_SORTS.map((option) => (
             <Pressable
               key={option}
               accessibilityRole="radio"
@@ -117,28 +100,5 @@ function Choice<T extends string>({
         </ActivitySheet>
       ) : null}
     </>
-  );
-}
-
-export function FinishDateFilter(props: Control<FinishFilter>) {
-  return (
-    <Choice
-      {...props}
-      filter
-      label="Finish date"
-      options={FINISH_FILTERS}
-      description="Any shows all titles. The other options match at least one completion, including earlier reads, viewings and playthroughs."
-    />
-  );
-}
-
-export function CompletionOrder(props: Control<CompletionSort>) {
-  return (
-    <Choice
-      {...props}
-      label="Sort by"
-      options={COMPLETION_SORTS}
-      description="Recently added uses the date the activity was added to Rocket. It never sets a finish date."
-    />
   );
 }

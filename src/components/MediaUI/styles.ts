@@ -3,22 +3,13 @@ import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
   toggleButton: {
-    flexDirection: "row",
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    gap: SPACING.compact,
-    minWidth: 58,
-    minHeight: 44,
-    paddingHorizontal: SPACING.snug,
-    borderRadius: BORDER_RADIUS.pill,
   },
-  toggleActive: { backgroundColor: palette.violetWash },
-  toggleMark: {
-    color: palette.quiet,
-    fontSize: FONT_SIZES.caption,
-    fontWeight: FONT_WEIGHTS.semibold,
-  },
-  toggleMarkActive: { color: palette.violetText },
+  togglePressed: { opacity: 0.65 },
+  toggleHighlight: { position: "absolute", top: SPACING.xs, left: SPACING.xs },
   chip: {
     minHeight: 44,
     paddingHorizontal: SPACING.lg,
@@ -45,22 +36,6 @@ export const useStyles = createThemedStyles((palette) => ({
   },
   chipLabelCompact: { fontSize: FONT_SIZES.finePrint },
   chipLabelSelected: { color: palette.onViolet },
-  statusChip: {
-    minHeight: 44,
-    paddingHorizontal: SPACING.snug,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.compact,
-    borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: palette.surfaceInset,
-  },
-  statusChipSelected: { backgroundColor: palette.surfaceSelected },
-  statusChipLabel: {
-    color: palette.muted,
-    fontSize: FONT_SIZES.caption,
-    fontWeight: FONT_WEIGHTS.medium,
-  },
-  statusChipLabelSelected: { color: palette.ink },
   cardStatus: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -115,10 +90,29 @@ export const useStyles = createThemedStyles((palette) => ({
     lineHeight: 21,
     fontWeight: FONT_WEIGHTS.semibold,
   },
+  metadataLine: {
+    marginTop: SPACING.xs,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: SPACING.sm,
+    rowGap: SPACING.xxs,
+  },
+  rating: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xs,
+  },
+  ratingText: {
+    color: palette.ink,
+    fontSize: FONT_SIZES.caption,
+    fontWeight: FONT_WEIGHTS.semibold,
+    fontVariant: ["tabular-nums"],
+  },
   mediaMeta: {
     color: palette.faint,
     fontSize: FONT_SIZES.caption,
-    marginTop: SPACING.xs,
   },
   mediaRow: {
     minHeight: 76,
@@ -148,7 +142,6 @@ export const useStyles = createThemedStyles((palette) => ({
   rowMeta: {
     color: palette.muted,
     fontSize: FONT_SIZES.finePrint,
-    marginTop: SPACING.xs,
   },
   rowStatus: {
     color: palette.muted,
@@ -185,6 +178,7 @@ export const useStyles = createThemedStyles((palette) => ({
     alignItems: "center",
     gap: SPACING.md,
   },
+  tableTitle: { flexShrink: 1, marginRight: SPACING.sm },
   tableCover: {
     width: 32,
     height: 48,

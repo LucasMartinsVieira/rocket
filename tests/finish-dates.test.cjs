@@ -255,7 +255,7 @@ test("a direct correction targets the chosen past viewing and refreshes Library 
   const shelf = () => component("LibraryScreen");
   shelf().setFinishFilter("Not recorded");
   shelf().setSearch("Spider");
-  shelf().setCompletionSort("Title A–Z");
+  shelf().setLibrarySort("Title A–Z");
   shelf().onAddFinishDate(entry);
   const editor = history("FinishDateEditor", component("FinishDateEditor"));
   const choices = nodes(editor.render()).filter(
@@ -280,7 +280,7 @@ test("a direct correction targets the chosen past viewing and refreshes Library 
   await new Promise(setImmediate);
   assert.equal(component("FinishDateEditor"), undefined);
   assert.equal(shelf().search, "Spider");
-  assert.equal(shelf().completionSort, "Title A–Z");
+  assert.equal(shelf().librarySort, "Title A–Z");
   assert.deepEqual(shelf().entries, [entry]);
   shelf().onAddFinishDate(entry);
   const updated = component("FinishDateEditor").activities;

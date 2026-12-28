@@ -83,6 +83,44 @@ function openDatabase(native, onOpen = () => {}) {
   };
 }
 
+test("editing and clearing a personal rating refreshes the sorted Library", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository } = openDatabase(db);
+  const first = await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "First",
+    rating: 3,
+  });
+  const other = await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "Other",
+  });
+  const app = await mountApp({ entryRepository });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type).props;
+  const ratings = () =>
+    Array.from(screen("LibraryScreen").entries, ({ id, rating }) => [
+      id,
+      rating,
+    ]);
+  screen("LibraryScreen").setLibrarySort("Highest rated");
+  screen("LibraryScreen").onOpen(
+    screen("LibraryScreen").entries.find(({ id }) => id === other),
+  );
+  await screen("EntryDetails").onChangeRating(5);
+  assert.deepEqual(ratings(), [
+    [other, 5],
+    [first, 3],
+  ]);
+  await screen("EntryDetails").onChangeRating(null);
+  assert.deepEqual(ratings(), [
+    [first, 3],
+    [other, null],
+  ]);
+});
+
 test("saving a note from details preserves the journal, history and membership order", async (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());

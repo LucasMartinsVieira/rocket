@@ -10,6 +10,10 @@ exports.mountApp = async function mountApp({
     load: async () => ({ dates: "Ask me", period: "Quarter" }),
   },
   entryRepository = { list: async () => entries },
+  libraryPreferences = {
+    loadSort: async () => "Recently updated",
+    saveSort: async () => {},
+  },
   activityRepository = { list: async () => [] },
   calendarPlanRepository = { list: async () => [] },
   goalRepository = { list: async () => [] },
@@ -27,6 +31,7 @@ exports.mountApp = async function mountApp({
       },
       "./src/library": load("library.ts"),
       "./src/repositories/activityPreferences": { activityPreferences },
+      "./src/repositories/libraryPreferences": { libraryPreferences },
       "./src/repositories/activityRepository": {
         activityRepository,
       },

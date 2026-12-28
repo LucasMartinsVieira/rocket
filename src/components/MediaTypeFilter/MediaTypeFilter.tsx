@@ -3,7 +3,7 @@ import { MEDIA_TYPES, type MediaType } from "../../model";
 import { Chip } from "../MediaUI";
 import { useLayoutStyles } from "../shared/layout.styles";
 
-const labels: Record<MediaType | "All", string> = {
+export const mediaTypeLabels: Record<MediaType | "All", string> = {
   All: "All",
   Anime: "Anime",
   Manga: "Manga",
@@ -31,7 +31,7 @@ export function MediaTypeFilter({
       {(["All", ...MEDIA_TYPES] as const).map((type) => (
         <Chip
           key={type}
-          label={labels[type]}
+          label={mediaTypeLabels[type]}
           selected={value === type}
           onPress={() => onChange(type)}
         />

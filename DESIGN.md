@@ -69,19 +69,23 @@ On wider devices, retain the same navigation vocabulary and use the extra space 
 
 ### Library: cover view
 
-The Library opens directly to the collection, not a dashboard. Its order is: app/title bar, search, media-type filters, status filters, optional active-list indicator, then the scrollable collection. Keep controls compact enough that covers appear without excessive scrolling. Search matches title, alternate titles, and creator. Type and status filter rails scroll horizontally and preserve their selection while the user browses.
+The Library opens directly to the collection. Show the Library heading once. Place **Filters** at the end of the search field. Search matches title, alternate titles, and creator. Below search, align the matching title count on the left and a compact grid/list switch for Covers and Table on the right. Keep both layouts one tap away. Show only applied filters in a single horizontally scrollable row of removable labels, with a count on the Filters button.
 
-Place **Finish date** beside the view toggle. **Any** keeps all titles eligible. **Recorded** and **Not recorded** match at least one completed activity across the title’s entire history, independently of current status. Show each title once. In **Not recorded**, offer Recently added and alphabetical sorting, plus a separate **Add finish date** action in both layouts. Let users choose the specific completion when several lack a date.
+Open one scrollable **Filter library** sheet for media type, status, and finish date. Show the live match count below the heading and **Clear all** in the header only while filters are active. Clearing filters preserves the search query. Tapping a selected choice again clears that group. Keep selections when dismissing the sheet or switching views.
+
+At the top of **Filter library**, show the current order in an expandable **Sort by** row. Default to Recently updated. Offer Recently added, alphabetical order in either direction, release year newest or oldest first, and highest or lowest personal rating. Put unknown years and unrated titles last in either direction. Remember the order on this device across sessions and apply it to both views and all filter combinations. Keep sorting independent of **Clear all** and the active filter count.
+
+For **Finish date**, **Any** keeps all titles eligible. **Recorded** and **Not recorded** match at least one completed activity across the title’s entire history, independently of current status. Show each title once. In **Not recorded**, offer a separate **Add finish date** action in both layouts. Let users choose the specific completion when several lack a date.
 
 Use a two-column poster grid on a phone. Each item contains a large cover, title, and a quiet line for type and release year. Put the status in a small outlined or filled capsule below the title or at the cover’s lower edge only when legibility remains good over all artwork. Avoid metadata over busy artwork. Tapping any part of an item opens its details.
 
+Show the user’s personal rating as a small filled star and a score out of five beside the type and year in covers and compact rows. Use a dedicated Rating column in the wide table. Leave unrated entries blank. Edit ratings in title details.
+
 ```text
 ┌──────────────────────────────┐
-│ rocket                 [+]   │
-│ My library                   │
-│ [ Search titles…           ] │
-│ [All] [Anime] [Manga]  →     │
-│ [All] [Planned] [Done]  →    │
+│ Library            Settings  │
+│ [ Search library  │ Filters ]│
+│ 24 titles           [▦][☰]   │
 │                              │
 │ ┌──────────┐ ┌──────────┐    │
 │ │  cover   │ │  cover   │    │
@@ -152,7 +156,7 @@ When changing media type, update the creator label while preserving the entered 
 
 ### Lists
 
-Use the same horizontal media-type filter rail as Library: All, Anime, Manga, Movies, TV Shows, Books, Games. Keep its selection independent of Library and preserve it while navigating within the session. Filter by the list's declared type even when empty; show the visible count and offer Clear filters when nothing matches.
+Use a horizontal media-type filter rail: All, Anime, Manga, Movies, TV Shows, Books, Games. Keep its selection independent of Library and preserve it while navigating within the session. Filter by the list's declared type even when empty; show the visible count and offer Clear filters when nothing matches.
 
 The Lists destination lets a user create and remove named collections. Each list has one fixed media type, selected during creation, and can contain only entries of that type. Switching the type before creation clears selected titles. Show the type alongside the title count, including on empty lists. Title pickers and entry membership controls show only compatible items/lists; enforce the same rule in SQLite. Changing an entry's type removes incompatible memberships on Save without deleting the entry, note, or journal. Each row shows its name, number of titles, and a clear affordance to open the filtered library. Removing a list removes memberships only; confirm that library titles remain. Handle duplicate names with an inline message near the name field.
 
@@ -212,11 +216,12 @@ Catalog providers are MDBList for movies and TV shows using the same personal AP
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
-│ Library    Search…                     Covers | Table      │
-│ Type filters                          Status filters       │
-│ Cover  Title                         Type       Year Status │
-│        Title one                     Movie      2024 Planned│
-│        Title two                     Book       1998 Done   │
+│ Library                                          Settings  │
+│ [ Search library                               │ Filters ] │
+│ 24 titles                                      Covers Table│
+│ Cover  Title             Type     Year  Status      Rating │
+│        Title one         Movie    2024  Planned            │
+│        Title two         Book     1998  Completed   ★ 4/5  │
 └────────────────────────────────────────────────────────────┘
 ```
 

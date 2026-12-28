@@ -14,6 +14,81 @@ export const COMPLETION_SORTS = [
 ] as const;
 export type CompletionSort = (typeof COMPLETION_SORTS)[number];
 
+export const LIBRARY_SORTS = [
+  "Recently updated",
+  "Recently added",
+  "Title A–Z",
+  "Title Z–A",
+  "Release year (newest first)",
+  "Release year (oldest first)",
+  "Highest rated",
+  "Lowest rated",
+] as const;
+export type LibrarySort = (typeof LIBRARY_SORTS)[number];
+export const DEFAULT_LIBRARY_SORT = LIBRARY_SORTS[0];
+
+// Rocket's makeId embeds the creation time in base 36. It survives edits
+// and backup restores. Imported IDs without that timestamp sort last.
+function addedTime(id: string) {
+  const stamp = /^([0-9a-z]{8,9})-[0-9a-z]{1,8}$/.exec(id)?.[1];
+  return stamp ? Number.parseInt(stamp, 36) : null;
+}
+
+function compareNumbers(
+  a: number | null,
+  b: number | null,
+  descending: boolean,
+) {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return descending ? b - a : a - b;
+}
+
+export function sortLibrary(entries: readonly MediaEntry[], sort: LibrarySort) {
+  const byTitle = (a: MediaEntry, b: MediaEntry) =>
+    a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+  const ordered = entries.slice();
+  switch (sort) {
+    case "Recently updated":
+      return ordered.sort((a, b) =>
+        a.updatedAt === b.updatedAt ? 0 : a.updatedAt > b.updatedAt ? -1 : 1,
+      );
+    case "Recently added": {
+      const times = new Map(entries.map(({ id }) => [id, addedTime(id)]));
+      return ordered.sort(
+        (a, b) =>
+          compareNumbers(
+            times.get(a.id) ?? null,
+            times.get(b.id) ?? null,
+            true,
+          ) || byTitle(a, b),
+      );
+    }
+    case "Title A–Z":
+      return ordered.sort(byTitle);
+    case "Title Z–A":
+      return ordered.sort((a, b) => byTitle(b, a));
+    case "Release year (newest first)":
+    case "Release year (oldest first)":
+      return ordered.sort(
+        (a, b) =>
+          compareNumbers(
+            a.releaseYear,
+            b.releaseYear,
+            sort === "Release year (newest first)",
+          ) || byTitle(a, b),
+      );
+    case "Highest rated":
+    case "Lowest rated":
+      return ordered.sort(
+        (a, b) =>
+          compareNumbers(a.rating, b.rating, sort === "Highest rated") ||
+          byTitle(a, b),
+      );
+  }
+}
+
 // A title can have both dated and undated completions, even while revisiting.
 // Keep the newest matching record for ordering, never as a guessed finish date.
 export function completionIndex(

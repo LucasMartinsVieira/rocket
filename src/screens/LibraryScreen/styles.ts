@@ -2,46 +2,25 @@ import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
-  libraryHeading: {
-    flexWrap: "wrap",
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.snug,
+  libraryTools: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-  },
-  libraryTitleLine: {
-    flexWrap: "wrap",
-    flexDirection: "row",
-    alignItems: "baseline",
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.xs,
     gap: SPACING.sm,
   },
-  libraryTitle: {
-    color: palette.ink,
-    fontSize: FONT_SIZES.heading,
-    fontWeight: FONT_WEIGHTS.semibold,
-  },
-  libraryTools: {
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-  },
+  results: { flex: 1 },
   countText: {
     color: palette.muted,
-    fontSize: FONT_SIZES.label,
-    marginTop: SPACING.xs,
+    fontSize: FONT_SIZES.small,
+    fontWeight: FONT_WEIGHTS.medium,
+    fontVariant: ["tabular-nums"],
   },
   viewToggle: {
     flexDirection: "row",
-    padding: SPACING.xs,
-    borderRadius: BORDER_RADIUS.pill,
     backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
+    borderRadius: BORDER_RADIUS.xl,
+    borderCurve: "continuous",
   },
   dateRow: {
     flexDirection: "row",
@@ -154,19 +133,10 @@ export const useSkeletonStyles = createThemedStyles((palette) => ({
     backgroundColor: palette.surfaceHighest,
   },
   toggle: {
-    width: 158,
-    height: 54,
-    borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: palette.surfaceRaised,
-  },
-  filterRail: {
-    height: 52,
-    flexDirection: "row",
-    overflow: "hidden",
-  },
-  chip: {
-    height: 36,
-    borderRadius: BORDER_RADIUS.pill,
+    width: 88,
+    height: 44,
+    borderRadius: BORDER_RADIUS.xl,
+    borderCurve: "continuous",
     backgroundColor: palette.surfaceRaised,
   },
   grid: {

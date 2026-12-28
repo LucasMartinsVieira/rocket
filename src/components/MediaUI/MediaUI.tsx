@@ -8,48 +8,6 @@ import { useFormStyles } from "../shared/form.styles";
 import { useMediaStyles } from "../shared/mediaPresentation.styles";
 import { useStyles } from "./styles";
 
-export function StatusChip({
-  label,
-  status,
-  selected,
-  onPress,
-}: {
-  label: string;
-  status: MediaStatus | null;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const palette = usePalette();
-  const styles = useStyles();
-  const mediaStyles = useMediaStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.statusChip, selected && styles.statusChipSelected]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-    >
-      <View
-        style={[
-          mediaStyles.statusDot,
-          {
-            backgroundColor: status ? palette.statuses[status] : palette.faint,
-          },
-        ]}
-      />
-      <Text
-        style={[
-          styles.statusChipLabel,
-          selected && styles.statusChipLabelSelected,
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 export function StatusPill({ status }: { status: MediaStatus }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -204,6 +162,37 @@ export function Cover({
   );
 }
 
+function entryLabel(entry: MediaEntry, wide = false) {
+  const year = entry.releaseYear ?? (wide ? "year unknown" : null);
+  return [
+    entry.title,
+    entry.type,
+    year,
+    entry.status,
+    entry.rating ? `Your rating: ${entry.rating} out of 5` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function PersonalRating({ rating }: { rating: MediaEntry["rating"] }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  if (!rating) return null;
+  return (
+    <View style={styles.rating}>
+      <Icon
+        name="star"
+        size={13}
+        color={palette.secondary}
+        fill={palette.secondary}
+        accessible={false}
+      />
+      <Text style={styles.ratingText}>{`${rating}/5`}</Text>
+    </View>
+  );
+}
+
 export function MediaCard({
   entry,
   onPress,
@@ -239,7 +228,7 @@ export function MediaCard({
         pressed && !reducedMotion && mediaStyles.entryPressedMotion,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${entry.title}, ${entry.type}${entry.releaseYear ? `, ${entry.releaseYear}` : ""}, ${entry.status}`}
+      accessibilityLabel={entryLabel(entry)}
     >
       <View style={styles.mediaCover}>
         <Cover uri={entry.coverUri} type={entry.type} title={entry.title} />
@@ -248,10 +237,13 @@ export function MediaCard({
         <Text style={styles.mediaTitle} numberOfLines={2}>
           {entry.title}
         </Text>
-        <Text style={styles.mediaMeta} numberOfLines={1}>
-          {entry.type}
-          {entry.releaseYear ? `  ·  ${entry.releaseYear}` : ""}
-        </Text>
+        <View style={styles.metadataLine}>
+          <Text style={styles.mediaMeta}>
+            {entry.type}
+            {entry.releaseYear ? `  ·  ${entry.releaseYear}` : ""}
+          </Text>
+          <PersonalRating rating={entry.rating} />
+        </View>
         <StatusPill status={entry.status} />
       </View>
     </Pressable>
@@ -293,19 +285,22 @@ export function MediaRow({
           if (event.nativeEvent.actionName === "showMenu") onLongPress?.();
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${entry.title}, ${entry.type}, ${entry.releaseYear ?? "year unknown"}, ${entry.status}`}
+        accessibilityLabel={entryLabel(entry, true)}
       >
         <View style={styles.tableTitleCell}>
           <View style={styles.tableCover}>
             <Cover uri={entry.coverUri} type={entry.type} title={entry.title} />
           </View>
-          <Text style={styles.rowTitle} numberOfLines={1}>
+          <Text style={[styles.rowTitle, styles.tableTitle]} numberOfLines={1}>
             {entry.title}
           </Text>
         </View>
         <Text style={styles.tableCell}>{entry.type}</Text>
         <Text style={styles.tableCell}>{entry.releaseYear ?? "—"}</Text>
         <Text style={styles.tableCell}>{entry.status}</Text>
+        <View style={mediaStyles.ratingColumn}>
+          <PersonalRating rating={entry.rating} />
+        </View>
       </Pressable>
     );
   return (
@@ -328,7 +323,7 @@ export function MediaRow({
         if (event.nativeEvent.actionName === "showMenu") onLongPress?.();
       }}
       accessibilityRole="button"
-      accessibilityLabel={`${entry.title}, ${entry.type}${entry.releaseYear ? `, ${entry.releaseYear}` : ""}, ${entry.status}`}
+      accessibilityLabel={entryLabel(entry)}
     >
       <View style={styles.rowCover}>
         <Cover uri={entry.coverUri} type={entry.type} title={entry.title} />
@@ -337,45 +332,15 @@ export function MediaRow({
         <Text style={styles.rowTitle} numberOfLines={1}>
           {entry.title}
         </Text>
-        <Text style={styles.rowMeta}>
-          {entry.type}
-          {entry.releaseYear ? `  ·  ${entry.releaseYear}` : ""}
-        </Text>
+        <View style={styles.metadataLine}>
+          <Text style={styles.rowMeta}>
+            {entry.type}
+            {entry.releaseYear ? `  ·  ${entry.releaseYear}` : ""}
+          </Text>
+          <PersonalRating rating={entry.rating} />
+        </View>
         <Text style={styles.rowStatus}>{entry.status}</Text>
       </View>
-    </Pressable>
-  );
-}
-
-export function ToggleButton({
-  label,
-  mark,
-  active,
-  onPress,
-}: {
-  label: string;
-  mark: IconName;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const palette = usePalette();
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.toggleButton, active && styles.toggleActive]}
-      accessibilityRole="button"
-      accessibilityLabel={`${label} view`}
-      accessibilityState={{ selected: active }}
-    >
-      <Icon
-        name={mark}
-        size={16}
-        color={active ? palette.violetText : palette.quiet}
-      />
-      <Text style={[styles.toggleMark, active && styles.toggleMarkActive]}>
-        {label}
-      </Text>
     </Pressable>
   );
 }

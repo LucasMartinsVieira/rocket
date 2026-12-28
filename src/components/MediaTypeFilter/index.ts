@@ -1,1 +1,1 @@
-export { MediaTypeFilter } from "./MediaTypeFilter";
+export { MediaTypeFilter, mediaTypeLabels } from "./MediaTypeFilter";

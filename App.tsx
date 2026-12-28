@@ -37,10 +37,12 @@ import { BottomTab, isUsableImageUrl } from "./src/components/MediaUI";
 import { useActionStyles } from "./src/components/shared/actions.styles";
 import { useLayoutStyles } from "./src/components/shared/layout.styles";
 import {
-  type CompletionSort,
   completionIndex,
+  DEFAULT_LIBRARY_SORT,
   type FinishFilter,
   filterLibrary,
+  type LibrarySort,
+  sortLibrary,
 } from "./src/library";
 import {
   type CalendarPlan,
@@ -77,6 +79,7 @@ import {
   goalRepository,
 } from "./src/repositories/goalRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
+import { libraryPreferences } from "./src/repositories/libraryPreferences";
 import { listRepository } from "./src/repositories/listRepository";
 import { AboutScreen } from "./src/screens/AboutScreen";
 import {
@@ -197,8 +200,8 @@ export function AppBody() {
   );
   const [statusFilter, setStatusFilter] = useState<MediaStatus | "All">("All");
   const [finishFilter, setFinishFilter] = useState<FinishFilter>("Any");
-  const [completionSort, setCompletionSort] =
-    useState<CompletionSort>("Recently added");
+  const [librarySort, setLibrarySort] =
+    useState<LibrarySort>(DEFAULT_LIBRARY_SORT);
   const [search, setSearch] = useState("");
   const [editorVisible, setEditorVisible] = useState(false);
   const [detailRoutes, setDetailRoutes] = useState<DetailRoute[]>([]);
@@ -243,10 +246,11 @@ export function AppBody() {
     setReady(false);
     setDatabaseError("");
     try {
-      const [nextPlans, nextGoals, preferences] = await Promise.all([
+      const [nextPlans, nextGoals, preferences, savedSort] = await Promise.all([
         calendarPlanRepository.list(),
         goalRepository.list(),
         activityPreferences.load().catch(() => null),
+        libraryPreferences.loadSort().catch(() => DEFAULT_LIBRARY_SORT),
         refresh(),
         __DEV__
           ? new Promise<void>((resolve) =>
@@ -256,6 +260,7 @@ export function AppBody() {
       ]);
       setPlans(nextPlans);
       setGoals(nextGoals);
+      setLibrarySort(savedSort);
       if (preferences) {
         setPreference(preferences.dates);
         setPeriod(preferences.period);
@@ -277,25 +282,29 @@ export function AppBody() {
     () => completionIndex(activities, finishFilter),
     [activities, finishFilter],
   );
+  const sortedEntries = useMemo(
+    () => sortLibrary(entries, librarySort),
+    [entries, librarySort],
+  );
   const shownEntries = useMemo(
     () =>
-      filterLibrary(entries, {
+      filterLibrary(sortedEntries, {
         search,
         type: typeFilter,
         status: statusFilter,
         completions: matchingCompletions,
-        sort: finishFilter === "Not recorded" ? completionSort : undefined,
       }),
-    [
-      entries,
-      typeFilter,
-      statusFilter,
-      search,
-      matchingCompletions,
-      finishFilter,
-      completionSort,
-    ],
+    [sortedEntries, typeFilter, statusFilter, search, matchingCompletions],
   );
+  const changeLibrarySort = (sort: LibrarySort) => {
+    setLibrarySort(sort);
+    void libraryPreferences.saveSort(sort).catch(() => {
+      Alert.alert(
+        "Could not save sort order",
+        "Your selection will apply for this session.",
+      );
+    });
+  };
 
   const viewingList = lists.find((list) => list.id === viewingListId);
   const contextEntry =
@@ -824,7 +833,6 @@ export function AppBody() {
           setTypeFilter("All");
           setStatusFilter("All");
           setFinishFilter("Any");
-          setCompletionSort("Recently added");
           setSettingsPage(null);
         }}
         onRestored={(backup) => {
@@ -1006,8 +1014,8 @@ export function AppBody() {
               setStatusFilter={setStatusFilter}
               finishFilter={finishFilter}
               setFinishFilter={setFinishFilter}
-              completionSort={completionSort}
-              setCompletionSort={setCompletionSort}
+              librarySort={librarySort}
+              setLibrarySort={changeLibrarySort}
               onAddFinishDate={openFinishDate}
               wide={wide}
               width={width}
