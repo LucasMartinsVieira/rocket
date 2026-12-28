@@ -66,6 +66,7 @@ import {
   TriangleAlert,
   Trophy,
   Tv,
+  Undo2,
   UserRound,
   X,
 } from "lucide-react-native";
@@ -141,6 +142,7 @@ const icons = {
   tag: Tag,
   triangleAlert: TriangleAlert,
   tv: Tv,
+  undo: Undo2,
 } satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof icons;

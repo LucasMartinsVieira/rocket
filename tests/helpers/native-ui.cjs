@@ -17,6 +17,7 @@ exports.mount = function mount(
   props,
   dependencies = {},
   nativeOverrides = {},
+  globals = {},
 ) {
   const slots = [];
   let index = 0;
@@ -129,6 +130,7 @@ exports.mount = function mount(
       setInterval,
       clearInterval,
       URL,
+      ...globals,
       __DEV__: false,
       exports,
       require: (name) => {

@@ -1,4 +1,3 @@
-import { StyleSheet } from "react-native";
 import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
@@ -17,7 +16,6 @@ export const useStyles = createThemedStyles((palette) => ({
     paddingBottom: SPACING.xxl,
   },
   listViewHeader: { gap: SPACING.md, paddingBottom: SPACING.md },
-  reorderBody: { gap: SPACING.md },
   listViewIntro: { gap: SPACING.sm },
   listViewTags: {
     minHeight: 44,
@@ -45,27 +43,6 @@ export const useStyles = createThemedStyles((palette) => ({
   },
   accentButton: { flexDirection: "row", gap: SPACING.xs },
   inlineError: { color: palette.error, fontSize: FONT_SIZES.small },
-  reorderHeading: {
-    flexShrink: 1,
-    textAlign: "center",
-    marginHorizontal: SPACING.sm,
-  },
-  reorderRow: {
-    minHeight: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.line,
-  },
-  reorderTitle: { flex: 1, minWidth: 0 },
-  reorderDragging: {
-    position: "relative",
-    zIndex: 1,
-    backgroundColor: palette.surface,
-    borderRadius: BORDER_RADIUS.md,
-  },
   listViewTitle: {
     color: palette.ink,
     fontSize: FONT_SIZES.title,
