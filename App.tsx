@@ -842,7 +842,7 @@ export function AppBody() {
     return (
       <BackupRestoreScreen
         goalCount={goals.length}
-        titleCount={entries.length}
+        entries={entries}
         listCount={lists.length}
         onBack={() => setSettingsPage("settings")}
         onLibrary={() => {
