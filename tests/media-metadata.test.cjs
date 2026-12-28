@@ -83,6 +83,63 @@ function openDatabase(native, onOpen = () => {}) {
   };
 }
 
+test("a new list appears with its saved order even when created from a different filtered view", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, listRepository } = openDatabase(db);
+  const first = await entryRepository.save({
+    ...model.emptyDraft(),
+    type: "Book",
+    title: "First",
+  });
+  const second = await entryRepository.save({
+    ...model.emptyDraft(),
+    type: "Book",
+    title: "Second",
+  });
+  const app = await mountApp({ entryRepository, listRepository });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type).props;
+  nodes(app.render())
+    .find((node) => node.props.label === "LISTS")
+    .props.onPress();
+  screen("ListsScreen").setSearch("movie night");
+  screen("ListsScreen").setTypeFilter("Movie");
+  nodes(app.render())
+    .find((node) => node.props.accessibilityLabel === "New list")
+    .props.onPress();
+  const create = screen("CreateListScreen");
+  assert.equal(create.initialType, "Movie");
+  assert.equal(
+    await create.onCreate(
+      "Travel",
+      "Book",
+      "",
+      "Dusk",
+      [second, first],
+      "book",
+    ),
+    null,
+  );
+  create.onCancel();
+  const lists = screen("ListsScreen");
+  assert.equal(lists.search, "");
+  assert.equal(lists.typeFilter, "Book");
+  const [saved] = lists.lists;
+  assert.equal(saved.name, "Travel");
+  assert.deepEqual(Array.from(lists.order[saved.id]), [second, first]);
+  lists.onOpen(saved);
+  await screen("ListViewScreen").onReorder([first, second]);
+  nodes(app.render())
+    .find((node) => node.props.accessibilityLabel === "Back to lists")
+    .props.onPress();
+  assert.deepEqual(Array.from(screen("ListsScreen").order[saved.id]), [
+    first,
+    second,
+  ]);
+});
+
 test("editing and clearing a personal rating refreshes the sorted Library", async (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());

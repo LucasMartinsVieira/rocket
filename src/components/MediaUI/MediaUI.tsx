@@ -119,11 +119,13 @@ export function Cover({
   type,
   title = "",
   large = false,
+  thumbnail = false,
 }: {
   uri: string;
   type: MediaType;
   title?: string;
   large?: boolean;
+  thumbnail?: boolean;
 }) {
   const palette = usePalette();
   const styles = useStyles();
@@ -142,6 +144,7 @@ export function Cover({
     <View
       style={[
         styles.coverFallback,
+        thumbnail && styles.thumbnailFallback,
         { backgroundColor: `${palette.quiet}18` },
         large && styles.coverLarge,
       ]}
@@ -149,11 +152,13 @@ export function Cover({
       <Icon
         name={MEDIA_TYPE_ICONS[type]}
         color={palette.quiet}
-        size={large ? 36 : 24}
+        size={thumbnail ? 16 : large ? 36 : 24}
         accessible={false}
       />
-      <Text style={[styles.coverType, { color: palette.quiet }]}>{type}</Text>
-      {title ? (
+      {!thumbnail ? (
+        <Text style={[styles.coverType, { color: palette.quiet }]}>{type}</Text>
+      ) : null}
+      {title && !thumbnail ? (
         <Text style={styles.coverFallbackTitle} numberOfLines={2}>
           {title}
         </Text>

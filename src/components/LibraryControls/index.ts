@@ -1,6 +1,12 @@
 export {
+  CollectionFilters,
+  type SearchFilters,
+  type TitleFilters,
+} from "./CollectionFilters";
+export {
+  type CollectionLayout,
+  CollectionToolbar,
   CompletionOrder,
   LibrarySearch,
 } from "./LibraryControls";
-export { type LibraryFilterProps, LibraryFilters } from "./LibraryFilters";
 export { useStyles as useLibraryControlStyles } from "./styles";

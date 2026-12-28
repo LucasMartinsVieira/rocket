@@ -2,6 +2,26 @@ import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
+  libraryTools: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.xs,
+    gap: SPACING.sm,
+  },
+  countText: {
+    flex: 1,
+    color: palette.muted,
+    fontSize: FONT_SIZES.small,
+    fontWeight: FONT_WEIGHTS.medium,
+    fontVariant: ["tabular-nums"],
+  },
+  viewToggle: {
+    flexDirection: "row",
+    backgroundColor: palette.surface,
+    borderRadius: BORDER_RADIUS.xl,
+    borderCurve: "continuous",
+  },
   searchBox: {
     minHeight: 48,
     marginHorizontal: SPACING.lg,

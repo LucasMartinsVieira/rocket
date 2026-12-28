@@ -27,6 +27,7 @@ import { usePickerStyles } from "../shared/listEntryPicker.styles";
 import { useStyles } from "./styles";
 
 type Props = {
+  initialType: MediaType;
   entries: MediaEntry[];
   lists: CustomList[];
   onCreate: (
@@ -41,6 +42,7 @@ type Props = {
 };
 
 export function CreateListScreen({
+  initialType,
   entries,
   lists,
   onCreate,
@@ -52,7 +54,7 @@ export function CreateListScreen({
   const pickerStyles = usePickerStyles();
   const actionStyles = useActionStyles();
   const [name, setName] = useState("");
-  const [type, setType] = useState<MediaType>("Anime");
+  const [type, setType] = useState<MediaType>(initialType);
   const [description, setDescription] = useState("");
   const [accent, setAccent] = useState<ListAccent>("Dusk");
   const [icon, setIcon] = useState<ListIcon>("list");

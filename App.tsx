@@ -33,15 +33,18 @@ import {
 } from "./src/components/ContextActionSheet";
 import { DeleteConfirmationDialog } from "./src/components/DeleteConfirmationDialog";
 import { Icon } from "./src/components/Icon";
+import type { CollectionLayout } from "./src/components/LibraryControls";
 import { BottomTab, isUsableImageUrl } from "./src/components/MediaUI";
 import { useActionStyles } from "./src/components/shared/actions.styles";
 import { useLayoutStyles } from "./src/components/shared/layout.styles";
 import {
   completionIndex,
   DEFAULT_LIBRARY_SORT,
+  DEFAULT_LIST_SORT,
   type FinishFilter,
   filterLibrary,
   type LibrarySort,
+  type ListSort,
   sortLibrary,
 } from "./src/library";
 import {
@@ -79,7 +82,10 @@ import {
   goalRepository,
 } from "./src/repositories/goalRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
-import { libraryPreferences } from "./src/repositories/libraryPreferences";
+import {
+  libraryPreferences,
+  listPreferences,
+} from "./src/repositories/libraryPreferences";
 import { listRepository } from "./src/repositories/listRepository";
 import { AboutScreen } from "./src/screens/AboutScreen";
 import {
@@ -108,7 +114,6 @@ import { usePalette } from "./src/themeContext";
 import { useAppUpdates } from "./src/useAppUpdates";
 import { useCalendarNotifications } from "./src/useCalendarNotifications";
 
-type Layout = "covers" | "table";
 type MainTab = "library" | "discovery" | "lists" | "activity";
 
 type ImportTitle = (result: CatalogResult) => void;
@@ -193,11 +198,14 @@ export function AppBody() {
     );
     return () => subscription.remove();
   }, [settingsPage, backToTab, calendarOpen]);
-  const [layout, setLayout] = useState<Layout>("covers");
+  const [layout, setLayout] = useState<CollectionLayout>("covers");
   const [typeFilter, setTypeFilter] = useState<MediaType | "All">("All");
   const [listTypeFilter, setListTypeFilter] = useState<MediaType | "All">(
     "All",
   );
+  const [listSearch, setListSearch] = useState("");
+  const [listLayout, setListLayout] = useState<CollectionLayout>("covers");
+  const [listSort, setListSort] = useState<ListSort>(DEFAULT_LIST_SORT);
   const [statusFilter, setStatusFilter] = useState<MediaStatus | "All">("All");
   const [finishFilter, setFinishFilter] = useState<FinishFilter>("Any");
   const [librarySort, setLibrarySort] =
@@ -246,21 +254,24 @@ export function AppBody() {
     setReady(false);
     setDatabaseError("");
     try {
-      const [nextPlans, nextGoals, preferences, savedSort] = await Promise.all([
-        calendarPlanRepository.list(),
-        goalRepository.list(),
-        activityPreferences.load().catch(() => null),
-        libraryPreferences.loadSort().catch(() => DEFAULT_LIBRARY_SORT),
-        refresh(),
-        __DEV__
-          ? new Promise<void>((resolve) =>
-              setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
-            )
-          : undefined,
-      ]);
+      const [nextPlans, nextGoals, preferences, savedSort, savedListSort] =
+        await Promise.all([
+          calendarPlanRepository.list(),
+          goalRepository.list(),
+          activityPreferences.load().catch(() => null),
+          libraryPreferences.loadSort().catch(() => DEFAULT_LIBRARY_SORT),
+          listPreferences.loadSort().catch(() => DEFAULT_LIST_SORT),
+          refresh(),
+          __DEV__
+            ? new Promise<void>((resolve) =>
+                setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
+              )
+            : undefined,
+        ]);
       setPlans(nextPlans);
       setGoals(nextGoals);
       setLibrarySort(savedSort);
+      setListSort(savedListSort);
       if (preferences) {
         setPreference(preferences.dates);
         setPeriod(preferences.period);
@@ -296,14 +307,19 @@ export function AppBody() {
       }),
     [sortedEntries, typeFilter, statusFilter, search, matchingCompletions],
   );
+  const sortSaveFailed = () => {
+    Alert.alert(
+      "Could not save sort order",
+      "Your selection will apply for this session.",
+    );
+  };
   const changeLibrarySort = (sort: LibrarySort) => {
     setLibrarySort(sort);
-    void libraryPreferences.saveSort(sort).catch(() => {
-      Alert.alert(
-        "Could not save sort order",
-        "Your selection will apply for this session.",
-      );
-    });
+    void libraryPreferences.saveSort(sort).catch(sortSaveFailed);
+  };
+  const changeListSort = (sort: ListSort) => {
+    setListSort(sort);
+    void listPreferences.saveSort(sort).catch(sortSaveFailed);
   };
 
   const viewingList = lists.find((list) => list.id === viewingListId);
@@ -345,6 +361,8 @@ export function AppBody() {
         icon,
       );
       await refresh();
+      setListSearch("");
+      if (listTypeFilter !== "All") setListTypeFilter(type);
       return null;
     } catch (error) {
       return error instanceof Error && /unique|constraint/i.test(error.message)
@@ -843,6 +861,8 @@ export function AppBody() {
           setPlans(backup.plans);
           setLists(library.lists);
           setListEntryOrder(library.order);
+          setListSearch("");
+          setListTypeFilter("All");
           setDetailRoutes([]);
           setDetailJournals({});
           setDetailJournalDrafts({});
@@ -1026,6 +1046,7 @@ export function AppBody() {
             />
           ) : creatingList ? (
             <CreateListScreen
+              initialType={listTypeFilter === "All" ? "Anime" : listTypeFilter}
               entries={entries}
               lists={lists}
               onCreate={createCustomList}
@@ -1087,13 +1108,18 @@ export function AppBody() {
             <ListsScreen
               lists={lists}
               entries={entries}
+              order={listEntryOrder}
+              search={listSearch}
+              setSearch={setListSearch}
+              layout={listLayout}
+              setLayout={setListLayout}
+              sort={listSort}
+              setSort={changeListSort}
               typeFilter={listTypeFilter}
               setTypeFilter={setListTypeFilter}
-              onCreatePress={() => setCreatingList(true)}
               onOpen={(list) => {
                 setViewingListId(list.id);
               }}
-              onDelete={confirmDeleteList}
               onShowActions={(list) =>
                 setContextSelection({ kind: "list", id: list.id })
               }
@@ -1195,14 +1221,26 @@ export function AppBody() {
         </View>
       ) : null}
 
-      {tab === "library" && !calendarOpen && !settingsPage ? (
+      {(tab === "library" || tab === "lists") &&
+      !creatingList &&
+      !viewingList &&
+      !calendarOpen &&
+      !settingsPage ? (
         <Pressable
-          onPress={() => openEditor()}
+          onPress={() => {
+            if (tab === "library") openEditor();
+            else {
+              Keyboard.dismiss();
+              setCreatingList(true);
+            }
+          }}
           style={styles.floatingAdd}
           accessibilityRole="button"
-          accessibilityLabel="Add title"
+          accessibilityLabel={tab === "library" ? "Add title" : "New list"}
         >
-          <Text style={styles.floatingAddText}>＋ Add title</Text>
+          <Text style={styles.floatingAddText}>
+            {tab === "library" ? "＋ Add title" : "＋ New list"}
+          </Text>
         </Pressable>
       ) : null}
 

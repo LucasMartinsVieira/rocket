@@ -26,8 +26,8 @@ export function LibrarySkeleton({
       <View style={controls.searchBox}>
         <View style={skeletonStyles.searchLine} />
       </View>
-      <View style={styles.libraryTools}>
-        <View style={styles.results}>
+      <View style={controls.libraryTools}>
+        <View style={layoutStyles.fill}>
           <View style={skeletonStyles.count} />
         </View>
         <View style={skeletonStyles.toggle} />

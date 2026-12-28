@@ -4,6 +4,7 @@ import { COMPLETION_SORTS, type CompletionSort } from "../../library";
 import { usePalette } from "../../themeContext";
 import { ActivitySheet, useActivityStyles } from "../ActivityControls";
 import { Icon } from "../Icon";
+import { ToggleButton } from "../MediaUI";
 import { useStyles } from "./styles";
 
 type Control<T> = { value: T; onChange: (value: T) => void };
@@ -11,8 +12,9 @@ type Control<T> = { value: T; onChange: (value: T) => void };
 export function LibrarySearch({
   value,
   onChange,
+  scope,
   children,
-}: Control<string> & { children?: ReactNode }) {
+}: Control<string> & { children?: ReactNode; scope?: "library" | "lists" }) {
   const styles = useStyles();
   const palette = usePalette();
   return (
@@ -22,14 +24,18 @@ export function LibrarySearch({
         value={value}
         onChangeText={onChange}
         placeholder={
-          children
-            ? "Search library"
+          scope
+            ? `Search ${scope}`
             : "Search titles, alternate titles, creators…"
         }
         placeholderTextColor={palette.faint}
         style={styles.searchInput}
         returnKeyType="search"
-        accessibilityLabel="Search titles, alternate titles, and creators"
+        accessibilityLabel={
+          scope === "lists"
+            ? "Search lists by name, description, title, or creator"
+            : "Search titles, alternate titles, and creators"
+        }
       />
       {value ? (
         <Pressable
@@ -42,6 +48,43 @@ export function LibrarySearch({
         </Pressable>
       ) : null}
       {children}
+    </View>
+  );
+}
+
+export type CollectionLayout = "covers" | "table";
+
+export function CollectionToolbar({
+  count,
+  noun,
+  layout,
+  setLayout,
+}: {
+  count: number;
+  noun: "title" | "list";
+  layout: CollectionLayout;
+  setLayout: (layout: CollectionLayout) => void;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.libraryTools}>
+      <Text style={styles.countText} accessibilityLiveRegion="polite">
+        {`${count} ${noun}${count === 1 ? "" : "s"}`}
+      </Text>
+      <View style={styles.viewToggle}>
+        <ToggleButton
+          label={noun === "title" ? "Covers" : "Grid"}
+          mark="grid"
+          active={layout === "covers"}
+          onPress={() => setLayout("covers")}
+        />
+        <ToggleButton
+          label={noun === "title" ? "Table" : "Compact"}
+          mark="list"
+          active={layout === "table"}
+          onPress={() => setLayout("table")}
+        />
+      </View>
     </View>
   );
 }

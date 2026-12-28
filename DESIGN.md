@@ -156,7 +156,13 @@ When changing media type, update the creator label while preserving the entered 
 
 ### Lists
 
-Use a horizontal media-type filter rail: All, Anime, Manga, Movies, TV Shows, Books, Games. Keep its selection independent of Library and preserve it while navigating within the session. Filter by the list's declared type even when empty; show the visible count and offer Clear filters when nothing matches.
+Follow Library’s layout: **Search lists** with an integrated **Filters** button, a removable media-type label when active, a live list count, and a one-tap **Grid** / **Compact** switch. Search list names, descriptions, and all member titles, alternate titles, and creators. Keep the query, type and layout independent of Library and preserve them when navigating within the session.
+
+In **Filter lists**, show the live count, **Sort by**, and media type. Filter by the list’s declared type, including empty lists. Default to Name A–Z. Offer Name Z–A, newest or oldest by creation date, and most or fewest titles. Save this order separately from Library. **Clear all** removes the type filter and preserves search and sorting. When nothing matches, offer to reset the search and filter together.
+
+Show a fan of up to three covers in saved membership order with the first title in front. Use the list’s icon and accent, name, media type, full title count and optional description in both layouts. Use the icon as the preview for an empty list. Tapping the preview or text opens the list. The overflow button and a long press both open list actions.
+
+Place **New list** in the same floating position as Library’s **Add title**. Start creation with the filtered type when selected. After a successful save, clear search and update an active type filter to include the new list. Cancelling keeps the previous view.
 
 The Lists destination lets a user create and remove named collections. Each list has one fixed media type, selected during creation, and can contain only entries of that type. Switching the type before creation clears selected titles. Show the type alongside the title count, including on empty lists. Title pickers and entry membership controls show only compatible items/lists; enforce the same rule in SQLite. Changing an entry's type removes incompatible memberships on Save without deleting the entry, note, or journal. Each row shows its name, number of titles, and a clear affordance to open the filtered library. Removing a list removes memberships only; confirm that library titles remain. Handle duplicate names with an inline message near the name field.
 

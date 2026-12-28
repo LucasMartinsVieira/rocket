@@ -77,6 +77,7 @@ export const useStyles = createThemedStyles((palette) => ({
     marginTop: SPACING.xs,
     fontWeight: FONT_WEIGHTS.bold,
   },
+  thumbnailFallback: { padding: SPACING.xxs },
   coverFallbackTitle: {
     color: palette.muted,
     fontSize: FONT_SIZES.micro,

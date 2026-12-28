@@ -1,4 +1,5 @@
 import type {
+  CustomList,
   MediaActivity,
   MediaEntry,
   MediaStatus,
@@ -26,6 +27,17 @@ export const LIBRARY_SORTS = [
 ] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 export const DEFAULT_LIBRARY_SORT = LIBRARY_SORTS[0];
+
+export const LIST_SORTS = [
+  "Name A–Z",
+  "Name Z–A",
+  "Newest first",
+  "Oldest first",
+  "Most titles",
+  "Fewest titles",
+] as const;
+export type ListSort = (typeof LIST_SORTS)[number];
+export const DEFAULT_LIST_SORT = LIST_SORTS[0];
 
 // Rocket's makeId embeds the creation time in base 36. It survives edits
 // and backup restores. Imported IDs without that timestamp sort last.
@@ -159,5 +171,58 @@ export function filterLibrary(
     return (
       direction * a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
     );
+  });
+}
+
+export function filterLists(
+  lists: readonly CustomList[],
+  entries: MediaEntry[],
+  order: Record<string, string[]>,
+  {
+    search,
+    type,
+    sort,
+  }: { search: string; type: MediaType | "All"; sort: ListSort },
+) {
+  const term = search.trim().toLocaleLowerCase();
+  const matchingLists = new Set<string>();
+  if (term) {
+    for (const entry of filterLibrary(entries, {
+      search,
+      type,
+      completions: null,
+    })) {
+      for (const id of entry.listIds) matchingLists.add(id);
+    }
+  }
+  const matches = lists.filter(
+    (list) =>
+      (type === "All" || list.type === type) &&
+      (!term ||
+        list.name.toLocaleLowerCase().includes(term) ||
+        list.description.toLocaleLowerCase().includes(term) ||
+        matchingLists.has(list.id)),
+  );
+  return matches.sort((a, b) => {
+    switch (sort) {
+      case "Name Z–A":
+        return b.name.localeCompare(a.name);
+      case "Newest first":
+      case "Oldest first": {
+        const direction = sort === "Newest first" ? -1 : 1;
+        if (a.createdAt !== b.createdAt)
+          return direction * a.createdAt.localeCompare(b.createdAt);
+        break;
+      }
+      case "Most titles":
+      case "Fewest titles": {
+        const direction = sort === "Most titles" ? -1 : 1;
+        const difference =
+          (order[a.id]?.length ?? 0) - (order[b.id]?.length ?? 0);
+        if (difference) return direction * difference;
+        break;
+      }
+    }
+    return a.name.localeCompare(b.name);
   });
 }

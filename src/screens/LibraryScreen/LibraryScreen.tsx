@@ -1,35 +1,40 @@
 import { FlatList, Pressable, Text, View } from "react-native";
 import { Icon } from "../../components/Icon";
 import {
-  type LibraryFilterProps,
-  LibraryFilters,
+  CollectionFilters,
+  type CollectionLayout,
+  CollectionToolbar,
+  type SearchFilters,
+  type TitleFilters,
 } from "../../components/LibraryControls";
-import { MediaCard, MediaRow, ToggleButton } from "../../components/MediaUI";
+import { MediaCard, MediaRow } from "../../components/MediaUI";
 import {
   getWideCoverGrid,
   useLayoutStyles,
 } from "../../components/shared/layout.styles";
 import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
+import { LIBRARY_SORTS, type LibrarySort } from "../../library";
 import type { MediaEntry } from "../../model";
 import { usePalette } from "../../themeContext";
 import { useStyles } from "./styles";
 
-type Layout = "covers" | "table";
-
-type Props = LibraryFilterProps & {
-  updateVersion: string | null;
-  onOpenUpdate: () => void;
-  onDismissUpdate: () => void;
-  entries: MediaEntry[];
-  hasAnyEntries: boolean;
-  layout: Layout;
-  setLayout: (layout: Layout) => void;
-  onAddFinishDate: (entry: MediaEntry) => void;
-  wide: boolean;
-  width: number;
-  onOpen: (entry: MediaEntry) => void;
-  onShowActions: (entry: MediaEntry) => void;
-};
+type Props = SearchFilters &
+  TitleFilters & {
+    librarySort: LibrarySort;
+    setLibrarySort: (sort: LibrarySort) => void;
+    updateVersion: string | null;
+    onOpenUpdate: () => void;
+    onDismissUpdate: () => void;
+    entries: MediaEntry[];
+    hasAnyEntries: boolean;
+    layout: CollectionLayout;
+    setLayout: (layout: CollectionLayout) => void;
+    onAddFinishDate: (entry: MediaEntry) => void;
+    wide: boolean;
+    width: number;
+    onOpen: (entry: MediaEntry) => void;
+    onShowActions: (entry: MediaEntry) => void;
+  };
 
 function CardRowSeparator() {
   const styles = useStyles();
@@ -44,6 +49,8 @@ export function LibraryScreen({
   hasAnyEntries,
   layout,
   setLayout,
+  librarySort,
+  setLibrarySort,
   onAddFinishDate,
   wide,
   width,
@@ -70,34 +77,23 @@ export function LibraryScreen({
 
   return (
     <>
-      <LibraryFilters
+      <CollectionFilters
         {...filters}
+        scope="library"
+        sort={librarySort}
+        setSort={setLibrarySort}
+        sortOptions={LIBRARY_SORTS}
         count={entries.length}
         onClear={clearFilters}
       />
-      <View style={styles.libraryTools}>
-        <View style={styles.results}>
-          <Text style={styles.countText}>
-            {entries.length} {entries.length === 1 ? "title" : "titles"}
-          </Text>
-        </View>
-        <View style={styles.viewToggle}>
-          <ToggleButton
-            label="Covers"
-            mark="grid"
-            active={layout === "covers"}
-            onPress={() => setLayout("covers")}
-          />
-          <ToggleButton
-            label="Table"
-            mark="list"
-            active={layout === "table"}
-            onPress={() => setLayout("table")}
-          />
-        </View>
-      </View>
+      <CollectionToolbar
+        noun="title"
+        count={entries.length}
+        layout={layout}
+        setLayout={setLayout}
+      />
       <FlatList
-        key={`${layout}-${columns}-${typeFilter}-${statusFilter}-${finishFilter}-${filters.librarySort}`}
+        key={`${layout}-${columns}-${typeFilter}-${statusFilter}-${finishFilter}-${librarySort}`}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         data={entries}
@@ -109,7 +105,7 @@ export function LibraryScreen({
         maxToRenderPerBatch={covers ? 4 : 12}
         windowSize={7}
         style={layoutStyles.fill}
-        contentContainerStyle={styles.libraryBody}
+        contentContainerStyle={layoutStyles.collectionBody}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
           const title = covers ? (
@@ -211,7 +207,7 @@ export function LibraryScreen({
           ) : undefined
         }
         ListEmptyComponent={
-          <View style={styles.emptyState}>
+          <View style={layoutStyles.emptyState}>
             <Text style={layoutStyles.emptyTitle}>
               {hasAnyEntries
                 ? "No titles in this view"

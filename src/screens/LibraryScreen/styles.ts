@@ -2,26 +2,6 @@ import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
-  libraryTools: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.xs,
-    gap: SPACING.sm,
-  },
-  results: { flex: 1 },
-  countText: {
-    color: palette.muted,
-    fontSize: FONT_SIZES.small,
-    fontWeight: FONT_WEIGHTS.medium,
-    fontVariant: ["tabular-nums"],
-  },
-  viewToggle: {
-    flexDirection: "row",
-    backgroundColor: palette.surface,
-    borderRadius: BORDER_RADIUS.xl,
-    borderCurve: "continuous",
-  },
   dateRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -47,12 +27,6 @@ export const useStyles = createThemedStyles((palette) => ({
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-  },
-  libraryBody: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.xs,
-    paddingBottom: 88,
-    flexGrow: 1,
   },
   cardRow: {
     justifyContent: "space-between",
@@ -81,13 +55,6 @@ export const useStyles = createThemedStyles((palette) => ({
     fontWeight: FONT_WEIGHTS.medium,
   },
   pressed: { opacity: 0.7 },
-  emptyState: {
-    flexGrow: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: SPACING.xxl,
-    paddingVertical: SPACING.section,
-  },
   secondaryButton: {
     minHeight: 44,
     marginTop: SPACING.roomy,

@@ -1,187 +1,275 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useMemo } from "react";
+import {
+  FlatList,
+  Keyboard,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Icon } from "../../components/Icon";
-import { MediaTypeFilter } from "../../components/MediaTypeFilter";
+import {
+  CollectionFilters,
+  type CollectionLayout,
+  CollectionToolbar,
+  type SearchFilters,
+} from "../../components/LibraryControls";
 import { Cover } from "../../components/MediaUI";
 import { useActionStyles } from "../../components/shared/actions.styles";
-import { useLayoutStyles } from "../../components/shared/layout.styles";
+import {
+  getWideCoverGrid,
+  useLayoutStyles,
+} from "../../components/shared/layout.styles";
 import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
-import type { CustomList, MediaEntry, MediaType } from "../../model";
+import { filterLists, LIST_SORTS, type ListSort } from "../../library";
+import type { CustomList, MediaEntry } from "../../model";
 import { usePalette } from "../../themeContext";
 import { useStyles } from "./styles";
 
-type Props = {
+type Props = SearchFilters & {
   lists: CustomList[];
   entries: MediaEntry[];
-  typeFilter: MediaType | "All";
-  setTypeFilter: (value: MediaType | "All") => void;
-  onCreatePress: () => void;
+  order: Record<string, string[]>;
+  sort: ListSort;
+  setSort: (sort: ListSort) => void;
+  layout: CollectionLayout;
+  setLayout: (layout: CollectionLayout) => void;
   onOpen: (list: CustomList) => void;
-  onDelete: (list: CustomList) => void;
   onShowActions: (list: CustomList) => void;
 };
 
 export function ListsScreen({
   lists,
   entries,
-  typeFilter,
-  setTypeFilter,
-  onCreatePress,
+  order,
+  layout,
+  setLayout,
   onOpen,
-  onDelete,
   onShowActions,
+  ...filters
 }: Props) {
-  const palette = usePalette();
   const styles = useStyles();
   const layoutStyles = useLayoutStyles();
-  const mediaStyles = useMediaStyles();
-  const actionStyles = useActionStyles();
-  const reducedMotion = useReducedMotion();
-  const visibleLists = lists.filter(
-    (list) => typeFilter === "All" || list.type === typeFilter,
+  const actions = useActionStyles();
+  const { width, fontScale = 1 } = useWindowDimensions();
+  const grid = layout === "covers";
+  const { cardWidth, columns } = getWideCoverGrid(
+    width,
+    (width < 480 ? 136 : 160) * Math.max(1, fontScale),
   );
+  const { typeFilter, search, sort } = filters;
+  const entriesById = useMemo(
+    () => new Map(entries.map((entry) => [entry.id, entry])),
+    [entries],
+  );
+  const visibleLists = useMemo(
+    () =>
+      filterLists(lists, entries, order, { type: typeFilter, search, sort }),
+    [lists, entries, order, typeFilter, search, sort],
+  );
+  const clearType = () => filters.setTypeFilter("All");
+  const hasQuery = typeFilter !== "All" || !!search.trim();
+
   return (
     <>
-      <View style={styles.listSectionHeading}>
-        <View style={styles.listSectionLabelRow}>
-          <Text style={styles.listSectionTitle}>Your lists</Text>
-          <Text
-            style={styles.listCountBadge}
-            accessibilityLiveRegion="polite"
-            accessibilityLabel={`${visibleLists.length} lists shown out of ${lists.length}`}
-          >
-            {visibleLists.length}
-          </Text>
-        </View>
-        <Pressable
-          onPress={onCreatePress}
-          style={styles.listAddButton}
-          accessibilityRole="button"
-          accessibilityLabel="Create a list"
-        >
-          <Text style={styles.listAddButtonText}>＋ New list</Text>
-        </Pressable>
-      </View>
-      <MediaTypeFilter value={typeFilter} onChange={setTypeFilter} />
-      <ScrollView
-        style={layoutStyles.fill}
-        contentContainerStyle={styles.listsBody}
+      <CollectionFilters
+        {...filters}
+        scope="lists"
+        count={visibleLists.length}
+        sortOptions={LIST_SORTS}
+        onClear={clearType}
+      />
+      <CollectionToolbar
+        noun="list"
+        count={visibleLists.length}
+        layout={layout}
+        setLayout={setLayout}
+      />
+      <FlatList
+        key={`${layout}-${grid ? columns : 1}-${typeFilter}-${sort}`}
+        data={visibleLists}
+        keyExtractor={(list) => list.id}
+        numColumns={grid ? columns : 1}
+        columnWrapperStyle={
+          grid && columns > 1 ? layoutStyles.wideGrid : undefined
+        }
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
-      >
-        {visibleLists.length ? (
-          visibleLists.map((list) => {
-            const members = entries.filter((entry) =>
-              entry.listIds.includes(list.id),
-            );
-            const previews = members.slice(0, 4);
-            const extraCount = Math.max(0, members.length - previews.length);
-            return (
-              <View key={list.id} style={styles.collectionCard}>
-                <Pressable
-                  onPress={() => onOpen(list)}
-                  onLongPress={() => onShowActions(list)}
-                  delayLongPress={200}
-                  accessibilityHint="Touch and hold for list actions"
-                  accessibilityActions={[
-                    { name: "showMenu", label: "Show list actions" },
-                  ]}
-                  onAccessibilityAction={(event) => {
-                    if (event.nativeEvent.actionName === "showMenu")
-                      onShowActions(list);
-                  }}
-                  style={({ pressed }) => [
-                    styles.collectionOpen,
-                    pressed && mediaStyles.entryPressed,
-                    pressed && !reducedMotion && mediaStyles.entryPressedMotion,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${list.name}, ${list.type} list, ${members.length} ${members.length === 1 ? "title" : "titles"}`}
-                >
-                  <View style={styles.collectionTopRow}>
-                    <View style={styles.collectionMain}>
-                      <View style={styles.collectionNameRow}>
-                        <Icon
-                          name={list.icon}
-                          size={20}
-                          color={palette.listAccents[list.accent]}
-                        />
-                        <Text style={styles.collectionName} numberOfLines={1}>
-                          {list.name}
-                        </Text>
-                      </View>
-                      {list.description ? (
-                        <Text
-                          style={styles.collectionDescription}
-                          numberOfLines={2}
-                        >
-                          {list.description}
-                        </Text>
-                      ) : null}
-                      <Text style={styles.collectionCount}>
-                        {list.type} list · {members.length}{" "}
-                        {members.length === 1 ? "title" : "titles"}
-                      </Text>
-                    </View>
-                  </View>
-                  {previews.length ? (
-                    <View style={styles.listPreviewRow}>
-                      {previews.map((entry) => (
-                        <View key={entry.id} style={styles.listPreviewCover}>
-                          <Cover
-                            uri={entry.coverUri}
-                            type={entry.type}
-                            title={entry.title}
-                          />
-                        </View>
-                      ))}
-                      {extraCount ? (
-                        <View style={styles.listMoreTile}>
-                          <Text style={styles.listMoreText}>+{extraCount}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                  ) : (
-                    <View style={styles.listEmptyHint}>
-                      <Text style={styles.listEmptyText}>
-                        Add titles from their details
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-                <Pressable
-                  onPress={() => onDelete(list)}
-                  style={[styles.listAction, styles.collectionAction]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete ${list.name}`}
-                >
-                  <Text style={styles.listActionMark}>⋮</Text>
-                </Pressable>
-              </View>
-            );
-          })
-        ) : (
-          <View style={styles.listEmptyState}>
-            <Text style={styles.listEmptyTitle}>
-              {lists.length ? "No lists in this view" : "No lists yet"}
+        style={layoutStyles.fill}
+        contentContainerStyle={layoutStyles.collectionBody}
+        windowSize={7}
+        renderItem={({ item }) => {
+          const ids = order[item.id] ?? [];
+          const previews = ids
+            .slice(0, 3)
+            .map((id) => entriesById.get(id))
+            .filter((entry) => entry !== undefined);
+          return (
+            <ListCard
+              list={item}
+              previews={previews}
+              count={ids.length}
+              cardWidth={grid ? cardWidth : undefined}
+              onOpen={onOpen}
+              onShowActions={onShowActions}
+            />
+          );
+        }}
+        ListEmptyComponent={
+          <View style={layoutStyles.emptyState}>
+            <Text style={layoutStyles.emptyTitle}>
+              {hasQuery ? "No matching lists" : "No lists yet"}
             </Text>
-            <Text style={styles.listEmptyText}>
-              {lists.length
-                ? "Choose another media type or clear the filter."
-                : "Create a list, then add titles from their details."}
+            <Text style={layoutStyles.emptyBody}>
+              {hasQuery
+                ? "Try another search or media type."
+                : "Create a list, then add titles here or from their details."}
             </Text>
-            {typeFilter !== "All" ? (
+            {hasQuery ? (
               <Pressable
-                onPress={() => setTypeFilter("All")}
-                style={actionStyles.quietAction}
                 accessibilityRole="button"
-                accessibilityLabel="Clear list filters"
+                style={[actions.quietAction, styles.clear]}
+                onPress={() => {
+                  filters.setSearch("");
+                  clearType();
+                }}
               >
-                <Text style={actionStyles.quietActionText}>Clear filters</Text>
+                <Text style={actions.quietActionText}>
+                  {search.trim() ? "Clear search and filters" : "Clear filters"}
+                </Text>
               </Pressable>
             ) : null}
           </View>
-        )}
-      </ScrollView>
+        }
+      />
     </>
+  );
+}
+
+function ListCard({
+  list,
+  count,
+  previews,
+  cardWidth,
+  onOpen,
+  onShowActions,
+}: Pick<Props, "onOpen" | "onShowActions"> & {
+  list: CustomList;
+  count: number;
+  previews: MediaEntry[];
+  cardWidth?: number;
+}) {
+  const palette = usePalette();
+  const styles = useStyles();
+  const media = useMediaStyles();
+  const reducedMotion = useReducedMotion();
+  const grid = cardWidth !== undefined;
+  const previewWidth = grid ? Math.min(cardWidth, 240) : 76;
+  const previewHeight = previewWidth * 0.84;
+  const accent = palette.listAccents[list.accent];
+  const quantity = `${count} ${count === 1 ? "title" : "titles"}`;
+  const showActions = () => {
+    Keyboard.dismiss();
+    onShowActions(list);
+  };
+
+  return (
+    <View style={grid ? [styles.card, { width: cardWidth }] : styles.row}>
+      <Pressable
+        onPress={() => onOpen(list)}
+        onLongPress={showActions}
+        delayLongPress={200}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${list.name}, ${list.type} list, ${quantity}${list.description ? `, ${list.description}` : ""}`}
+        accessibilityHint="Touch and hold for list actions"
+        accessibilityActions={[
+          { name: "showMenu", label: "Show list actions" },
+        ]}
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === "showMenu") showActions();
+        }}
+        style={({ pressed }) => [
+          grid ? styles.openGrid : styles.openRow,
+          pressed && media.entryPressed,
+          pressed && !reducedMotion && media.entryPressedMotion,
+        ]}
+      >
+        <View
+          style={[
+            styles.preview,
+            { width: previewWidth, height: previewHeight },
+          ]}
+        >
+          {previews.length ? (
+            <>
+              {previews.map((entry, index) => (
+                <View
+                  key={entry.id}
+                  style={[
+                    styles.poster,
+                    index === 0 ? styles.front : styles.back,
+                    previews.length === 2 &&
+                      (index === 0 ? styles.pairFront : styles.pairBack),
+                    previews.length === 3 && index === 1 && styles.left,
+                    previews.length === 3 && index === 2 && styles.right,
+                  ]}
+                >
+                  <Cover
+                    uri={entry.coverUri}
+                    type={entry.type}
+                    title={entry.title}
+                    thumbnail={!grid || index > 0}
+                  />
+                </View>
+              ))}
+              <View
+                style={[
+                  styles.iconBadge,
+                  previews.length === 1 && styles.singleBadge,
+                  !grid && styles.smallBadge,
+                ]}
+              >
+                <Icon name={list.icon} size={grid ? 18 : 14} color={accent} />
+              </View>
+            </>
+          ) : (
+            <View
+              style={[styles.emptyCover, { backgroundColor: `${accent}18` }]}
+            >
+              <Icon name={list.icon} size={grid ? 32 : 20} color={accent} />
+            </View>
+          )}
+        </View>
+        <View style={grid ? styles.caption : styles.rowCaption}>
+          <View style={grid && styles.cardHeading}>
+            <Text style={styles.name} numberOfLines={2}>
+              {list.name}
+            </Text>
+            <Text style={styles.metadata}>
+              {list.type} · {quantity}
+            </Text>
+          </View>
+          {list.description ? (
+            <Text style={styles.description} numberOfLines={grid ? 2 : 1}>
+              {list.description}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Actions for ${list.name}`}
+        onPress={showActions}
+        style={({ pressed }) => [
+          styles.menu,
+          grid && { top: previewHeight },
+          pressed && media.entryPressed,
+        ]}
+      >
+        <Icon name="ellipsis" size={21} color={palette.muted} />
+      </Pressable>
+    </View>
   );
 }

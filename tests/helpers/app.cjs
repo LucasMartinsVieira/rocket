@@ -10,6 +10,11 @@ exports.mountApp = async function mountApp({
     load: async () => ({ dates: "Ask me", period: "Quarter" }),
   },
   entryRepository = { list: async () => entries },
+  listRepository = { list: async () => [] },
+  listPreferences = {
+    loadSort: async () => "Name A–Z",
+    saveSort: async () => {},
+  },
   libraryPreferences = {
     loadSort: async () => "Recently updated",
     saveSort: async () => {},
@@ -31,7 +36,10 @@ exports.mountApp = async function mountApp({
       },
       "./src/library": load("library.ts"),
       "./src/repositories/activityPreferences": { activityPreferences },
-      "./src/repositories/libraryPreferences": { libraryPreferences },
+      "./src/repositories/libraryPreferences": {
+        libraryPreferences,
+        listPreferences,
+      },
       "./src/repositories/activityRepository": {
         activityRepository,
       },
@@ -65,11 +73,13 @@ exports.mountApp = async function mountApp({
         journalRepository: { listForEntry: async () => [] },
       },
       "./src/repositories/listRepository": {
-        listRepository: { list: async () => [] },
+        listRepository,
       },
       "./src/screens/BackupRestoreScreen": {},
       "./src/screens/CalendarScreen": { CalendarScreen: "CalendarScreen" },
-      "./src/screens/CreateListScreen": {},
+      "./src/screens/CreateListScreen": {
+        CreateListScreen: "CreateListScreen",
+      },
       "./src/screens/CreditsScreen": {},
       "./src/screens/DiscoveryScreen": {
         CatalogDetailsPreview: "CatalogDetailsPreview",
@@ -81,7 +91,7 @@ exports.mountApp = async function mountApp({
       },
       "./src/screens/LibraryScreen": { LibraryScreen: "LibraryScreen" },
       "./src/screens/ListsScreen": { ListsScreen: "ListsScreen" },
-      "./src/screens/ListViewScreen": {},
+      "./src/screens/ListViewScreen": { ListViewScreen: "ListViewScreen" },
       "./src/screens/ProviderIntegrationsScreen": {},
       "./src/screens/SettingsScreen": { SettingsScreen: "SettingsScreen" },
       "./src/screens/NotificationsScreen": {
