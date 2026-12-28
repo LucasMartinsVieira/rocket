@@ -321,6 +321,13 @@ test("outside tap dismisses during duplication and late completion cannot close 
 
 function mountReorder(props, reducedMotion = false) {
   let frame;
+  const offsets = [];
+  const pendingRN = [];
+  const pendingUI = [];
+  let pauseUI = false;
+  let listRef;
+  const sharedValues = [];
+  let sharedIndex = 0;
   const nativeGesture = () => ({});
   const pan = () => {
     const gesture = {
@@ -334,17 +341,13 @@ function mountReorder(props, reducedMotion = false) {
         return gesture;
       },
       blocksExternalGesture: () => gesture,
-      runOnJS: () => gesture,
+      runOnJS: () => assert.fail("Drag must stay on the UI thread"),
       onStart: (start) => {
         gesture.start = start;
         return gesture;
       },
       onUpdate: (update) => {
         gesture.update = update;
-        return gesture;
-      },
-      onEnd: (end) => {
-        gesture.end = end;
         return gesture;
       },
       onFinalize: (finalize) => {
@@ -370,15 +373,37 @@ function mountReorder(props, reducedMotion = false) {
       },
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
-      ...(reducedMotion && {
-        "react-native-reanimated": {
-          __esModule: true,
-          default: { View: "AnimatedView" },
-          useSharedValue: (value) => ({ value }),
-          useAnimatedStyle: (fn) => fn(),
-          useReducedMotion: () => true,
+      "react-native-reanimated": {
+        __esModule: true,
+        default: { View: "AnimatedView", Text: "Text", FlatList: "FlatList" },
+        useSharedValue: (value) => (sharedValues[sharedIndex++] ??= { value }),
+        useAnimatedRef: () => (listRef ??= {}),
+        useAnimatedScrollHandler: (handler) => (listRef.onScroll = handler),
+        useAnimatedStyle: (fn) => {
+          const style = fn();
+          for (const key of Object.keys(style)) {
+            Object.defineProperty(style, key, { get: () => fn()[key] });
+          }
+          return style;
         },
-      }),
+        useDerivedValue: (fn) => ({
+          get value() {
+            return fn();
+          },
+        }),
+        scrollTo: (ref, _x, y) => {
+          offsets.push(y);
+          ref.onScroll({ contentOffset: { y } });
+        },
+        useReducedMotion: () => reducedMotion,
+      },
+      "react-native-worklets": {
+        scheduleOnRN: (fn, ...args) => pendingRN.push(() => fn(...args)),
+        scheduleOnUI: (fn) => {
+          if (pauseUI) pendingUI.push(fn);
+          else fn();
+        },
+      },
     },
     {},
     {
@@ -393,6 +418,22 @@ function mountReorder(props, reducedMotion = false) {
   );
   return {
     ...editor,
+    render: (props) => {
+      sharedIndex = 0;
+      return editor.render(props);
+    },
+    pendingRN,
+    flushRN: () => {
+      for (const call of pendingRN.splice(0)) call();
+    },
+    pauseUI: () => {
+      pauseUI = true;
+    },
+    resumeUI: () => {
+      pauseUI = false;
+      for (const call of pendingUI.splice(0)) call();
+    },
+    offsets,
     tick: (time) => {
       const callback = frame;
       frame = null;
@@ -410,14 +451,29 @@ const panFor = (modal) =>
   ).props.gesture;
 const order = (modal) =>
   Array.from(reorderFeed(modal).data, (item) => item.title);
-const row = (modal, title) => {
+const expand = (node) => {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node?.props) return node;
+  if (typeof node.type === "function") return expand(node.type(node.props));
+  return {
+    ...node,
+    props: { ...node.props, children: expand(node.props.children) },
+  };
+};
+const rawRow = (modal, title) => {
   const { data, renderItem } = reorderFeed(modal);
   const index = data.findIndex((item) => item.title === title);
-  return byLabel(
-    [modal, renderItem({ item: data[index], index })],
-    `Reorder ${title}`,
-  );
+  return byLabel(renderItem({ item: data[index], index }), `Reorder ${title}`);
 };
+const row = (modal, title) => expand(rawRow(modal, title));
+const lifted = (modal) =>
+  nodes(modal).find(
+    (n) => n.props.importantForAccessibility === "no-hide-descendants",
+  );
+const rowMotion = (modal, title) =>
+  nodes(row(modal, title))
+    .flatMap((n) => (Array.isArray(n.props.style) ? n.props.style : []))
+    .find((style) => style?.transform);
 
 function longList(reducedMotion = false) {
   const entries = Array.from({ length: 100 }, (_, i) => ({
@@ -440,44 +496,72 @@ function longList(reducedMotion = false) {
   const feed = reorderFeed(modal);
   const { length } = feed.getItemLayout(entries, 0);
   viewport.props.onLayout({ nativeEvent: { layout: { height: length * 4 } } });
-  const offsets = [];
-  const jumps = [];
-  feed.ref.current = {
-    scrollToOffset: ({ offset }) => offsets.push(offset),
-    scrollToIndex: ({ index }) => jumps.push(index),
-  };
-  return { editor, saves, offsets, jumps, length };
+  return { editor, saves, length };
 }
 
 test("dragging at either edge scrolls a long list, updates the preview and stops on drop or interruption", async (t) => {
-  const { editor, offsets, saves, length } = longList();
+  const { editor, saves, length } = longList();
+  const { offsets, pendingRN } = editor;
   t.after(() => editor.unmount());
+  row(editor.render(), "Book 3").props.onAccessibilityAction({
+    nativeEvent: { actionName: "decrement" },
+  });
   const modal = editor.render();
+  const save = (modal) => byLabel(modal, "Save list order").props;
+  const undo = (modal) => byLabel(modal, "Undo last move").props;
+  assert.equal(save(modal).disabled, false);
+  assert.equal(undo(modal).disabled, false);
+  const assertActionsBlocked = async () => {
+    await save(modal).onPress();
+    undo(modal).onPress();
+    assert.deepEqual(saves, []);
+    assert.equal(reorderFeed(editor.render()).data, reorderFeed(modal).data);
+  };
   const gesture = panFor(modal);
   const bottom = 4 * length - 1;
+  const data = reorderFeed(modal).data;
   gesture.start({ y: length / 2 });
+  assert.equal(pendingRN.length, 1);
+  await assertActionsBlocked();
+  editor.flushRN();
+  const active = editor.render();
+  assert.equal(save(active).disabled, true);
+  assert.equal(undo(active).disabled, true);
   gesture.update({ y: bottom });
   for (let i = 1; i <= 60; i++) editor.tick(i * 16);
   assert.ok(offsets.at(-1) > 4 * length);
-  const first = order(editor.render()).indexOf("Book 1");
-  assert.ok(first > 6);
-  assert.equal(
-    byLabel(editor.render(), "Save list order").props.disabled,
-    true,
-  );
-  gesture.end({ y: bottom }, true);
-  gesture.finalize();
+  assert.equal(pendingRN.length, 0);
+  assert.equal(reorderFeed(editor.render()).data, data);
+  gesture.finalize({ y: bottom }, true);
   assert.equal(editor.hasFrame(), false);
-  const after = order(editor.render());
-  assert.equal(after[first], "Book 1");
+  assert.equal(pendingRN.length, 1);
+  await assertActionsBlocked();
+  editor.pauseUI();
+  editor.flushRN();
+  const committed = editor.render();
+  assert.equal(lifted(committed), undefined);
+  assert.notEqual(
+    rawRow(committed, "Book 1").props.children[1].key,
+    rawRow(active, "Book 1").props.children[1].key,
+  );
+  assert.equal(rowMotion(committed, "Book 1").opacity, 1);
+  assert.equal(rowMotion(committed, "Book 1").transform[0].translateY, 0);
+  await save(committed).onPress();
+  undo(committed).onPress();
+  assert.deepEqual(saves, []);
+  assert.equal(reorderFeed(editor.render()).data, reorderFeed(committed).data);
+  editor.resumeUI();
+  const after = order(committed);
+  const first = after.indexOf("Book 1");
+  assert.ok(first > 6);
   const up = panFor(editor.render());
   up.start({ y: length / 2 });
   up.update({ y: 0 });
   for (let i = 1; i <= 85; i++) editor.tick(i * 16);
   assert.equal(offsets.at(-1), 0);
   assert.equal(editor.hasFrame(), false);
-  up.end({ y: 0 }, false);
-  up.finalize();
+  up.finalize({ y: 0 }, false);
+  editor.flushRN();
   assert.deepEqual(order(editor.render()), after);
   await byLabel(editor.render(), "Save list order").props.onPress();
   assert.equal(saves[0].length, 100);
@@ -485,8 +569,59 @@ test("dragging at either edge scrolls a long list, updates the preview and stops
   assert.equal(saves[0][first], "e1");
 });
 
+test("a cancelled or unchanged drag hides its preview immediately and cannot clear the next drag", (t) => {
+  const { editor, length } = longList();
+  t.after(() => editor.unmount());
+  for (const success of [false, true]) {
+    const gesture = panFor(editor.render());
+    const start = length * 0.5;
+    gesture.start({ y: start });
+    editor.flushRN();
+    const preview = editor.render();
+    const overlayStyle = lifted(preview).props.style.at(-1);
+    gesture.update({ y: start + length });
+    assert.equal(overlayStyle.opacity, 1);
+    assert.equal(rowMotion(preview, "Book 1").opacity, 0);
+    assert.equal(rowMotion(preview, "Book 2").transform[0].translateY, -length);
+    gesture.finalize({ y: start }, success);
+    assert.equal(overlayStyle.opacity, 0);
+    assert.equal(rowMotion(preview, "Book 1").opacity, 1);
+    assert.equal(rowMotion(preview, "Book 2").transform[0].translateY, 0);
+    assert.equal(editor.pendingRN.length, 1);
+
+    // Another pickup can't get ahead of the React commit or its UI acknowledgement.
+    const attempt = panFor(editor.render());
+    attempt.start({ y: start + length });
+    attempt.finalize({ y: start + length * 2 }, true);
+    assert.equal(editor.pendingRN.length, 1);
+    editor.pauseUI();
+    editor.flushRN();
+    const settled = editor.render();
+    assert.equal(lifted(settled), undefined);
+    assert.deepEqual(order(settled).slice(0, 3), [
+      "Book 1",
+      "Book 2",
+      "Book 3",
+    ]);
+    attempt.start({ y: start + length });
+    assert.equal(editor.pendingRN.length, 0);
+    attempt.finalize({ y: start + length * 2 }, true);
+    editor.resumeUI();
+  }
+
+  const next = panFor(editor.render());
+  next.start({ y: length * 1.5 });
+  editor.flushRN();
+  assert.ok(lifted(editor.render()));
+  next.finalize({ y: length * 0.5 }, true);
+  editor.flushRN();
+  const settled = editor.render();
+  assert.deepEqual(order(settled).slice(0, 3), ["Book 2", "Book 1", "Book 3"]);
+  assert.equal(row(settled, "Book 2").props.disabled, false);
+});
+
 test("tap to move validates positions, reveals the destination and supports repeated Undo", (t) => {
-  const { editor, jumps, saves } = longList(true);
+  const { editor, length, saves } = longList(true);
   t.after(() => editor.unmount());
   const modal = () => editor.render();
   const choose = (title) => row(modal(), title).props.onPress();
@@ -510,7 +645,7 @@ test("tap to move validates positions, reveals the destination and supports repe
   action("Move").onPress();
   assert.equal(sheet(), undefined);
   assert.equal(order(modal())[79], "Book 2");
-  assert.equal(jumps.at(-1), 79);
+  assert.equal(editor.offsets.at(-1), 77.5 * length);
   choose("Book 2");
   action("Move to bottom").onPress();
   assert.equal(order(modal()).at(-1), "Book 2");
@@ -676,22 +811,19 @@ test("list details retain title actions and save a separate, unfiltered reorder 
   const gesture = panFor(modal);
   assert.equal(gesture.delay, 250);
   gesture.start({ y: 115 });
+  editor.flushRN();
   gesture.update({ y: 38 });
   modal = reorderModal(ui.render());
-  assert.deepEqual(order(modal), ["Second", "My title"]);
-  assert.equal(row(modal, "My title").props.accessibilityValue.now, 2);
-  assert.equal(row(modal, "Second").props.accessibilityValue.now, 1);
+  assert.deepEqual(order(modal), ["My title", "Second"]);
+  assert.equal(rowMotion(modal, "My title").transform[0].translateY, 78);
   assert.equal(byLabel(modal, "Save list order").props.disabled, true);
-  assert.equal(
-    row(modal, "Second").props.style({ pressed: false }).includes("highlight"),
-    true,
-  );
+  assert.match(text(expand(modal)), /Second.*2026/);
   gesture.update({ y: 95 });
   modal = reorderModal(ui.render());
-  assert.equal(row(modal, "My title").props.accessibilityValue.now, 1);
+  assert.equal(rowMotion(modal, "My title").transform[0].translateY, 0);
   gesture.update({ y: 35 });
-  gesture.end({ y: 35 }, false);
-  gesture.finalize();
+  gesture.finalize({ y: 35 }, false);
+  editor.flushRN();
   modal = reorderModal(ui.render());
   assert.deepEqual(order(modal), ["My title", "Second"]);
   assert.equal(editor.hasFrame(), false);
@@ -711,8 +843,8 @@ test("list details retain title actions and save a separate, unfiltered reorder 
   modal = reorderModal(ui.render());
   const drop = panFor(modal);
   drop.start({ y: 115 });
-  drop.end({ y: 35 }, true);
-  drop.finalize();
+  drop.finalize({ y: 35 }, true);
+  editor.flushRN();
   byLabel(reorderModal(ui.render()), "Save list order").props.onPress();
   await settle();
   modal = reorderModal(ui.render());

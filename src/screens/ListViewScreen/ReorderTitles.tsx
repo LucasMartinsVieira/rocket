@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  type FlatList,
   Keyboard,
   Modal,
   Pressable,
@@ -15,11 +24,17 @@ import {
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
 import Animated, {
+  type SharedValue,
+  scrollTo,
+  useAnimatedRef,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { Action, ActivitySheet } from "../../components/ActivityControls";
 import { Icon } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
@@ -30,9 +45,13 @@ import { usePalette } from "../../themeContext";
 import { useReorderStyles } from "./reorder.styles";
 
 type Move = { from: number; to: number };
-type Drag = Move & { grabOffset: number; y: number };
+type DragPreview = Move & { id: number; visible: boolean };
+type DragPhase =
+  | { kind: "picked"; id: number; index: number }
+  | { kind: "finished"; id: number };
 
 function clamp(value: number, min: number, max: number) {
+  "worklet";
   return Math.max(min, Math.min(max, value));
 }
 
@@ -52,67 +71,98 @@ function useReorderDrag(
   disabled: boolean,
   onDrop: (move: Move) => void,
 ) {
-  const listRef = useRef<FlatList<MediaEntry>>(null);
-  const viewport = useRef({ height: 0, offset: 0 });
-  const active = useRef<Drag | null>(null);
-  const frame = useRef<number | null>(null);
-  const [preview, setPreview] = useState<Move | null>(null);
+  const listRef = useAnimatedRef<FlatList<MediaEntry>>();
+  const viewportHeight = useSharedValue(0);
+  const offset = useSharedValue(0);
+  const finger = useSharedValue<{ y: number; grabOffset: number } | null>(null);
+  const frame = useSharedValue<number | null>(null);
+  const nextId = useSharedValue(0);
+  const range = useSharedValue<DragPreview | null>(null);
+  const [phase, setPhase] = useState<DragPhase | null>(null);
   const top = useSharedValue(0);
   const liftedStyle = useAnimatedStyle(() => ({
+    opacity: range.value?.visible ? 1 : 0,
     transform: [{ translateY: top.value }],
   }));
   const scroll = useMemo(() => Gesture.Native(), []);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    if (!finger.value) offset.value = event.contentOffset.y;
+  });
   const stop = useCallback(() => {
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = null;
-    active.current = null;
-  }, []);
-  useEffect(() => stop, [stop]);
+    "worklet";
+    if (frame.value !== null) cancelAnimationFrame(frame.value);
+    frame.value = null;
+    finger.value = null;
+  }, [frame, finger]);
+  useEffect(() => () => scheduleOnUI(stop), [stop]);
+  const finish = useCallback(
+    (id: number, move: Move | null) => {
+      if (move) onDrop(move);
+      setPhase({ kind: "finished", id });
+    },
+    [onDrop],
+  );
+  useLayoutEffect(() => {
+    if (!phase) return;
+    scheduleOnUI(() => {
+      "worklet";
+      const drag = range.value;
+      if (drag?.id !== phase.id) return;
+      // The overlay is mounted before hiding the source. Release the lock
+      // only after React has removed this drag's overlay and committed its order.
+      if (phase.kind === "finished") range.value = null;
+      else if (finger.value) range.value = { ...drag, visible: true };
+    });
+  }, [finger, phase, range]);
 
   const pan = useMemo(() => {
-    function project(drag: Drag, y: number) {
-      drag.y = y;
-      const { offset, height: visible } = viewport.current;
-      const target = y - drag.grabOffset;
+    function project(y: number, grabOffset: number, drag: DragPreview) {
+      "worklet";
+      const { from, to } = drag;
+      const visible = viewportHeight.value;
+      const scrollY = offset.value;
+      const target = y - grabOffset;
       // A partially visible row can start above or below the viewport.
       // Do not move it to a new slot just because it was picked up.
-      const start = drag.from * height - offset;
+      const start = from * height - scrollY;
       const local =
         visible >= height
           ? clamp(target, Math.min(0, start), Math.max(visible - height, start))
           : target;
-      const rowTop = clamp(offset + local, 0, (count - 1) * height);
-      top.value = rowTop - offset;
-      const to = Math.round(rowTop / height);
-      if (to !== drag.to) {
-        drag.to = to;
-        setPreview({ from: drag.from, to });
-      }
+      const rowTop = clamp(scrollY + local, 0, (count - 1) * height);
+      top.value = rowTop - scrollY;
+      const destination = Math.round(rowTop / height);
+      if (destination !== to) range.value = { ...drag, to: destination };
     }
 
     // Ramp the speed up near either edge. Recompute the drop position even
     // while the finger is stationary and only the list is moving.
-    let lastTime = 0;
-    function scrollEdge(time: number) {
-      frame.current = null;
-      const drag = active.current;
-      const view = viewport.current;
-      if (!drag || !view.height) return;
-      const edge = Math.min(64, view.height / 4);
+    function scrollEdge(elapsed: number) {
+      "worklet";
+      const point = finger.value;
+      const move = range.value;
+      const visible = viewportHeight.value;
+      if (!point || !move || !visible) return false;
+      const edge = Math.min(64, visible / 4);
       const distance =
-        drag.y < edge
-          ? drag.y - edge
-          : Math.max(0, drag.y - view.height + edge);
+        point.y < edge ? point.y - edge : Math.max(0, point.y - visible + edge);
       const speed = clamp(distance / edge, -1, 1);
-      const elapsed = lastTime ? Math.min(32, time - lastTime) : 16;
-      lastTime = time;
-      const max = count * height - view.height;
-      const offset = clamp(view.offset + elapsed * speed * 0.6, 0, max);
-      if (offset === view.offset) return;
-      view.offset = offset;
-      listRef.current?.scrollToOffset({ offset, animated: false });
-      project(drag, drag.y);
-      frame.current = requestAnimationFrame(scrollEdge);
+      const max = count * height - visible;
+      const next = clamp(offset.value + elapsed * speed * 0.6, 0, max);
+      if (next === offset.value) return false;
+      offset.value = next;
+      scrollTo(listRef, 0, next, false);
+      project(point.y, point.grabOffset, move);
+      return true;
+    }
+
+    function tick(time: number, previous?: number) {
+      "worklet";
+      const elapsed =
+        previous === undefined ? 16 : Math.min(32, time - previous);
+      frame.value = scrollEdge(elapsed)
+        ? requestAnimationFrame((next) => tick(next, time))
+        : null;
     }
 
     return Gesture.Pan()
@@ -120,61 +170,201 @@ function useReorderDrag(
       .maxPointers(1)
       .activateAfterLongPress(250)
       .blocksExternalGesture(scroll)
-      .runOnJS(true)
       .onStart(({ y }) => {
-        const point = viewport.current.offset + y;
+        "worklet";
+        if (range.value) return;
+        const point = offset.value + y;
         const from = Math.floor(point / height);
         if (from < 0 || from >= count) return;
-        active.current = {
-          from,
-          to: from,
-          grabOffset: point - from * height,
-          y,
-        };
-        top.value = from * height - viewport.current.offset;
-        setPreview({ from, to: from });
+        const id = nextId.value + 1;
+        nextId.value = id;
+        finger.value = { grabOffset: point - from * height, y };
+        top.value = from * height - offset.value;
+        range.value = { id, from, to: from, visible: false };
+        scheduleOnRN(setPhase, { kind: "picked", id, index: from });
       })
       .onUpdate(({ y }) => {
-        if (!active.current) return;
-        project(active.current, y);
-        if (frame.current === null) {
-          lastTime = 0;
-          frame.current = requestAnimationFrame(scrollEdge);
-        }
+        "worklet";
+        const point = finger.value;
+        const move = range.value;
+        if (!point || !move) return;
+        finger.value = { ...point, y };
+        project(y, point.grabOffset, move);
+        if (frame.value === null) frame.value = requestAnimationFrame(tick);
       })
-      .onEnd(({ y }, success) => {
-        const drag = active.current;
-        if (!drag || !success) return;
-        project(drag, y);
-        if (drag.from !== drag.to) onDrop({ from: drag.from, to: drag.to });
-      })
-      .onFinalize(() => {
+      .onFinalize(({ y }, success) => {
+        "worklet";
+        const point = finger.value;
+        const current = range.value;
+        if (!point || !current) return;
+        if (success) project(y, point.grabOffset, current);
+        const drop = range.value;
         stop();
-        setPreview(null);
+        if (success && drop && drop.from !== drop.to) {
+          // Keep the preview in place until React commits the reordered rows.
+          top.value = drop.to * height - offset.value;
+          scheduleOnRN(finish, drop.id, { from: drop.from, to: drop.to });
+        } else {
+          // Restore the rows and hide the lifted copy in the same UI update.
+          range.value = { ...current, visible: false };
+          scheduleOnRN(finish, current.id, null);
+        }
       });
-  }, [count, disabled, height, onDrop, scroll, stop, top]);
+  }, [
+    count,
+    disabled,
+    height,
+    finish,
+    scroll,
+    stop,
+    top,
+    viewportHeight,
+    offset,
+    nextId,
+    range,
+    finger,
+    frame,
+    listRef,
+  ]);
 
-  const reveal = (index: number) => {
-    const { offset, height: visible } = viewport.current;
-    if (index * height < offset || (index + 1) * height > offset + visible) {
-      listRef.current?.scrollToIndex({
-        index,
-        viewPosition: 0.5,
-        animated: false,
+  const reveal = useCallback(
+    (index: number) => {
+      scheduleOnUI(() => {
+        "worklet";
+        const visible = viewportHeight.value;
+        const start = index * height;
+        if (start < offset.value || start + height > offset.value + visible) {
+          const center = start + (height - visible) / 2;
+          scrollTo(
+            listRef,
+            0,
+            clamp(center, 0, count * height - visible),
+            false,
+          );
+        }
       });
-    }
-  };
+    },
+    [count, height, listRef, offset, viewportHeight],
+  );
   return {
     listRef,
-    viewport,
-    active,
-    preview,
+    viewportHeight,
+    picked: phase?.kind === "picked" ? phase.index : null,
+    range,
+    onScroll,
     pan,
     scroll,
     liftedStyle,
     reveal,
   };
 }
+
+function ReorderRowPosition({
+  index,
+  height,
+  dragging,
+  range,
+  children,
+}: {
+  index: number;
+  height: number;
+  dragging: boolean;
+  range: SharedValue<DragPreview | null>;
+  children: ReactNode;
+}) {
+  const styles = useReorderStyles();
+  // Only rows whose visual slot changes need to update native styles.
+  const shift = useDerivedValue(() => {
+    const move = dragging ? range.value : null;
+    if (!move?.visible) return 0;
+    if (move.from === index) return null;
+    if (move.from < index && index <= move.to) return -height;
+    if (move.to <= index && index < move.from) return height;
+    return 0;
+  });
+  const motion = useAnimatedStyle(() => ({
+    opacity: shift.value === null ? 0 : 1,
+    transform: [{ translateY: shift.value ?? 0 }],
+  }));
+  return (
+    <Animated.View style={[styles.content, motion]}>{children}</Animated.View>
+  );
+}
+
+function Rank({
+  index,
+  width,
+  dragging,
+  range,
+  highlighted,
+}: {
+  index: number;
+  width: number;
+  dragging: boolean;
+  range: SharedValue<DragPreview | null>;
+  highlighted: boolean;
+}) {
+  const styles = useReorderStyles();
+  const palette = usePalette();
+  const { accentSurface, surface, onAccent, violetText } = palette;
+  const selected = useDerivedValue(() => {
+    const move = dragging ? range.value : null;
+    return move?.visible ? move.to === index : highlighted;
+  });
+  const rank = useAnimatedStyle(() => ({
+    backgroundColor: selected.value ? accentSurface : surface,
+  }));
+  const label = useAnimatedStyle(() => ({
+    color: selected.value ? onAccent : violetText,
+  }));
+  return (
+    <Animated.View style={[styles.rank, { width }, rank]}>
+      <Animated.Text style={[styles.number, label]}>{index + 1}</Animated.Text>
+    </Animated.View>
+  );
+}
+
+function titleMetadata(item: MediaEntry) {
+  return (
+    [item.releaseYear, item.creator].filter(Boolean).join(" · ") || item.type
+  );
+}
+
+const RowContent = memo(function RowContent({
+  item,
+  lifted = false,
+}: {
+  item: MediaEntry;
+  lifted?: boolean;
+}) {
+  const styles = useReorderStyles();
+  const palette = usePalette();
+  return (
+    <>
+      <View style={styles.cover}>
+        <Cover
+          uri={item.coverUri}
+          title={item.title}
+          type={item.type}
+          thumbnail
+        />
+      </View>
+      <View style={styles.details}>
+        <Text style={styles.title} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={styles.metadata} numberOfLines={1}>
+          {titleMetadata(item)}
+        </Text>
+      </View>
+      <Icon
+        name="grip"
+        size={21}
+        color={lifted ? palette.violetText : palette.quiet}
+      />
+    </>
+  );
+});
 
 export function ReorderTitles({
   list,
@@ -213,6 +403,10 @@ export function ReorderTitles({
     input: string;
   } | null>(null);
   const count = items.length;
+  const rankWidth = Math.max(
+    30,
+    Math.ceil(String(count).length * 9 * fontScale) + 8,
+  );
   const move = useCallback(
     ({ from, to }: Move) => {
       if (writing.current || from === to || to < 0 || to >= count) return;
@@ -226,14 +420,13 @@ export function ReorderTitles({
     [count],
   );
   const drag = useReorderDrag(count, height, saving || !!position, move);
-  const { preview } = drag;
-  const rows = preview ? moved(items, preview) : items;
+  const dragging = drag.picked !== null;
   const changed = items.some((item, i) => item.id !== entries[i]?.id);
-  const locked = saving || !!preview || !!position;
+  const locked = saving || dragging || !!position;
   const canSave = changed && !locked;
   const canUndo = history.length > 0 && !locked;
   const undo = () => {
-    if (!canUndo || writing.current || drag.active.current) return;
+    if (!canUndo || writing.current || drag.range.value) return;
     const last = history[history.length - 1];
     setDraft({
       items: moved(items, { from: last.to, to: last.from }),
@@ -247,7 +440,7 @@ export function ReorderTitles({
     if (!writing.current) onClose();
   };
   const save = async () => {
-    if (!canSave || writing.current || drag.active.current) return;
+    if (!canSave || writing.current || drag.range.value) return;
     writing.current = true;
     setSaving(true);
     setError("");
@@ -284,12 +477,9 @@ export function ReorderTitles({
     drag.reveal(to);
   };
 
-  const row = (item: MediaEntry, index: number, lifted = false) => {
-    const activeRank = lifted || (!preview && index === lastMoved);
-    const metadata =
-      [item.releaseYear, item.creator].filter(Boolean).join(" · ") || item.type;
+  const row = (item: MediaEntry, index: number) => {
     const choose = () => {
-      if (!locked && !drag.active.current && !writing.current) {
+      if (!locked && !writing.current && !drag.range.value) {
         setPosition({ index, input: String(index + 1) });
       }
     };
@@ -302,7 +492,7 @@ export function ReorderTitles({
           min: 1,
           now: index + 1,
           max: count,
-          text: `Position ${index + 1} of ${count}, ${metadata}`,
+          text: `Position ${index + 1} of ${count}, ${titleMetadata(item)}`,
         }}
         accessibilityState={{ disabled: locked }}
         accessibilityActions={
@@ -317,7 +507,7 @@ export function ReorderTitles({
               ]
         }
         onAccessibilityAction={({ nativeEvent: { actionName } }) => {
-          if (locked) return;
+          if (locked || drag.range.value) return;
           if (actionName === "activate") choose();
           if (actionName !== "decrement" && actionName !== "increment") return;
           const to = index + (actionName === "decrement" ? -1 : 1);
@@ -330,35 +520,27 @@ export function ReorderTitles({
         style={({ pressed }) => [
           styles.row,
           { height },
-          (lifted || pressed) && styles.highlight,
+          pressed && styles.highlight,
         ]}
       >
-        <View style={[styles.rank, activeRank && styles.activeRank]}>
-          <Text style={[styles.number, activeRank && styles.activeNumber]}>
-            {index + 1}
-          </Text>
-        </View>
-        <View style={styles.cover}>
-          <Cover
-            uri={item.coverUri}
-            title={item.title}
-            type={item.type}
-            thumbnail
-          />
-        </View>
-        <View style={styles.details}>
-          <Text style={styles.title} numberOfLines={2}>
-            {item.title}
-          </Text>
-          <Text style={styles.metadata} numberOfLines={1}>
-            {metadata}
-          </Text>
-        </View>
-        <Icon
-          name="grip"
-          size={21}
-          color={lifted ? palette.violetText : palette.quiet}
+        {/* A view in a new slot must not inherit its old native preview style. */}
+        <Rank
+          key={`rank-${index}`}
+          index={index}
+          width={rankWidth}
+          dragging={dragging}
+          range={drag.range}
+          highlighted={index === lastMoved}
         />
+        <ReorderRowPosition
+          key={`content-${index}`}
+          index={index}
+          height={height}
+          dragging={dragging}
+          range={drag.range}
+        >
+          <RowContent item={item} />
+        </ReorderRowPosition>
       </Pressable>
     );
   };
@@ -464,19 +646,20 @@ export function ReorderTitles({
                 {error}
               </Text>
             ) : null}
+            <View style={styles.divider} />
             <GestureDetector gesture={drag.pan}>
               <View
                 style={styles.viewport}
                 collapsable={false}
                 onLayout={({ nativeEvent }) => {
-                  drag.viewport.current.height = nativeEvent.layout.height;
+                  drag.viewportHeight.value = nativeEvent.layout.height;
                 }}
               >
                 <GestureDetector gesture={drag.scroll}>
-                  <FlatList
+                  <Animated.FlatList
                     ref={drag.listRef}
                     windowSize={7}
-                    data={rows}
+                    data={items}
                     keyExtractor={(item) => item.id}
                     getItemLayout={(_, index) => ({
                       length: height,
@@ -484,27 +667,28 @@ export function ReorderTitles({
                       index,
                     })}
                     bounces={false}
+                    removeClippedSubviews={false}
                     scrollEventThrottle={16}
-                    onScroll={({ nativeEvent }) => {
-                      if (!drag.active.current)
-                        drag.viewport.current.offset =
-                          nativeEvent.contentOffset.y;
-                    }}
-                    renderItem={({ item, index }) =>
-                      index === preview?.to ? (
-                        <View style={[styles.slot, { height }]} />
-                      ) : (
-                        row(item, index)
-                      )
-                    }
+                    onScroll={drag.onScroll}
+                    renderItem={({ item, index }) => row(item, index)}
                   />
                 </GestureDetector>
-                {preview ? (
+                {drag.picked !== null ? (
                   <Animated.View
                     pointerEvents="none"
-                    style={[styles.lifted, drag.liftedStyle]}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={[
+                      styles.lifted,
+                      { height, marginLeft: rankWidth },
+                      drag.liftedStyle,
+                    ]}
                   >
-                    {row(items[preview.from], preview.to, true)}
+                    <View
+                      style={[styles.content, styles.highlight, { height }]}
+                    >
+                      <RowContent item={items[drag.picked]} lifted />
+                    </View>
                   </Animated.View>
                 ) : null}
               </View>

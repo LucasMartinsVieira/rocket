@@ -74,12 +74,8 @@ export const useReorderStyles = createThemedStyles((palette) => ({
     color: palette.error,
     fontSize: FONT_SIZES.small,
   },
-  viewport: {
-    flex: 1,
-    overflow: "hidden",
-    borderTopWidth: 1,
-    borderTopColor: palette.line,
-  },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: palette.line },
+  viewport: { flex: 1, overflow: "hidden" },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -96,7 +92,6 @@ export const useReorderStyles = createThemedStyles((palette) => ({
     backgroundColor: palette.surface,
   },
   rank: {
-    minWidth: 30,
     minHeight: 30,
     alignItems: "center",
     justifyContent: "center",
@@ -111,6 +106,12 @@ export const useReorderStyles = createThemedStyles((palette) => ({
     fontVariant: ["tabular-nums"],
   },
   details: { flex: 1, gap: SPACING.xs },
+  content: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.snug,
+  },
   title: {
     color: palette.ink,
     fontSize: FONT_SIZES.body,
@@ -122,14 +123,17 @@ export const useReorderStyles = createThemedStyles((palette) => ({
     fontSize: FONT_SIZES.label,
     lineHeight: 17,
   },
-  slot: { backgroundColor: palette.surfaceInset },
-  lifted: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 1 },
+  lifted: {
+    position: "absolute",
+    left: SPACING.lg + SPACING.snug,
+    right: SPACING.lg,
+    top: 0,
+    zIndex: 1,
+  },
   highlight: {
     backgroundColor: palette.violetWash,
     borderRadius: BORDER_RADIUS.lg,
   },
-  activeRank: { backgroundColor: palette.accentSurface },
-  activeNumber: { color: palette.onAccent },
   inputRow: { flexDirection: "row", gap: SPACING.md, alignItems: "center" },
   shortcuts: {
     flexDirection: "row",
