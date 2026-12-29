@@ -67,6 +67,33 @@ test("Open Library search is keyless and normalizes ISBN and metadata", async ()
   assert.equal("status" in result, false);
 });
 
+test("saved books resolve author IDs through the work, ignoring mismatched people", async () => {
+  const { books, calls } = adapter([
+    {
+      key: work.key,
+      authors: [
+        { author: { key: "/authors/OL1A" } },
+        { author: { key: "/authors/OL2A" } },
+      ],
+    },
+    { key: "/authors/OL1A", name: "First" },
+    { key: "/authors/OL3A", name: "Other" },
+  ]);
+  const { credits, complete } = await books.workAuthors({
+    id: "openlibrary:OL123W",
+    adapterId: "books",
+  });
+  assert.deepEqual(
+    calls.map((call) => call.pathname),
+    ["/works/OL123W.json", "/authors/OL1A.json", "/authors/OL2A.json"],
+  );
+  assert.deepEqual(
+    Array.from(credits, (credit) => credit.id),
+    ["OL1A"],
+  );
+  assert.equal(complete, false);
+});
+
 test("Open Library pagination uses the returned cursor and stops on the final page", async () => {
   const { books, calls } = adapter([
     { docs: [work], numFound: 12 },

@@ -1,1 +1,1 @@
-export { CreatorCredits } from "./CreatorCredits";
+export { CreatorCredits, SavedCreatorCredits } from "./CreatorCredits";

@@ -2,6 +2,7 @@ import { StyleSheet } from "react-native";
 import { SPACING } from "../../theme";
 
 export const styles = StyleSheet.create({
+  dim: { opacity: 0.55 },
   ratingRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -15,8 +16,10 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   ratingClear: {
+    minWidth: 44,
     minHeight: 44,
-    paddingHorizontal: SPACING.snug,
+    paddingHorizontal: SPACING.xs,
+    alignItems: "center",
     justifyContent: "center",
   },
 });

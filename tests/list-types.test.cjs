@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { load } = require("./helpers/catalog-module.cjs");
 
 // Run the actual screen filter/handler expressions without a native UI runtime.
 function screen(file) {
@@ -79,33 +80,59 @@ const entries = [
 const ids = (rows) => Array.from(rows, (row) => row.id);
 
 test("lists page filters by declared media type, including empty lists", () => {
-  const ui = screen("ListsScreen.tsx");
+  const { filterLists } = load("library.ts");
   const lists = [
-    { id: "books", type: "Book" },
-    { id: "movies", type: "Movie" },
-    { id: "empty-books", type: "Book" },
+    { id: "books", name: "A", type: "Book" },
+    { id: "movies", name: "B", type: "Movie" },
+    { id: "empty-books", name: "C", type: "Book" },
   ];
-  assert.deepEqual(
-    ids(ui.value("visibleLists", { lists, typeFilter: "All" })),
-    ids(lists),
-  );
-  assert.deepEqual(
-    ids(ui.value("visibleLists", { lists, typeFilter: "Book" })),
-    ["books", "empty-books"],
-  );
-  assert.deepEqual(
-    ids(ui.value("visibleLists", { lists, typeFilter: "Movie" })),
-    ["movies"],
-  );
-  assert.deepEqual(
-    ids(ui.value("visibleLists", { lists, typeFilter: "Game" })),
-    [],
-  );
-  assert.deepEqual(
-    ids(ui.value("visibleLists", { lists: [], typeFilter: "All" })),
-    [],
-  );
+  const matches = (type, source = lists) =>
+    ids(
+      filterLists(
+        source,
+        [],
+        { books: ["book-a"], movies: ["movie"] },
+        { search: "", type, sort: "Name A–Z" },
+      ),
+    );
+  assert.deepEqual(matches("All"), ids(lists));
+  assert.deepEqual(matches("Book"), ["books", "empty-books"]);
+  assert.deepEqual(matches("Movie"), ["movies"]);
+  assert.deepEqual(matches("Game"), []);
+  assert.deepEqual(matches("All", []), []);
   assert.deepEqual(ids(lists), ["books", "movies", "empty-books"]);
+});
+
+test("list sorting uses creation time and full counts without mutating lists or member order", () => {
+  const { filterLists, LIST_SORTS } = load("library.ts");
+  const lists = Object.freeze([
+    { id: "c", name: "C", createdAt: "2026-01-02" },
+    { id: "a", name: "A", createdAt: "2026-01-03" },
+    { id: "b", name: "B", createdAt: "2026-01-01" },
+  ]);
+  const order = {
+    a: [],
+    b: Object.freeze(["3", "2", "1", "4"]),
+    c: ["3", "1"],
+  };
+  const expected = {
+    "Name A–Z": "abc",
+    "Name Z–A": "cba",
+    "Newest first": "acb",
+    "Oldest first": "bca",
+    "Most titles": "bca",
+    "Fewest titles": "acb",
+  };
+  assert.deepEqual(Array.from(LIST_SORTS), Object.keys(expected));
+  for (const [sort, result] of Object.entries(expected)) {
+    assert.equal(
+      ids(
+        filterLists(lists, [], order, { search: "", type: "All", sort }),
+      ).join(""),
+      result,
+      sort,
+    );
+  }
 });
 
 test("list creation filters by media type before search and select-all", () => {

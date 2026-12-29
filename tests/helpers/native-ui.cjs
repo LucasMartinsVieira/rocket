@@ -17,6 +17,7 @@ exports.mount = function mount(
   props,
   dependencies = {},
   nativeOverrides = {},
+  globals = {},
 ) {
   const slots = [];
   let index = 0;
@@ -24,7 +25,24 @@ exports.mount = function mount(
   let dirty = false;
   const cleanups = new Map();
   const animations = [];
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props, key) =>
+    key === undefined ? { type, props } : { type, props, key };
+  const queueEffect = (effect, deps) => {
+    const slot = index++;
+    if (
+      !deps ||
+      !slots[slot] ||
+      deps.some((value, i) => !Object.is(value, slots[slot][i]))
+    ) {
+      slots[slot] = deps;
+      effects.push(() => {
+        cleanups.get(slot)?.();
+        const cleanup = effect();
+        if (typeof cleanup === "function") cleanups.set(slot, cleanup);
+        else cleanups.delete(slot);
+      });
+    }
+  };
   const deps = {
     react: {
       createContext: () => ({ Provider: "ContextProvider" }),
@@ -57,22 +75,9 @@ exports.mount = function mount(
         index++;
         return fn();
       },
-      useEffect: (effect, deps) => {
-        const slot = index++;
-        if (
-          !deps ||
-          !slots[slot] ||
-          deps.some((value, i) => !Object.is(value, slots[slot][i]))
-        ) {
-          slots[slot] = deps;
-          effects.push(() => {
-            cleanups.get(slot)?.();
-            const cleanup = effect();
-            if (typeof cleanup === "function") cleanups.set(slot, cleanup);
-            else cleanups.delete(slot);
-          });
-        }
-      },
+      useEffect: queueEffect,
+      useLayoutEffect: queueEffect,
+      memo: (fn) => fn,
     },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "react-native": {
@@ -124,9 +129,12 @@ exports.mount = function mount(
     ).outputText,
     {
       AbortController,
+      setTimeout,
+      clearTimeout,
       setInterval,
       clearInterval,
       URL,
+      ...globals,
       __DEV__: false,
       exports,
       require: (name) => {

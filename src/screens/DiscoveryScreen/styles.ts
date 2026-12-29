@@ -48,6 +48,7 @@ export const useStyles = createThemedStyles((palette) => ({
     backgroundColor: palette.surface,
   },
   card: { gap: SPACING.xs },
+  cardSaved: { marginTop: "auto" },
   scoreBadge: {
     position: "absolute",
     right: SPACING.xs,

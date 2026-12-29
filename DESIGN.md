@@ -69,19 +69,23 @@ On wider devices, retain the same navigation vocabulary and use the extra space 
 
 ### Library: cover view
 
-The Library opens directly to the collection, not a dashboard. Its order is: app/title bar, search, media-type filters, status filters, optional active-list indicator, then the scrollable collection. Keep controls compact enough that covers appear without excessive scrolling. Search matches title, alternate titles, and creator. Type and status filter rails scroll horizontally and preserve their selection while the user browses.
+The Library opens directly to the collection. Show the Library heading once. Place **Filters** at the end of the search field. Search matches title, alternate titles, and creator. Below search, align the matching title count on the left and a compact grid/list switch for Covers and Table on the right. Keep both layouts one tap away. Show only applied filters in a single horizontally scrollable row of removable labels, with a count on the Filters button.
 
-Place **Finish date** beside the view toggle. **Any** keeps all titles eligible. **Recorded** and **Not recorded** match at least one completed activity across the title’s entire history, independently of current status. Show each title once. In **Not recorded**, offer Recently added and alphabetical sorting, plus a separate **Add finish date** action in both layouts. Let users choose the specific completion when several lack a date.
+Open one scrollable **Filter library** sheet for media type, status, and finish date. Show the live match count below the heading and **Clear all** in the header only while filters are active. Clearing filters preserves the search query. Tapping a selected choice again clears that group. Keep selections when dismissing the sheet or switching views.
+
+At the top of **Filter library**, show the current order in an expandable **Sort by** row. Default to Recently updated. Offer Recently added, alphabetical order in either direction, release year newest or oldest first, and highest or lowest personal rating. Put unknown years and unrated titles last in either direction. Remember the order on this device across sessions and apply it to both views and all filter combinations. Keep sorting independent of **Clear all** and the active filter count.
+
+For **Finish date**, **Any** keeps all titles eligible. **Recorded** and **Not recorded** match at least one completed activity across the title’s entire history, independently of current status. Show each title once. In **Not recorded**, offer a separate **Add finish date** action in both layouts. Let users choose the specific completion when several lack a date.
 
 Use a two-column poster grid on a phone. Each item contains a large cover, title, and a quiet line for type and release year. Put the status in a small outlined or filled capsule below the title or at the cover’s lower edge only when legibility remains good over all artwork. Avoid metadata over busy artwork. Tapping any part of an item opens its details.
 
+Show the user’s personal rating as a small filled star and a score out of five beside the type and year in covers and compact rows. Use a dedicated Rating column in the wide table. Leave unrated entries blank. Edit ratings in title details.
+
 ```text
 ┌──────────────────────────────┐
-│ rocket                 [+]   │
-│ My library                   │
-│ [ Search titles…           ] │
-│ [All] [Anime] [Manga]  →     │
-│ [All] [Planned] [Done]  →    │
+│ Library            Settings  │
+│ [ Search library  │ Filters ]│
+│ 24 titles           [▦][☰]   │
 │                              │
 │ ┌──────────┐ ┌──────────┐    │
 │ │  cover   │ │  cover   │    │
@@ -134,6 +138,8 @@ Open a full-screen detail view on phones. Lead with the cover at a useful size a
 
 For anime and manga linked to MyAnimeList, offer an expandable **Related titles** section in entry details and catalog previews. Group titles by Tenrai’s relationship labels. Open saved titles in Library details and other titles in a catalog preview. Back returns to the previous title or preview with its position preserved.
 
+For linked books, games, anime and manga, show the saved creator immediately. Check cached credits first, then resolve missing credits in the background using the title’s source identity. After 400 ms of provider lookup, show a muted spinner beside the name in the space reserved for the chevron. Use a static clock when reduced motion is enabled. Keep unverified names as plain text, including when offline, and preserve the user’s saved metadata. Show two verified credits first and let users expand longer lists. Tapping a verified name opens the same works grid as Discovery.
+
 Place **Your note** and **Journal** in visibly separate sections: the note is one editable, enduring thought; journal items are dated entries appended over time. A journal composer should use “Add journal entry” and display the date for each saved item. Put Edit and Remove in a quiet overflow/action area; confirm destructive removal and say that the associated note, lists, and journal are removed too.
 
 For title and list deletion, use a centered card in the current palette over an 85% black scrim, with a Lucide trash icon, Permanent badge, real item preview, and stacked 48 dp Delete/Cancel buttons. Title deletion explicitly includes its note, journal, and memberships; list deletion explicitly preserves all library titles and their personal data. Cancel, backdrop, and Android Back dismiss without changes; block duplicate submission and dismissal during the actual database operation, and keep failures visible with retry. Keep the card scrollable for small screens and large text. No sample artwork, fake delay, or remote fonts.
@@ -150,7 +156,13 @@ When changing media type, update the creator label while preserving the entered 
 
 ### Lists
 
-Use the same horizontal media-type filter rail as Library: All, Anime, Manga, Movies, TV Shows, Books, Games. Keep its selection independent of Library and preserve it while navigating within the session. Filter by the list's declared type even when empty; show the visible count and offer Clear filters when nothing matches.
+Follow Library’s layout: **Search lists** with an integrated **Filters** button, a removable media-type label when active, a live list count, and a one-tap **Grid** / **Compact** switch. Search list names, descriptions, and all member titles, alternate titles, and creators. Keep the query, type and layout independent of Library and preserve them when navigating within the session.
+
+In **Filter lists**, show the live count, **Sort by**, and media type. Filter by the list’s declared type, including empty lists. Default to Name A–Z. Offer Name Z–A, newest or oldest by creation date, and most or fewest titles. Save this order separately from Library. **Clear all** removes the type filter and preserves search and sorting. When nothing matches, offer to reset the search and filter together.
+
+Show a fan of up to three covers in saved membership order with the first title in front. Use the list’s icon and accent, name, media type, full title count and optional description in both layouts. Use the icon as the preview for an empty list. Tapping the preview or text opens the list. The overflow button and a long press both open list actions.
+
+Place **New list** in the same floating position as Library’s **Add title**. Start creation with the filtered type when selected. After a successful save, clear search and update an active type filter to include the new list. Cancelling keeps the previous view.
 
 The Lists destination lets a user create and remove named collections. Each list has one fixed media type, selected during creation, and can contain only entries of that type. Switching the type before creation clears selected titles. Show the type alongside the title count, including on empty lists. Title pickers and entry membership controls show only compatible items/lists; enforce the same rule in SQLite. Changing an entry's type removes incompatible memberships on Save without deleting the entry, note, or journal. Each row shows its name, number of titles, and a clear affordance to open the filtered library. Removing a list removes memberships only; confirm that library titles remain. Handle duplicate names with an inline message near the name field.
 
@@ -160,7 +172,15 @@ Touch and hold a media card/table row or a list card to open a bottom action she
 
 Open context actions after a 200 ms hold. Animate sheet presentation with a short 140 ms ease-out fade and 24 dp rise, starting when the native modal is shown. Fade the scrim alongside the sheet; do not replay on status/membership updates. While pressed, media cards/rows and list cards show a subtle dusk wash and slight compression, without outlines or layout changes. Honor system reduced motion: show the sheet immediately and retain static press highlighting without compression. Press feedback clears on release/cancellation and must not interfere with reorder mode.
 
-Media sheets show the real cover, title, creator/year/duration and brief synopsis, an explicit Open title details action, the same six-status selector as Details, Add to list with a live membership count and compatible-list checkboxes, and Remove title. List sheets show their icon/name/type/count/description, Open list details, Duplicate list, and Remove list. Duplication creates a uniquely named independent list with the same type, description, accent, icon, and membership order; it never clones media entries, notes, or journals. Destructive actions replace the sheet with the existing deletion confirmation; cancelling closes the entire context flow and returns to the pre-long-press view, not to details or the sheet. List details include a labeled Remove list button. Reorder titles opens a separate editor for all members, regardless of the active filter. Hold and drag a title to move it, or use the screen-reader actions to move it up or down. Save applies the full order; Cancel leaves it unchanged. Holding a title in the normal list always opens its context actions.
+Media sheets show the real cover, title, creator/year/duration and brief synopsis, an explicit Open title details action, the same six-status selector as Details, Add to list with a live membership count and compatible-list checkboxes, and Remove title. List sheets show their icon/name/type/count/description, Open list details, Duplicate list, and Remove list. Duplication creates a uniquely named independent list with the same type, description, accent, icon, and membership order; it never clones media entries, notes, or journals. Destructive actions replace the sheet with the existing deletion confirmation; cancelling closes the entire context flow and returns to the pre-long-press view, not to details or the sheet. List details include a labeled Remove list button. Holding a title in the normal list always opens its context actions.
+
+### Reorder titles
+
+Open a full-screen editor for every title in the list, preserving the underlying search and layout. Keep the list icon, name, count, **Cancel**, **Undo**, and **Save** visible above the scrolling rows. Pair each position number with a small cover, title, year, creator, and drag handle.
+
+Hold and drag anywhere on a row. Highlight the lifted title, preview its new position, and scroll near either edge. Tapping a row opens **Move to position** with a numbered destination and shortcuts to the top and bottom. Reveal the moved title and highlight its number. Screen readers can set a position or move one step up or down.
+
+**Undo** reverses one move at a time. **Cancel** discards the draft. Enable **Save** only for a changed order with no move or write in progress. Save the full order together. Keep the draft and show a retryable error if saving fails.
 
 ## States and interaction
 
@@ -210,11 +230,12 @@ Catalog providers are MDBList for movies and TV shows using the same personal AP
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
-│ Library    Search…                     Covers | Table      │
-│ Type filters                          Status filters       │
-│ Cover  Title                         Type       Year Status │
-│        Title one                     Movie      2024 Planned│
-│        Title two                     Book       1998 Done   │
+│ Library                                          Settings  │
+│ [ Search library                               │ Filters ] │
+│ 24 titles                                      Covers Table│
+│ Cover  Title             Type     Year  Status      Rating │
+│        Title one         Movie    2024  Planned            │
+│        Title two         Book     1998  Completed   ★ 4/5  │
 └────────────────────────────────────────────────────────────┘
 ```
 

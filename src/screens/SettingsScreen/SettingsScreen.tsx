@@ -127,7 +127,7 @@ export function SettingsScreen({
         <View style={styles.settingsLinkCopy}>
           <Text style={styles.settingsLinkTitle}>Credits</Text>
           <Text style={styles.settingsLinkSubtitle}>
-            Data sources and provider attribution
+            Data sources and licenses
           </Text>
         </View>
         <Icon name="chevronRight" size={20} color={palette.faint} />

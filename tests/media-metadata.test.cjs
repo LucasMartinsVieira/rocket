@@ -83,6 +83,142 @@ function openDatabase(native, onOpen = () => {}) {
   };
 }
 
+test("a new list appears with its saved order even when created from a different filtered view", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, listRepository } = openDatabase(db);
+  const first = await entryRepository.save({
+    ...model.emptyDraft(),
+    type: "Book",
+    title: "First",
+  });
+  const second = await entryRepository.save({
+    ...model.emptyDraft(),
+    type: "Book",
+    title: "Second",
+  });
+  const app = await mountApp({ entryRepository, listRepository });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type).props;
+  nodes(app.render())
+    .find((node) => node.props.label === "LISTS")
+    .props.onPress();
+  screen("ListsScreen").setSearch("movie night");
+  screen("ListsScreen").setTypeFilter("Movie");
+  nodes(app.render())
+    .find((node) => node.props.accessibilityLabel === "New list")
+    .props.onPress();
+  const create = screen("CreateListScreen");
+  assert.equal(create.initialType, "Movie");
+  assert.equal(
+    await create.onCreate(
+      "Travel",
+      "Book",
+      "",
+      "Dusk",
+      [second, first],
+      "book",
+    ),
+    null,
+  );
+  create.onCancel();
+  const lists = screen("ListsScreen");
+  assert.equal(lists.search, "");
+  assert.equal(lists.typeFilter, "Book");
+  const [saved] = lists.lists;
+  assert.equal(saved.name, "Travel");
+  assert.deepEqual(Array.from(lists.order[saved.id]), [second, first]);
+  lists.onOpen(saved);
+  await screen("ListViewScreen").onReorder([first, second]);
+  nodes(app.render())
+    .find((node) => node.props.accessibilityLabel === "Back to lists")
+    .props.onPress();
+  assert.deepEqual(Array.from(screen("ListsScreen").order[saved.id]), [
+    first,
+    second,
+  ]);
+});
+
+test("editing and clearing a personal rating refreshes the sorted Library", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository } = openDatabase(db);
+  const first = await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "First",
+    rating: 3,
+  });
+  const other = await entryRepository.save({
+    ...model.emptyDraft(),
+    title: "Other",
+  });
+  const app = await mountApp({ entryRepository });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type).props;
+  const ratings = () =>
+    Array.from(screen("LibraryScreen").entries, ({ id, rating }) => [
+      id,
+      rating,
+    ]);
+  screen("LibraryScreen").setLibrarySort("Highest rated");
+  screen("LibraryScreen").onOpen(
+    screen("LibraryScreen").entries.find(({ id }) => id === other),
+  );
+  await screen("EntryDetails").onChangeRating(5);
+  assert.deepEqual(ratings(), [
+    [other, 5],
+    [first, 3],
+  ]);
+  await screen("EntryDetails").onChangeRating(null);
+  assert.deepEqual(ratings(), [
+    [first, 3],
+    [other, null],
+  ]);
+});
+
+test("saving a note from details preserves the journal, history and membership order", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const {
+    entryRepository,
+    journalRepository,
+    listRepository,
+    activityRepository,
+  } = openDatabase(db);
+  const draft = {
+    ...model.emptyDraft(),
+    title: "First",
+    status: "Completed",
+    rating: 4,
+  };
+  const id = await entryRepository.save(draft);
+  const other = await entryRepository.save({ ...draft, title: "Second" });
+  await listRepository.create("Shelf", "Anime", "", "Dusk", [id, other]);
+  await journalRepository.create(id, "Journal");
+  const before = await activityRepository.list();
+  const links = () =>
+    db.prepare("SELECT * FROM entry_lists ORDER BY media_id").all();
+  const order = links();
+  const app = await mountApp({ entryRepository, activityRepository });
+  t.after(() => app.unmount());
+  const screen = (type) =>
+    nodes(app.render()).find((node) => node.type === type).props;
+  const library = screen("LibraryScreen");
+  library.onOpen(library.entries.find((item) => item.id === id));
+  await screen("EntryDetails").onSaveNote("  Edited note  ");
+  assert.equal(screen("EntryDetails").detailEntry.note, "Edited note");
+  const saved = (await entryRepository.list()).find((item) => item.id === id);
+  assert.equal(saved.note, "Edited note");
+  assert.equal(saved.rating, 4);
+  await screen("EntryDetails").onSaveNote("");
+  assert.equal(screen("EntryDetails").detailEntry.note, "");
+  assert.deepEqual(links(), order);
+  assert.deepEqual(await activityRepository.list(), before);
+  assert.equal((await journalRepository.listForEntry(id))[0].body, "Journal");
+});
+
 test("activity migration runs once, including completed titles without dates and planned titles with dates", async () => {
   const native = new DatabaseSync(":memory:");
   try {

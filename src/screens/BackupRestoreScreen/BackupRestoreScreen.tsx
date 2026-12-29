@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -9,9 +9,9 @@ import {
   Text,
   View,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  BACKUP_VERSION,
   BackupFileError,
   type LibraryBackup,
   snapshotCounts,
@@ -24,10 +24,12 @@ import {
   saveBackupFile,
   shareBackupFile,
 } from "../../backupFiles";
+import { ActivitySheet } from "../../components/ActivityControls";
 import { Icon, type IconName } from "../../components/Icon";
-import { useActionStyles } from "../../components/shared/actions.styles";
+import { Cover, isUsableImageUrl } from "../../components/MediaUI";
 import { useDialogStyles } from "../../components/shared/dialog.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
+import type { MediaEntry } from "../../model";
 import { backupRepository } from "../../repositories/backupRepository";
 import { usePalette } from "../../themeContext";
 import { useStyles } from "./styles";
@@ -37,225 +39,202 @@ type RestoreState =
   | { kind: "home" }
   | { kind: "preview" | "restoring" | "success"; file: Selection }
   | { kind: "failure"; title: string; message: string; retry?: Selection };
+type Operation = "prepare" | "pick" | "save" | "share" | "restore";
+type ExportFeedback = { message: string; tone: "success" | "error" | "info" };
+type Counts = ReturnType<typeof snapshotCounts>;
 
-const metrics = [
-  {
-    key: "titles",
-    label: "Titles",
-    detail: "Movies, TV shows, anime, manga, books & games",
-    icon: "clapperboard",
-  },
-  {
-    key: "lists",
-    label: "Custom lists",
-    detail: "Memberships and custom order",
-    icon: "listChecks",
-  },
-  {
-    key: "journals",
-    label: "Journal entries",
-    detail: "Dated entries linked to titles",
-    icon: "notebookPen",
-  },
-  {
-    key: "plans",
-    label: "Calendar plans",
-    detail: "Dates, times, labels, and reminders",
-    icon: "calendar",
-  },
-  {
-    key: "activities",
-    label: "Activity history",
-    detail: "Dates and repeat completions",
-    icon: "history",
-  },
-  {
-    key: "goals",
-    label: "Goals",
-    detail: "Targets, periods, and repeat settings",
-    icon: "trophy",
-  },
-  {
-    key: "ratings",
-    label: "Rated titles",
-    detail: "Your personal star ratings",
-    icon: "tag",
-  },
+const items = [
+  { key: "titles", label: "Titles", icon: "library" },
+  { key: "lists", label: "Custom lists", icon: "listChecks" },
+  { key: "journals", label: "Journal entries", icon: "notebookPen" },
+  { key: "ratings", label: "Rated titles", icon: "star" },
+  { key: "plans", label: "Calendar plans", icon: "calendar" },
+  { key: "activities", label: "Activity records", icon: "history" },
+  { key: "goals", label: "Goals", icon: "trophy" },
 ] as const;
 
 function Button({
   label,
   icon,
-  tone = "neutral",
-  disabled,
+  tone = "outline",
+  disabled = false,
+  pendingLabel,
   onPress,
 }: {
   label: string;
   icon?: IconName;
-  tone?: "neutral" | "light" | "violet" | "danger";
+  tone?: "outline" | "primary" | "danger" | "quiet";
   disabled?: boolean;
+  pendingLabel?: string;
   onPress: () => void;
 }) {
   const palette = usePalette();
   const styles = useStyles();
-  const actionStyles = useActionStyles();
-  const color =
-    tone === "light"
-      ? palette.primaryText
-      : tone === "neutral"
-        ? palette.ink
-        : tone === "danger"
-          ? palette.onDanger
-          : palette.onViolet;
+  const reducedMotion = useReducedMotion();
+  const tones = {
+    outline: { style: styles.outlineButton, color: palette.ink },
+    primary: { style: styles.primaryButton, color: palette.onAccent },
+    danger: { style: styles.dangerButton, color: palette.onDanger },
+    quiet: { style: styles.quietButton, color: palette.violetText },
+  };
+  const { style, color } = tones[tone];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityLabel={pendingLabel || label}
+      accessibilityState={{ disabled, busy: !!pendingLabel }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.backupButton,
-        tone === "light" && styles.backupButtonLight,
-        tone === "violet" && styles.backupButtonViolet,
-        tone === "danger" && styles.backupButtonDanger,
-        (pressed || disabled) && actionStyles.disabledButton,
+        styles.button,
+        style,
+        (pressed || (disabled && !pendingLabel)) && styles.dimmed,
       ]}
     >
-      {icon ? (
-        <Icon
-          name={icon}
-          size={18}
-          color={tone === "neutral" ? palette.secondary : color}
-        />
+      {pendingLabel ? (
+        reducedMotion ? (
+          <Icon name="clock" size={18} color={color} />
+        ) : (
+          <ActivityIndicator color={color} />
+        )
+      ) : icon ? (
+        <Icon name={icon} size={18} color={color} />
       ) : null}
-      <Text style={[styles.backupButtonText, { color }]}>{label}</Text>
+      <Text
+        style={[styles.buttonLabel, { color }]}
+        accessibilityLiveRegion={pendingLabel ? "polite" : undefined}
+      >
+        {pendingLabel || label}
+      </Text>
     </Pressable>
-  );
-}
-
-function Badge({
-  icon,
-  tone = "violet",
-}: {
-  icon: IconName;
-  tone?: "violet" | "amber" | "danger" | "success";
-}) {
-  const palette = usePalette();
-  const styles = useStyles();
-  const dialogStyles = useDialogStyles();
-  return (
-    <View
-      style={[
-        styles.backupBadge,
-        tone === "amber" && styles.backupBadgeAmber,
-        tone === "danger" && dialogStyles.deleteIconBox,
-        tone === "success" && styles.backupBadgeSuccess,
-      ]}
-    >
-      <Icon
-        name={icon}
-        size={22}
-        color={
-          tone === "violet"
-            ? palette.violetText
-            : tone === "amber"
-              ? palette.secondary
-              : tone === "danger"
-                ? palette.error
-                : palette.backupSuccess
-        }
-      />
-    </View>
   );
 }
 
 function Heading({
   title,
-  subtitle,
   icon,
-  tone,
+  tone = "accent",
 }: {
   title: string;
-  subtitle?: string;
   icon: IconName;
-  tone?: "amber" | "danger";
+  tone?: "accent" | "error" | "success";
 }) {
+  const palette = usePalette();
   const styles = useStyles();
+  const colors = {
+    accent: palette.violetText,
+    error: palette.error,
+    success: palette.backupSuccess,
+  };
   return (
-    <View style={styles.backupRow}>
-      <Badge icon={icon} tone={tone} />
-      <View style={styles.backupFlexible}>
-        <Text accessibilityRole="header" style={styles.backupHeading}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text
-            style={[styles.backupMeta, tone === "amber" && styles.backupAmber]}
-          >
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
+    <View style={styles.row}>
+      <Icon name={icon} size={22} color={colors[tone]} />
+      <Text accessibilityRole="header" style={[styles.heading, styles.fill]}>
+        {title}
+      </Text>
     </View>
   );
 }
 
-function FileCard({ name, detail }: { name: string; detail: string }) {
-  const styles = useStyles();
-  return (
-    <View style={[styles.backupRow, styles.backupInset]}>
-      <Badge icon="braces" />
-      <View style={styles.backupFlexible}>
-        <Text style={styles.backupFilename}>{name}</Text>
-        <Text style={styles.backupMeta}>{detail}</Text>
-      </View>
-    </View>
-  );
-}
-
-function Note({
-  icon,
-  message,
-  tone,
+function FileCard({
+  name,
+  detail,
+  validated,
 }: {
-  icon: IconName;
-  message: string;
-  tone?: "amber" | "success";
+  name: string;
+  detail: string;
+  validated?: boolean;
 }) {
   const palette = usePalette();
   const styles = useStyles();
   return (
-    <View style={[styles.backupRow, styles.backupInset]}>
-      <Icon
-        name={icon}
-        size={18}
-        color={
-          tone === "amber"
-            ? palette.secondary
-            : tone === "success"
-              ? palette.backupSuccess
-              : palette.violetText
-        }
-      />
-      <Text style={[styles.backupMeta, styles.backupFlexible]}>{message}</Text>
+    <View style={styles.fileCard}>
+      <View style={styles.fileIcon}>
+        <Icon name="braces" size={24} color={palette.violetText} />
+      </View>
+      <View style={[styles.stack, styles.fill]}>
+        {validated ? (
+          <View style={styles.inline}>
+            <Icon name="circleCheck" size={15} color={palette.backupSuccess} />
+            <Text style={[styles.caption, styles.validated]}>
+              Valid Rocket backup
+            </Text>
+          </View>
+        ) : null}
+        <Text style={styles.fileName} selectable>
+          {name}
+        </Text>
+        <Text style={styles.caption}>{detail}</Text>
+      </View>
     </View>
   );
 }
 
-const dateLabel = (date: string) => new Date(date).toLocaleString();
-const number = (value: number) => value.toLocaleString();
+function Contents({ counts, title }: { counts: Counts; title?: string }) {
+  const palette = usePalette();
+  const styles = useStyles();
+  return (
+    <View>
+      {title ? (
+        <Text accessibilityRole="header" style={styles.inventoryTitle}>
+          {title}
+        </Text>
+      ) : null}
+      {items.map(({ key, label, icon }) => {
+        const count = counts[key].toLocaleString();
+        return (
+          <View
+            key={key}
+            accessible
+            accessibilityLabel={`${label}: ${count}`}
+            style={[styles.row, styles.inventoryRow]}
+          >
+            <Icon name={icon} size={17} color={palette.quiet} />
+            <Text style={[styles.itemLabel, styles.fill]}>{label}</Text>
+            <Text style={styles.itemCount}>{count}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const dateLabel = (date: string) =>
+  new Date(date).toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+const quantity = (count: number, noun: string) =>
+  `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
 const libraryCount = (titles: number, lists: number, goals: number) =>
-  `${number(titles)} ${titles === 1 ? "title" : "titles"} · ${number(lists)} ${lists === 1 ? "list" : "lists"} · ${number(goals)} ${goals === 1 ? "goal" : "goals"}`;
+  [
+    quantity(titles, "title"),
+    quantity(lists, "list"),
+    quantity(goals, "goal"),
+  ].join(", ");
+
+function libraryCovers(entries: MediaEntry[]) {
+  const covers = [];
+  for (const entry of entries) {
+    if (!entry.coverUri || !isUsableImageUrl(entry.coverUri)) continue;
+    covers.push(entry);
+    if (covers.length === 5) break;
+  }
+  return covers;
+}
 
 export function BackupRestoreScreen({
-  titleCount,
+  entries,
   listCount,
   goalCount = 0,
   onBack,
   onLibrary,
   onRestored,
 }: {
-  titleCount: number;
+  entries: MediaEntry[];
   listCount: number;
   goalCount?: number;
   onBack: () => void;
@@ -263,20 +242,37 @@ export function BackupRestoreScreen({
   onRestored: (backup: LibraryBackup) => void;
 }) {
   const palette = usePalette();
-  const layoutStyles = useLayoutStyles();
+  const layout = useLayoutStyles();
   const styles = useStyles();
-  const dialogStyles = useDialogStyles();
+  const dialog = useDialogStyles();
+  const reducedMotion = useReducedMotion();
   const [state, setState] = useState<RestoreState>({ kind: "home" });
   const [snapshot, setSnapshot] = useState<BackupExport | null>(null);
+  const [showContents, setShowContents] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<Operation | null>(null);
+  const [feedback, setFeedback] = useState<ExportFeedback | null>(null);
   const [exportError, setExportError] = useState("");
   const operation = useRef(false);
+  const busy = pending !== null;
+  const titleCount = entries.length;
   const occupied = titleCount > 0 || listCount > 0 || goalCount > 0;
-  const file = "file" in state ? state.file : undefined;
-  const counts = file ? snapshotCounts(file.backup) : undefined;
-  const exportCounts = snapshot ? snapshotCounts(snapshot.backup) : undefined;
+  const covers = useMemo(() => libraryCovers(entries), [entries]);
+  const compactPreview = covers.length <= 2;
+  const available = Platform.OS === "android" || Platform.OS === "ios";
+  const selected = "file" in state ? state.file : null;
+  const counts = useMemo(
+    () => selected && snapshotCounts(selected.backup),
+    [selected],
+  );
+  const exportCounts = useMemo(
+    () => snapshot && snapshotCounts(snapshot.backup),
+    [snapshot],
+  );
+  const currentSummary = libraryCount(titleCount, listCount, goalCount);
+  const exportSummary = exportCounts
+    ? libraryCount(exportCounts.titles, exportCounts.lists, exportCounts.goals)
+    : "";
 
   const back = () => {
     if (operation.current) return;
@@ -284,7 +280,7 @@ export function BackupRestoreScreen({
     else if (snapshot) setSnapshot(null);
     else if (state.kind === "home") onBack();
     else {
-      setNotice("");
+      setFeedback(null);
       setState({ kind: "home" });
     }
   };
@@ -299,73 +295,83 @@ export function BackupRestoreScreen({
     return () => subscription.remove();
   });
 
-  async function run(task: () => Promise<void>) {
+  async function run(kind: Operation, task: () => Promise<void>) {
     if (operation.current) return;
     operation.current = true;
-    setBusy(true);
+    setPending(kind);
     try {
       await task();
     } finally {
       operation.current = false;
-      setBusy(false);
+      setPending(null);
     }
   }
 
   const startExport = () =>
-    void run(async () => {
-      setNotice("");
+    void run("prepare", async () => {
+      setFeedback(null);
       setExportError("");
+      setShowContents(false);
       try {
         setSnapshot(prepareBackupFile(await backupRepository.exportSnapshot()));
       } catch (error) {
-        setNotice(
-          error instanceof BackupFileError && error.kind === "size"
-            ? "This library exceeds the 16 MB backup limit."
-            : "Couldn’t prepare the backup. Try exporting again.",
-        );
+        setFeedback({
+          tone: "error",
+          message:
+            error instanceof BackupFileError && error.kind === "size"
+              ? "This library exceeds the 16 MiB backup limit."
+              : "Couldn’t prepare the backup. Try exporting again.",
+        });
       }
     });
 
   const exportFile = (destination: "save" | "share") => {
     if (!snapshot) return;
-    void run(async () => {
+    void run(destination, async () => {
       setExportError("");
       try {
         if (destination === "save") {
           if (!(await saveBackupFile(snapshot))) return;
-          setNotice("Backup saved to your selected folder.");
+          setFeedback({
+            tone: "success",
+            message: "Backup saved to your selected folder.",
+          });
         } else {
           await shareBackupFile(snapshot);
-          setNotice(
-            "If you saved or shared the file, keep a copy somewhere you can find it.",
-          );
+          setFeedback({
+            tone: "info",
+            message:
+              "If you saved or shared the file, keep a copy somewhere private.",
+          });
         }
         setSnapshot(null);
       } catch {
         setExportError(
           destination === "save"
             ? "Couldn’t save the file. Try another folder."
-            : "Couldn’t share the file. Try saving it instead.",
+            : canSaveBackup
+              ? "Couldn’t share the file. Try saving it to a folder instead."
+              : "Couldn’t open the share sheet. Try sharing again.",
         );
       }
     });
   };
 
   const selectFile = () =>
-    void run(async () => {
+    void run("pick", async () => {
       try {
         const selected = await pickBackupFile();
         if (!selected) return;
-        setNotice("");
+        setFeedback(null);
         setState({ kind: "preview", file: selected });
       } catch (error) {
-        setNotice("");
+        setFeedback(null);
         setState({
           kind: "failure",
           title:
             error instanceof BackupFileError && error.kind === "version"
               ? "Unsupported backup version"
-              : "File cannot be read",
+              : "Can’t open this backup",
           message:
             error instanceof BackupFileError
               ? error.message
@@ -375,9 +381,9 @@ export function BackupRestoreScreen({
     });
 
   const restore = (selected: Selection) =>
-    void run(async () => {
+    void run("restore", async () => {
       setConfirm(false);
-      setNotice("");
+      setFeedback(null);
       setState({ kind: "restoring", file: selected });
       try {
         await backupRepository.replaceLibrary(selected.backup);
@@ -386,7 +392,7 @@ export function BackupRestoreScreen({
           kind: "failure",
           title: "Restore failed",
           message:
-            "Rocket couldn’t write the backup to the device. Check available storage and try again.",
+            "Rocket couldn’t write the backup to this device. Check available storage and try again.",
           retry: selected,
         });
         return;
@@ -395,302 +401,294 @@ export function BackupRestoreScreen({
       setState({ kind: "success", file: selected });
     });
 
-  const available = Platform.OS === "android" || Platform.OS === "ios";
+  const exportFeedback = feedback ? (
+    <Text
+      accessibilityRole={feedback.tone === "error" ? "alert" : undefined}
+      accessibilityLiveRegion="polite"
+      style={[
+        styles.caption,
+        feedback.tone === "error" && styles.error,
+        feedback.tone === "success" && styles.validated,
+      ]}
+    >
+      {feedback.message}
+    </Text>
+  ) : null;
+  const pickLabel = pending === "pick" ? "Checking backup file…" : undefined;
+  const prepareLabel = pending === "prepare" ? "Preparing backup…" : undefined;
+  const exportAction = (
+    <Button
+      label="Export backup file"
+      icon="download"
+      tone={occupied ? "primary" : "outline"}
+      disabled={!available || busy}
+      pendingLabel={prepareLabel}
+      onPress={startExport}
+    />
+  );
+  const chooseAnother = (
+    <Button
+      label="Choose another file"
+      icon="folderOpen"
+      tone={state.kind === "preview" ? "quiet" : "outline"}
+      disabled={busy}
+      pendingLabel={pickLabel}
+      onPress={selectFile}
+    />
+  );
+  const privacy = (
+    <View style={styles.privacy}>
+      <Icon
+        name="lockOpen"
+        size={18}
+        color={palette.secondary}
+        accessible={false}
+      />
+      <Text style={[styles.caption, styles.fill]}>
+        Backups are unencrypted. Anyone with the file can read your notes and
+        journal entries.
+      </Text>
+    </View>
+  );
+
   return (
-    <SafeAreaView style={layoutStyles.screen}>
-      <View style={styles.backupBar}>
-        <Pressable
-          onPress={back}
-          disabled={busy}
-          style={styles.backupIconButton}
-          accessibilityRole="button"
-          accessibilityLabel={
-            state.kind === "home"
-              ? "Back to settings"
-              : "Back to Backup & Restore"
-          }
-          accessibilityState={{ disabled: busy }}
-        >
-          <Icon
-            name="arrowLeft"
-            size={20}
-            color={busy ? palette.faint : palette.ink}
-          />
-        </Pressable>
-        <Text accessibilityRole="header" style={styles.backupBarTitle}>
-          {state.kind === "home"
-            ? "Backup & Restore"
-            : "Backup & Restore · Import snapshot"}
-        </Text>
+    <SafeAreaView style={layout.screen}>
+      <View style={styles.bar}>
+        <View style={[styles.frame, styles.barContent]}>
+          <Pressable
+            onPress={back}
+            disabled={busy}
+            style={({ pressed }) => [
+              styles.iconButton,
+              (pressed || busy) && styles.dimmed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={
+              state.kind === "home"
+                ? "Back to settings"
+                : "Back to Backup & Restore"
+            }
+            accessibilityState={{ disabled: busy }}
+          >
+            <Icon name="chevronLeft" size={24} color={palette.ink} />
+          </Pressable>
+          {/* <Text accessibilityRole="header" style={styles.screenTitle}> */}
+          <Text accessibilityRole="header" style={styles.screenTitle}>
+            {state.kind === "home" ? "Backup & Restore" : "Restore backup"}
+          </Text>
+        </View>
       </View>
       <ScrollView
         key={state.kind}
-        style={layoutStyles.fill}
-        contentContainerStyle={styles.backupBody}
+        style={layout.fill}
+        contentContainerStyle={[styles.frame, styles.body]}
       >
         {state.kind === "home" ? (
           <>
-            <View style={styles.backupCard}>
-              <Text accessibilityRole="header" style={styles.backupHero}>
-                Local backup & portability
-              </Text>
-              <Text style={styles.backupCopy}>
-                Save a copy of your library or restore it from a Rocket backup.
-                No account required.
-              </Text>
-            </View>
-            <View style={styles.backupCard}>
-              <Heading
-                title="Export backup"
-                subtitle="Full library snapshot (.json)"
-                icon="folderUp"
-              />
-              <Text style={styles.backupCopy}>
-                Save titles, ratings, notes, journals, activity history, goals,
-                calendar plans, and custom list order in a portable JSON file.
-              </Text>
-              <Button
-                label="Export backup file"
-                icon="download"
-                tone="light"
-                disabled={!available || busy}
-                onPress={startExport}
-              />
-            </View>
-            <View style={styles.backupCard}>
-              <View style={styles.backupRow}>
-                <View style={styles.backupFlexible}>
-                  <Heading
-                    title="Restore from file"
-                    subtitle="Replaces current library"
-                    icon="history"
-                    tone="amber"
-                  />
+            <View style={styles.libraryCard}>
+              <View style={compactPreview ? styles.row : styles.shelf}>
+                {covers.length ? (
+                  <View
+                    style={styles.covers}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    {covers.map((entry) => (
+                      <View
+                        key={entry.id}
+                        style={[
+                          styles.poster,
+                          compactPreview ? styles.miniPoster : styles.fill,
+                        ]}
+                      >
+                        <Cover
+                          uri={entry.coverUri}
+                          type={entry.type}
+                          title={entry.title}
+                          thumbnail
+                        />
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <View style={styles.actionIcon}>
+                    <Icon name="library" size={22} color={palette.violetText} />
+                  </View>
+                )}
+                <View style={[styles.stack, compactPreview && styles.fill]}>
+                  <Text accessibilityRole="header" style={styles.heading}>
+                    {occupied ? "Your library" : "Your library is empty"}
+                  </Text>
+                  <Text style={styles.copy}>
+                    {occupied
+                      ? currentSummary
+                      : "Choose a Rocket JSON file to preview your backup before restoring it."}
+                  </Text>
                 </View>
-                <Icon
-                  name="triangleAlert"
-                  size={20}
-                  color={palette.secondary}
-                />
               </View>
-              <Text style={styles.backupCopy}>
-                Select a previously exported Rocket JSON file to restore your
-                full library.
-              </Text>
-              <Button
-                label="Select backup file…"
-                icon="folderOpen"
+              {occupied ? (
+                exportAction
+              ) : (
+                <Button
+                  label="Select backup file…"
+                  icon="folderOpen"
+                  tone="primary"
+                  disabled={!available || busy}
+                  pendingLabel={pickLabel}
+                  onPress={selectFile}
+                />
+              )}
+              {occupied ? exportFeedback : null}
+            </View>
+            {occupied ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={pickLabel || "Restore from file"}
+                accessibilityHint="Select a Rocket JSON file to preview before replacing your library."
+                accessibilityState={{
+                  disabled: !available || busy,
+                  busy: !!pickLabel,
+                }}
                 disabled={!available || busy}
                 onPress={selectFile}
-              />
-            </View>
+                style={({ pressed }) => [
+                  styles.row,
+                  styles.restoreRow,
+                  (pressed || !available || (busy && !pickLabel)) &&
+                    styles.dimmed,
+                ]}
+              >
+                <View style={styles.actionIcon}>
+                  <Icon
+                    name="archiveRestore"
+                    size={22}
+                    color={palette.violetText}
+                  />
+                </View>
+                <View style={[styles.fill, styles.stack]}>
+                  <Text
+                    style={styles.rowTitle}
+                    accessibilityLiveRegion="polite"
+                  >
+                    {pickLabel || "Restore from file"}
+                  </Text>
+                  <Text style={styles.caption}>
+                    Preview a Rocket JSON file before replacing your library.
+                  </Text>
+                </View>
+                {pickLabel && !reducedMotion ? (
+                  <ActivityIndicator color={palette.violetText} />
+                ) : (
+                  <Icon
+                    name={pickLabel ? "clock" : "chevronRight"}
+                    size={20}
+                    color={palette.quiet}
+                  />
+                )}
+              </Pressable>
+            ) : (
+              <View style={styles.section}>
+                {exportAction}
+                {exportFeedback}
+              </View>
+            )}
             {!available ? (
-              <Text style={styles.backupMeta}>
-                Backup files are available in the native mobile app.
+              <Text style={styles.caption}>
+                Open Rocket on Android or iOS to export or restore a backup.
               </Text>
             ) : null}
-            <View style={styles.backupCard}>
-              <View style={styles.backupRow}>
-                <Text
-                  accessibilityRole="header"
-                  style={[styles.backupHeading, styles.backupFlexible]}
-                >
-                  Inside a snapshot
-                </Text>
-                <Text style={styles.backupMeta}>Format v{BACKUP_VERSION}</Text>
-              </View>
-              {(
-                [
-                  [
-                    "clapperboard",
-                    "Library Titles",
-                    "Movies, TV Shows, Anime, Manga, Books & Games",
-                  ],
-                  ["listChecks", "Lists", "Personal user lists"],
-                  [
-                    "notebookPen",
-                    "Journals & Ratings",
-                    "Dated entries, Private Notes, and Stars",
-                  ],
-                  [
-                    "calendar",
-                    "Calendar plans",
-                    "Dates, times, labels, and reminders",
-                  ],
-                  [
-                    "history",
-                    "Activity history and goals",
-                    "Start and finish dates, repeats, and targets",
-                  ],
-                  [
-                    "shield",
-                    "Provider Credentials Excluded",
-                    "API keys and access tokens stay on this device",
-                  ],
-                ] as const
-              ).map(([icon, label, description]) => (
-                <View
-                  key={label}
-                  style={[styles.backupRow, styles.backupInventoryRow]}
-                >
-                  <Icon
-                    name={icon}
-                    size={18}
-                    color={
-                      icon === "shield" ? palette.secondary : palette.violetText
-                    }
-                  />
-                  <View style={styles.backupFlexible}>
-                    <Text style={styles.backupLabel}>{label}</Text>
-                    <Text style={styles.backupMeta}>{description}</Text>
-                  </View>
-                </View>
-              ))}
-            </View>
+            {privacy}
           </>
         ) : null}
         {state.kind === "preview" && counts ? (
           <>
-            <View style={styles.backupCard}>
-              <View style={styles.backupValidated}>
-                <View style={styles.backupSuccessDot} />
-                <Text style={styles.backupSuccess}>
-                  Validated Rocket backup
-                </Text>
-              </View>
+            <View style={styles.section}>
               <FileCard
                 name={state.file.name}
-                detail={`Created ${dateLabel(state.file.backup.exportedAt)} · Rocket JSON`}
+                detail={`Exported ${dateLabel(state.file.backup.exportedAt)}`}
+                validated
               />
-            </View>
-            <Text accessibilityRole="header" style={styles.backupHeading}>
-              Snapshot contents
-            </Text>
-            <View style={styles.backupMetricGrid}>
-              {metrics.map(({ key, label, detail, icon }) => (
-                <View style={styles.backupMetricCard} key={key}>
-                  <Icon
-                    name={icon}
-                    size={21}
-                    color={
-                      key === "titles" || key === "journals"
-                        ? palette.secondary
-                        : palette.violetText
-                    }
-                  />
-                  <Text style={styles.backupMetricNumber}>
-                    {number(counts[key])}
-                  </Text>
-                  <Text style={styles.backupHeading}>{label}</Text>
-                  <Text style={styles.backupMeta}>{detail}</Text>
-                </View>
-              ))}
+              {chooseAnother}
             </View>
             {occupied ? (
-              <View style={styles.backupCard}>
-                <Heading
-                  title="Restoring replaces your current library"
-                  icon="shield"
-                  tone="amber"
-                />
-                <Text style={styles.backupCopy}>
-                  This backup replaces rather than merges with your current
-                  library. The {libraryCount(titleCount, listCount, goalCount)}{" "}
-                  on this device will be overwritten.
+              <View style={styles.recoveryCard}>
+                <View style={styles.inline}>
+                  <Icon
+                    name="triangleAlert"
+                    size={18}
+                    color={palette.secondary}
+                  />
+                  <Text style={[styles.rowTitle, styles.fill]}>
+                    Restoring replaces your library
+                  </Text>
+                </View>
+                <Text style={styles.copy}>
+                  On this device: {currentSummary}
                 </Text>
                 <Button
                   label="Back up current library first"
                   icon="download"
+                  tone="quiet"
                   disabled={busy}
+                  pendingLabel={prepareLabel}
                   onPress={startExport}
                 />
-                <Text style={[styles.backupMeta, styles.backupCentered]}>
-                  Save a recovery copy before restoring.
-                </Text>
+                {exportFeedback}
               </View>
             ) : null}
-            <Button
-              label="Continue to restore"
-              icon="history"
-              tone="violet"
-              disabled={busy}
-              onPress={() => setConfirm(true)}
-            />
-            <Button
-              label="Choose another file"
-              icon="folderOpen"
-              disabled={busy}
-              onPress={selectFile}
-            />
+            <Contents title="In this backup" counts={counts} />
           </>
         ) : null}
         {state.kind === "restoring" ? (
-          <View style={styles.backupCard} accessibilityLiveRegion="polite">
-            <View style={styles.backupRow}>
-              <ActivityIndicator size="large" color={palette.violetText} />
-              <View style={styles.backupFlexible}>
-                <Text accessibilityRole="header" style={styles.backupHeading}>
-                  Restoring library…
-                </Text>
-                <Text style={styles.backupAmber}>Writing to this device</Text>
-              </View>
+          <View style={styles.section} accessibilityLiveRegion="polite">
+            <View style={styles.row}>
+              {reducedMotion ? (
+                <Icon name="clock" size={22} color={palette.violetText} />
+              ) : (
+                <ActivityIndicator color={palette.violetText} />
+              )}
+              <Text
+                accessibilityRole="header"
+                style={[styles.heading, styles.fill]}
+              >
+                Restoring library…
+              </Text>
             </View>
-            <Text style={styles.backupCopy}>
-              Rocket is restoring your library and calendar plans. Please keep
-              the app open.
+            <Text style={styles.copy}>
+              Keep Rocket open while it writes your library.
             </Text>
-            <FileCard name={state.file.name} detail="Source backup · JSON" />
-            <Note
-              icon="shield"
-              message="Changes are saved only if the entire restore succeeds."
-            />
+            <FileCard name={state.file.name} detail="Source backup" />
           </View>
         ) : null}
         {state.kind === "success" && counts ? (
-          <View style={styles.backupCard} accessibilityLiveRegion="polite">
-            <View style={styles.backupSuccessHeader}>
-              <Badge icon="circleCheck" tone="success" />
-              <Text accessibilityRole="header" style={styles.backupHero}>
-                Library restored
-              </Text>
-              <Text style={[styles.backupCopy, styles.backupCentered]}>
-                Your library and calendar plans are ready offline.
-              </Text>
+          <>
+            <View style={styles.section} accessibilityLiveRegion="polite">
+              <Heading
+                title="Library restored"
+                icon="circleCheck"
+                tone="success"
+              />
+              <Text style={styles.copy}>Your library is ready to use.</Text>
+              <Button
+                label="Back to library"
+                tone="primary"
+                onPress={onLibrary}
+              />
             </View>
-            {metrics
-              .filter(({ key }) => key !== "ratings")
-              .map(({ key, label, icon }) => (
-                <View key={key} style={[styles.backupRow, styles.backupInset]}>
-                  <Icon name={icon} size={18} color={palette.violetText} />
-                  <Text style={[styles.backupLabel, styles.backupFlexible]}>
-                    {label} restored
-                  </Text>
-                  <Text style={styles.backupHeading}>
-                    {number(counts[key])}
-                  </Text>
-                </View>
-              ))}
-            <Button
-              label="Back to library"
-              icon="chevronRight"
-              tone="violet"
-              onPress={onLibrary}
-            />
-          </View>
+            <Contents title="Restored from this backup" counts={counts} />
+          </>
         ) : null}
         {state.kind === "failure" ? (
-          <View style={styles.backupCard} accessibilityLiveRegion="polite">
-            <Heading title={state.title} icon="fileWarning" tone="danger" />
-            <Text style={styles.backupCopy}>{state.message}</Text>
-            <Note
-              icon="shield"
-              tone="success"
-              message="Your current library hasn’t changed."
-            />
+          <View style={styles.section} accessibilityLiveRegion="polite">
+            <Heading title={state.title} icon="fileWarning" tone="error" />
+            <Text style={styles.copy}>{state.message}</Text>
+            <Text style={styles.caption}>
+              Your current library hasn’t changed.
+            </Text>
             {state.retry ? (
               <Button
                 label="Review backup again"
-                tone="violet"
+                tone="primary"
                 disabled={busy}
                 onPress={() => {
                   if (state.retry)
@@ -698,187 +696,167 @@ export function BackupRestoreScreen({
                 }}
               />
             ) : null}
-            <Button
-              label="Choose another file"
-              icon="folderOpen"
-              disabled={busy}
-              onPress={selectFile}
-            />
+            {chooseAnother}
           </View>
         ) : null}
-        {busy && state.kind !== "restoring" && !snapshot ? (
-          <ActivityIndicator
-            color={palette.violetText}
-            accessibilityLabel="Working"
-          />
-        ) : null}
-        {notice ? (
-          <Text style={styles.backupMeta} accessibilityLiveRegion="polite">
-            {notice}
-          </Text>
-        ) : null}
       </ScrollView>
-
-      <Modal
-        visible={!!snapshot}
-        transparent
-        animationType="fade"
-        onRequestClose={back}
-      >
-        {snapshot && exportCounts ? (
-          <SafeAreaView
-            style={[dialogStyles.deleteOverlay, styles.backupSheetOverlay]}
-            accessibilityViewIsModal
-          >
-            <Pressable
-              style={dialogStyles.deleteBackdrop}
-              onPress={back}
-              accessible={false}
+      {state.kind === "preview" ? (
+        <View style={styles.footer}>
+          <View style={[styles.frame, styles.footerContent]}>
+            <Button
+              label="Continue to restore"
+              tone="primary"
               disabled={busy}
+              onPress={() => setConfirm(true)}
             />
-            <ScrollView
-              style={styles.backupSheet}
-              contentContainerStyle={styles.backupCard}
-              keyboardShouldPersistTaps="handled"
+          </View>
+        </View>
+      ) : null}
+
+      {snapshot && exportCounts ? (
+        <ActivitySheet
+          title={
+            state.kind === "preview"
+              ? "Save a recovery backup"
+              : "Export backup"
+          }
+          closeLabel="Close export"
+          busy={busy}
+          onClose={back}
+        >
+          <FileCard
+            name={snapshot.name}
+            detail={`Rocket JSON · ${Math.ceil(snapshot.bytes / 1024).toLocaleString()} KB`}
+          />
+          <View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Backup contents"
+              accessibilityValue={{ text: exportSummary }}
+              accessibilityState={{ expanded: showContents }}
+              onPress={() => setShowContents((value) => !value)}
+              style={({ pressed }) => [
+                styles.row,
+                styles.contentsToggle,
+                pressed && styles.dimmed,
+              ]}
             >
-              <View style={styles.backupHandle} />
-              <View style={styles.backupRow}>
-                <Icon name="share" size={20} color={palette.violetText} />
-                <Text
-                  accessibilityRole="header"
-                  style={[styles.backupHeading, styles.backupFlexible]}
-                >
-                  Export backup
-                </Text>
-                <Pressable
-                  onPress={back}
-                  style={styles.backupIconButton}
-                  disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close export"
-                >
-                  <Icon name="x" size={18} color={palette.muted} />
-                </Pressable>
+              <View style={[styles.stack, styles.fill]}>
+                <Text style={styles.rowTitle}>Backup contents</Text>
+                <Text style={styles.copy}>{exportSummary}</Text>
               </View>
-              <FileCard
-                name={snapshot.name}
-                detail={`${dateLabel(snapshot.backup.exportedAt)} · ${number(Math.max(1, Math.ceil(snapshot.bytes / 1024)))} KB · Rocket JSON`}
+              <Icon
+                name={showContents ? "chevronUp" : "chevronDown"}
+                color={palette.violetText}
+                size={20}
               />
-              <View style={styles.backupMetricsStrip}>
-                {metrics
-                  .filter(({ key }) => key !== "ratings")
-                  .map(({ key, label }) => (
-                    <View key={key} style={styles.backupSmallMetric}>
-                      <Text style={styles.backupHeading}>
-                        {number(exportCounts[key])}
-                      </Text>
-                      <Text style={[styles.backupMeta, styles.backupCentered]}>
-                        {label}
-                      </Text>
-                    </View>
-                  ))}
-              </View>
-              <Note
-                icon="lockOpen"
-                tone="amber"
-                message="This file is not encrypted. It contains your private notes, journal entries, activity history, goals, and calendar plans. Provider credentials are not included."
-              />
-              <Note
-                icon="image"
-                message="Cover links are included, not image files. Covers may need an internet connection to load again."
-              />
-              {exportError ? (
-                <Text
-                  accessibilityRole="alert"
-                  style={dialogStyles.deleteError}
-                >
-                  {exportError}
+            </Pressable>
+            {showContents ? (
+              <View style={styles.section}>
+                <Contents counts={exportCounts} />
+                <Text style={styles.caption}>
+                  Your list order and cover links are included.
                 </Text>
-              ) : null}
-              {busy ? (
-                <ActivityIndicator
-                  color={palette.violetText}
-                  accessibilityLabel="Preparing backup file"
-                />
-              ) : null}
-              {canSaveBackup ? (
-                <Button
-                  label="Save backup file"
-                  icon="download"
-                  tone="violet"
-                  disabled={busy}
-                  onPress={() => exportFile("save")}
-                />
-              ) : null}
+              </View>
+            ) : null}
+          </View>
+          {privacy}
+          <Text style={styles.caption}>
+            Provider credentials, app settings, and image files are excluded.
+          </Text>
+          {exportError ? (
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={[styles.caption, styles.error]}
+            >
+              {exportError}
+            </Text>
+          ) : null}
+          <View style={styles.actions}>
+            {canSaveBackup ? (
               <Button
-                label={canSaveBackup ? "Share file" : "Save or share file"}
-                icon="share"
-                tone={canSaveBackup ? "neutral" : "violet"}
+                label="Save backup file"
+                icon="download"
+                tone="primary"
                 disabled={busy}
-                onPress={() => exportFile("share")}
+                pendingLabel={pending === "save" ? "Saving backup…" : undefined}
+                onPress={() => exportFile("save")}
               />
-              <Button label="Cancel" disabled={busy} onPress={back} />
-            </ScrollView>
-          </SafeAreaView>
-        ) : null}
-      </Modal>
+            ) : null}
+            <Button
+              label={canSaveBackup ? "Share file" : "Save or share file"}
+              icon="share"
+              tone={canSaveBackup ? "outline" : "primary"}
+              disabled={busy}
+              pendingLabel={
+                pending === "share" ? "Opening share sheet…" : undefined
+              }
+              onPress={() => exportFile("share")}
+            />
+          </View>
+        </ActivitySheet>
+      ) : null}
 
       <Modal
         visible={confirm && state.kind === "preview"}
         transparent
-        animationType="fade"
+        animationType={reducedMotion ? "none" : "fade"}
         onRequestClose={back}
       >
         {confirm && state.kind === "preview" && counts ? (
-          <SafeAreaView
-            style={dialogStyles.deleteOverlay}
-            accessibilityViewIsModal
-          >
+          <SafeAreaView style={dialog.deleteOverlay}>
             <Pressable
-              style={dialogStyles.deleteBackdrop}
+              style={dialog.deleteBackdrop}
               onPress={back}
               accessible={false}
             />
             <ScrollView
-              style={styles.backupConfirm}
-              contentContainerStyle={styles.backupCard}
+              style={styles.confirmation}
+              contentContainerStyle={styles.overlayContent}
+              accessibilityViewIsModal
+              onAccessibilityEscape={back}
             >
-              <Badge
+              <Heading
+                title={
+                  occupied ? "Replace your library?" : "Restore this backup?"
+                }
                 icon={occupied ? "triangleAlert" : "archiveRestore"}
-                tone={occupied ? "danger" : "violet"}
+                tone={occupied ? "error" : "accent"}
               />
-              <Text accessibilityRole="header" style={styles.backupHero}>
-                {occupied ? "Replace your library?" : "Restore this backup?"}
-              </Text>
-              <Text style={styles.backupCopy}>
+              <Text style={styles.copy}>
                 {occupied
-                  ? "Your current titles, lists, notes, journal entries, activity history, goals, and calendar plans will be replaced. "
-                  : "This imports the backup into your empty library. "}
-                Provider credentials on this device will stay unchanged.
+                  ? "This backup will replace all library data on this device, including your notes, journals, plans, and activity history. Nothing will be merged."
+                  : "This adds the contents of the backup to your empty library."}
               </Text>
-              <View style={styles.backupConfirmSummary}>
+              <View style={styles.comparison}>
                 {occupied ? (
-                  <Text style={[styles.backupMeta, styles.backupStruck]}>
-                    Current on device ·{" "}
-                    {libraryCount(titleCount, listCount, goalCount)}
-                  </Text>
+                  <View style={styles.section}>
+                    <Text style={styles.caption}>On this device now</Text>
+                    <Text style={styles.itemLabel}>{currentSummary}</Text>
+                  </View>
                 ) : null}
-                <Text style={styles.backupViolet}>Incoming restore</Text>
-                <Text style={styles.backupLabel}>
-                  {libraryCount(counts.titles, counts.lists, counts.goals)}
-                </Text>
-                <Text style={styles.backupMeta}>
-                  Provider credentials stay unchanged.
-                </Text>
+                <View
+                  style={[styles.section, occupied && styles.comparisonNext]}
+                >
+                  <Text style={styles.caption}>After restore</Text>
+                  <Text style={styles.itemLabel}>
+                    {libraryCount(counts.titles, counts.lists, counts.goals)}
+                  </Text>
+                </View>
               </View>
-              <Button
-                label={occupied ? "Replace library" : "Restore library"}
-                icon="refresh"
-                tone={occupied ? "danger" : "violet"}
-                disabled={busy}
-                onPress={() => restore(state.file)}
-              />
-              <Button label="Cancel" disabled={busy} onPress={back} />
+              <Text style={styles.caption}>
+                Provider credentials stay on this device.
+              </Text>
+              <View style={styles.actions}>
+                <Button
+                  label={occupied ? "Replace library" : "Restore library"}
+                  tone={occupied ? "danger" : "primary"}
+                  disabled={busy}
+                  onPress={() => restore(state.file)}
+                />
+                <Button label="Cancel" disabled={busy} onPress={back} />
+              </View>
             </ScrollView>
           </SafeAreaView>
         ) : null}

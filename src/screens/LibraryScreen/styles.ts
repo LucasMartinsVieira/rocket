@@ -2,47 +2,6 @@ import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
-  libraryHeading: {
-    flexWrap: "wrap",
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.snug,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  libraryTitleLine: {
-    flexWrap: "wrap",
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: SPACING.sm,
-  },
-  libraryTitle: {
-    color: palette.ink,
-    fontSize: FONT_SIZES.heading,
-    fontWeight: FONT_WEIGHTS.semibold,
-  },
-  libraryTools: {
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-  },
-  countText: {
-    color: palette.muted,
-    fontSize: FONT_SIZES.label,
-    marginTop: SPACING.xs,
-  },
-  viewToggle: {
-    flexDirection: "row",
-    padding: SPACING.xs,
-    borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
-  },
   dateRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -68,12 +27,6 @@ export const useStyles = createThemedStyles((palette) => ({
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-  },
-  libraryBody: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.xs,
-    paddingBottom: 88,
-    flexGrow: 1,
   },
   cardRow: {
     justifyContent: "space-between",
@@ -102,13 +55,6 @@ export const useStyles = createThemedStyles((palette) => ({
     fontWeight: FONT_WEIGHTS.medium,
   },
   pressed: { opacity: 0.7 },
-  emptyState: {
-    flexGrow: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: SPACING.xxl,
-    paddingVertical: SPACING.section,
-  },
   secondaryButton: {
     minHeight: 44,
     marginTop: SPACING.roomy,
@@ -154,19 +100,10 @@ export const useSkeletonStyles = createThemedStyles((palette) => ({
     backgroundColor: palette.surfaceHighest,
   },
   toggle: {
-    width: 158,
-    height: 54,
-    borderRadius: BORDER_RADIUS.pill,
-    backgroundColor: palette.surfaceRaised,
-  },
-  filterRail: {
-    height: 52,
-    flexDirection: "row",
-    overflow: "hidden",
-  },
-  chip: {
-    height: 36,
-    borderRadius: BORDER_RADIUS.pill,
+    width: 88,
+    height: 44,
+    borderRadius: BORDER_RADIUS.xl,
+    borderCurve: "continuous",
     backgroundColor: palette.surfaceRaised,
   },
   grid: {

@@ -33,14 +33,19 @@ import {
 } from "./src/components/ContextActionSheet";
 import { DeleteConfirmationDialog } from "./src/components/DeleteConfirmationDialog";
 import { Icon } from "./src/components/Icon";
+import type { CollectionLayout } from "./src/components/LibraryControls";
 import { BottomTab, isUsableImageUrl } from "./src/components/MediaUI";
 import { useActionStyles } from "./src/components/shared/actions.styles";
 import { useLayoutStyles } from "./src/components/shared/layout.styles";
 import {
-  type CompletionSort,
   completionIndex,
+  DEFAULT_LIBRARY_SORT,
+  DEFAULT_LIST_SORT,
   type FinishFilter,
   filterLibrary,
+  type LibrarySort,
+  type ListSort,
+  sortLibrary,
 } from "./src/library";
 import {
   type CalendarPlan,
@@ -77,6 +82,10 @@ import {
   goalRepository,
 } from "./src/repositories/goalRepository";
 import { journalRepository } from "./src/repositories/journalRepository";
+import {
+  libraryPreferences,
+  listPreferences,
+} from "./src/repositories/libraryPreferences";
 import { listRepository } from "./src/repositories/listRepository";
 import { AboutScreen } from "./src/screens/AboutScreen";
 import {
@@ -105,7 +114,6 @@ import { usePalette } from "./src/themeContext";
 import { useAppUpdates } from "./src/useAppUpdates";
 import { useCalendarNotifications } from "./src/useCalendarNotifications";
 
-type Layout = "covers" | "table";
 type MainTab = "library" | "discovery" | "lists" | "activity";
 
 type ImportTitle = (result: CatalogResult) => void;
@@ -190,15 +198,18 @@ export function AppBody() {
     );
     return () => subscription.remove();
   }, [settingsPage, backToTab, calendarOpen]);
-  const [layout, setLayout] = useState<Layout>("covers");
+  const [layout, setLayout] = useState<CollectionLayout>("covers");
   const [typeFilter, setTypeFilter] = useState<MediaType | "All">("All");
   const [listTypeFilter, setListTypeFilter] = useState<MediaType | "All">(
     "All",
   );
+  const [listSearch, setListSearch] = useState("");
+  const [listLayout, setListLayout] = useState<CollectionLayout>("covers");
+  const [listSort, setListSort] = useState<ListSort>(DEFAULT_LIST_SORT);
   const [statusFilter, setStatusFilter] = useState<MediaStatus | "All">("All");
   const [finishFilter, setFinishFilter] = useState<FinishFilter>("Any");
-  const [completionSort, setCompletionSort] =
-    useState<CompletionSort>("Recently added");
+  const [librarySort, setLibrarySort] =
+    useState<LibrarySort>(DEFAULT_LIBRARY_SORT);
   const [search, setSearch] = useState("");
   const [editorVisible, setEditorVisible] = useState(false);
   const [detailRoutes, setDetailRoutes] = useState<DetailRoute[]>([]);
@@ -243,19 +254,24 @@ export function AppBody() {
     setReady(false);
     setDatabaseError("");
     try {
-      const [nextPlans, nextGoals, preferences] = await Promise.all([
-        calendarPlanRepository.list(),
-        goalRepository.list(),
-        activityPreferences.load().catch(() => null),
-        refresh(),
-        __DEV__
-          ? new Promise<void>((resolve) =>
-              setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
-            )
-          : undefined,
-      ]);
+      const [nextPlans, nextGoals, preferences, savedSort, savedListSort] =
+        await Promise.all([
+          calendarPlanRepository.list(),
+          goalRepository.list(),
+          activityPreferences.load().catch(() => null),
+          libraryPreferences.loadSort().catch(() => DEFAULT_LIBRARY_SORT),
+          listPreferences.loadSort().catch(() => DEFAULT_LIST_SORT),
+          refresh(),
+          __DEV__
+            ? new Promise<void>((resolve) =>
+                setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
+              )
+            : undefined,
+        ]);
       setPlans(nextPlans);
       setGoals(nextGoals);
+      setLibrarySort(savedSort);
+      setListSort(savedListSort);
       if (preferences) {
         setPreference(preferences.dates);
         setPeriod(preferences.period);
@@ -277,25 +293,34 @@ export function AppBody() {
     () => completionIndex(activities, finishFilter),
     [activities, finishFilter],
   );
+  const sortedEntries = useMemo(
+    () => sortLibrary(entries, librarySort),
+    [entries, librarySort],
+  );
   const shownEntries = useMemo(
     () =>
-      filterLibrary(entries, {
+      filterLibrary(sortedEntries, {
         search,
         type: typeFilter,
         status: statusFilter,
         completions: matchingCompletions,
-        sort: finishFilter === "Not recorded" ? completionSort : undefined,
       }),
-    [
-      entries,
-      typeFilter,
-      statusFilter,
-      search,
-      matchingCompletions,
-      finishFilter,
-      completionSort,
-    ],
+    [sortedEntries, typeFilter, statusFilter, search, matchingCompletions],
   );
+  const sortSaveFailed = () => {
+    Alert.alert(
+      "Could not save sort order",
+      "Your selection will apply for this session.",
+    );
+  };
+  const changeLibrarySort = (sort: LibrarySort) => {
+    setLibrarySort(sort);
+    void libraryPreferences.saveSort(sort).catch(sortSaveFailed);
+  };
+  const changeListSort = (sort: ListSort) => {
+    setListSort(sort);
+    void listPreferences.saveSort(sort).catch(sortSaveFailed);
+  };
 
   const viewingList = lists.find((list) => list.id === viewingListId);
   const contextEntry =
@@ -336,6 +361,8 @@ export function AppBody() {
         icon,
       );
       await refresh();
+      setListSearch("");
+      if (listTypeFilter !== "All") setListTypeFilter(type);
       return null;
     } catch (error) {
       return error instanceof Error && /unique|constraint/i.test(error.message)
@@ -348,14 +375,22 @@ export function AppBody() {
     setDeletingList(list);
   };
 
+  const saveMembership = async (
+    mediaId: string,
+    listId: string,
+    included: boolean,
+  ) => {
+    await listRepository.setMembership(mediaId, listId, included);
+    await refresh();
+  };
+
   const changeListMembership = async (
     mediaId: string,
     listId: string,
     included: boolean,
   ) => {
     try {
-      await listRepository.setMembership(mediaId, listId, included);
-      await refresh();
+      await saveMembership(mediaId, listId, included);
     } catch (error) {
       Alert.alert(
         "Could not update list",
@@ -431,9 +466,12 @@ export function AppBody() {
     setPlans((current) => current.filter((plan) => !ids.has(plan.id)));
   };
 
-  const updateEntryDates = (
+  const updateEntry = (
     id: string,
-    change: EntryActivityDates & { status?: MediaStatus; updatedAt: string },
+    change: { updatedAt: string } & (
+      | (EntryActivityDates & { status?: MediaStatus })
+      | { note: string }
+    ),
   ) => {
     setEntries((current) =>
       current
@@ -454,7 +492,7 @@ export function AppBody() {
       return remove ? rest : [activity, ...rest];
     });
     if (activity.current) {
-      updateEntryDates(activity.mediaId, {
+      updateEntry(activity.mediaId, {
         startDate: remove ? null : activity.startDate,
         endDate: remove ? null : activity.endDate,
         updatedAt,
@@ -575,7 +613,7 @@ export function AppBody() {
         canReopen && change.status === "In Progress",
       );
       if (result) {
-        updateEntryDates(entry.id, {
+        updateEntry(entry.id, {
           ...result.change,
           updatedAt: result.updatedAt,
         });
@@ -594,16 +632,15 @@ export function AppBody() {
   const addJournalEntry = async (id: string) => {
     const body = detailJournalDrafts[id]?.trim();
     if (!body) return;
-    try {
-      await journalRepository.create(id, body);
-      await loadDetailJournal(id);
-      setDetailJournalDrafts((current) => ({ ...current, [id]: "" }));
-    } catch {
+    await journalRepository.create(id, body);
+    setDetailJournalDrafts((current) => ({ ...current, [id]: "" }));
+    // A failed refresh must not invite a second insert.
+    await loadDetailJournal(id).catch(() => {
       Alert.alert(
-        "Could not save journal entry",
-        "Your text is still here. Try again.",
+        "Journal entry saved",
+        "Could not refresh the journal. Reopen this title to see your entry.",
       );
-    }
+    });
   };
 
   const changeDetailRating = async (id: string, rating: number | null) => {
@@ -805,7 +842,7 @@ export function AppBody() {
     return (
       <BackupRestoreScreen
         goalCount={goals.length}
-        titleCount={entries.length}
+        entries={entries}
         listCount={lists.length}
         onBack={() => setSettingsPage("settings")}
         onLibrary={() => {
@@ -814,7 +851,6 @@ export function AppBody() {
           setTypeFilter("All");
           setStatusFilter("All");
           setFinishFilter("Any");
-          setCompletionSort("Recently added");
           setSettingsPage(null);
         }}
         onRestored={(backup) => {
@@ -825,6 +861,8 @@ export function AppBody() {
           setPlans(backup.plans);
           setLists(library.lists);
           setListEntryOrder(library.order);
+          setListSearch("");
+          setListTypeFilter("All");
           setDetailRoutes([]);
           setDetailJournals({});
           setDetailJournalDrafts({});
@@ -852,7 +890,7 @@ export function AppBody() {
             : { display: "none" }
         }
       >
-        <View>
+        <View style={settingsPage ? layoutStyles.fill : undefined}>
           {settingsPage ? (
             <View style={styles.createListTopRow}>
               <Pressable
@@ -867,7 +905,10 @@ export function AppBody() {
               >
                 <Icon name="chevronLeft" size={22} color={palette.ink} />
               </Pressable>
-              <Text style={styles.screenTitle}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.screenTitle, layoutStyles.fill]}
+              >
                 {settingsTitles[settingsPage]}
               </Text>
             </View>
@@ -996,8 +1037,8 @@ export function AppBody() {
               setStatusFilter={setStatusFilter}
               finishFilter={finishFilter}
               setFinishFilter={setFinishFilter}
-              completionSort={completionSort}
-              setCompletionSort={setCompletionSort}
+              librarySort={librarySort}
+              setLibrarySort={changeLibrarySort}
               onAddFinishDate={openFinishDate}
               wide={wide}
               width={width}
@@ -1008,6 +1049,7 @@ export function AppBody() {
             />
           ) : creatingList ? (
             <CreateListScreen
+              initialType={listTypeFilter === "All" ? "Anime" : listTypeFilter}
               entries={entries}
               lists={lists}
               onCreate={createCustomList}
@@ -1069,13 +1111,18 @@ export function AppBody() {
             <ListsScreen
               lists={lists}
               entries={entries}
+              order={listEntryOrder}
+              search={listSearch}
+              setSearch={setListSearch}
+              layout={listLayout}
+              setLayout={setListLayout}
+              sort={listSort}
+              setSort={changeListSort}
               typeFilter={listTypeFilter}
               setTypeFilter={setListTypeFilter}
-              onCreatePress={() => setCreatingList(true)}
               onOpen={(list) => {
                 setViewingListId(list.id);
               }}
-              onDelete={confirmDeleteList}
               onShowActions={(list) =>
                 setContextSelection({ kind: "list", id: list.id })
               }
@@ -1177,14 +1224,26 @@ export function AppBody() {
         </View>
       ) : null}
 
-      {tab === "library" && !calendarOpen && !settingsPage ? (
+      {(tab === "library" || tab === "lists") &&
+      !creatingList &&
+      !viewingList &&
+      !calendarOpen &&
+      !settingsPage ? (
         <Pressable
-          onPress={() => openEditor()}
+          onPress={() => {
+            if (tab === "library") openEditor();
+            else {
+              Keyboard.dismiss();
+              setCreatingList(true);
+            }
+          }}
           style={styles.floatingAdd}
           accessibilityRole="button"
-          accessibilityLabel="Add title"
+          accessibilityLabel={tab === "library" ? "Add title" : "New list"}
         >
-          <Text style={styles.floatingAddText}>＋ Add title</Text>
+          <Text style={styles.floatingAddText}>
+            {tab === "library" ? "＋ Add title" : "＋ New list"}
+          </Text>
         </Pressable>
       ) : null}
 
@@ -1226,6 +1285,11 @@ export function AppBody() {
                   : undefined;
               const openTitle = (title: CatalogResult) =>
                 openRelated(title, route.onImport);
+              const openCreator = (credit: CreatorCredit) =>
+                setDetailRoutes((routes) => [
+                  ...routes,
+                  { kind: "creator", credit, onImport: route.onImport },
+                ]);
               return (
                 <View
                   // biome-ignore lint/suspicious/noArrayIndexKey: Layers retain their position until popped.
@@ -1287,7 +1351,7 @@ export function AppBody() {
                       }
                       lists={lists}
                       onToggleList={(listId, included) =>
-                        void changeListMembership(entry.id, listId, included)
+                        saveMembership(entry.id, listId, included)
                       }
                       onOpenLists={() => {
                         setDetailRoutes([]);
@@ -1299,8 +1363,15 @@ export function AppBody() {
                         setViewingListId(null);
                         setTab("lists");
                       }}
-                      onAddJournal={() => void addJournalEntry(entry.id)}
+                      onSaveNote={async (note) => {
+                        updateEntry(
+                          entry.id,
+                          await entryRepository.setNote(entry.id, note),
+                        );
+                      }}
+                      onAddJournal={() => addJournalEntry(entry.id)}
                       onRemove={() => deleteDetailEntry(entry.id)}
+                      onCreator={openCreator}
                       onRelated={openTitle}
                     />
                   ) : route.kind === "creator" ? (
@@ -1323,12 +1394,7 @@ export function AppBody() {
                       onOpenSaved={(saved) =>
                         openDetails(saved, route.onImport)
                       }
-                      onCreator={(credit) =>
-                        setDetailRoutes((routes) => [
-                          ...routes,
-                          { kind: "creator", credit, onImport: route.onImport },
-                        ])
-                      }
+                      onCreator={openCreator}
                       onRelated={openTitle}
                     />
                   ) : null}
@@ -1375,12 +1441,7 @@ export function AppBody() {
           }
           onToggleMembership={async (listId, included) => {
             if (!contextEntry) return;
-            await listRepository.setMembership(
-              contextEntry.id,
-              listId,
-              included,
-            );
-            await refresh();
+            await saveMembership(contextEntry.id, listId, included);
           }}
           onDuplicate={async () => {
             if (!contextList) return;

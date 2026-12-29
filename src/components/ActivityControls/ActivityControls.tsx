@@ -96,6 +96,7 @@ export function ActivitySheet({
           onAccessibilityEscape={dismiss}
         >
           <ScrollView
+            automaticallyAdjustKeyboardInsets
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={
               title && footer ? s.editorContent : s.content

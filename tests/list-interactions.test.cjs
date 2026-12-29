@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { load: loadModule } = require("./helpers/catalog-module.cjs");
 const { mount } = require("./helpers/native-ui.cjs");
 const {
   isStyleModule,
@@ -18,10 +19,11 @@ function load(file, reducedMotion = false) {
   const element = (type, props) => ({ type, props });
   const dependencies = {
     "react/jsx-runtime": { jsx: element, jsxs: element, Fragment: "Fragment" },
-    react: {},
+    react: { useMemo: (fn) => fn() },
     "react-native-reanimated": { useReducedMotion: () => reducedMotion },
     "react-native": {
       useWindowDimensions: () => ({ width: 400 }),
+      Keyboard: { dismiss: () => {} },
       FlatList: "FlatList",
       Pressable: "Pressable",
       ScrollView: "ScrollView",
@@ -29,12 +31,13 @@ function load(file, reducedMotion = false) {
       View: "View",
     },
     "../../theme": { palette: {}, SPACING: { lg: 16 } },
+    "../../library": loadModule("library.ts"),
     "../../model": { LIST_ACCENT_COLOR: { Dusk: "#7C3AED" }, STATUSES: [] },
     "../Icon": { Icon: "Icon" },
     "../../components/Icon": { Icon: "Icon" },
     "../../components/LibraryControls": {
-      LibrarySearch: "LibrarySearch",
-      FinishDateFilter: "FinishDateFilter",
+      CollectionFilters: "CollectionFilters",
+      CollectionToolbar: "CollectionToolbar",
       CompletionOrder: "CompletionOrder",
       useLibraryControlStyles: () => ({}),
     },
@@ -42,8 +45,8 @@ function load(file, reducedMotion = false) {
       Cover: "Cover",
       MediaCard: "MediaCard",
       MediaRow: "MediaRow",
+      ToggleButton: "ToggleButton",
     },
-    "../../components/MediaTypeFilter": { MediaTypeFilter: "MediaTypeFilter" },
   };
   const code = ts.transpileModule(
     fs.readFileSync(path.join(__dirname, "../src", file), "utf8"),
@@ -127,14 +130,14 @@ test("undated covers and table rows keep title actions separate from date editin
       hasAnyEntries: true,
       width: 400,
       finishFilter: "Not recorded",
-      completionSort: "Title A–Z",
+      librarySort: "Title A–Z",
       onOpen: (item) => actions.push(["open", item]),
       onAddFinishDate: (item) => actions.push(["edit", item]),
       setSearch: (value) => actions.push(value),
       setTypeFilter: (value) => actions.push(value),
       setStatusFilter: (value) => actions.push(value),
       setFinishFilter: (value) => actions.push(value),
-      setCompletionSort: (value) => actions.push(value),
+      setLibrarySort: (value) => actions.push(value),
     });
     const list = nodes(tree).find((node) => node.type === "FlatList").props;
     const cell = nodes(list.renderItem({ item: entry }));
@@ -154,7 +157,6 @@ test("undated covers and table rows keep title actions separate from date editin
       "All",
       "All",
       "Any",
-      "Recently added",
     ]);
   }
 });
@@ -174,6 +176,7 @@ test("the update notice opens and dismisses separately alongside wide table head
   const list = nodes(tree).find((node) => node.type === "FlatList");
   const header = nodes(list.props.ListHeaderComponent);
   assert.ok(header.some((node) => node.props.children === "Status"));
+  assert.ok(header.some((node) => node.props.children === "Rating"));
   const [open, dismiss] = header.filter((node) => node.type === "Pressable");
   assert.match(dismiss.props.accessibilityLabel, /Dismiss.*1\.5\.0/);
   open.props.onPress();
@@ -263,9 +266,65 @@ test("library table rows have no right chevron and remain pressable", () => {
   }
 });
 
-test("whole list cards include covers and empty areas in their open target, with separate delete", () => {
+test("library covers and both table layouts show only the saved personal rating", () => {
+  const { MediaCard, MediaRow } = load("components/MediaUI/MediaUI.tsx");
+  for (const [Component, wide] of [
+    [MediaCard, false],
+    [MediaRow, false],
+    [MediaRow, true],
+  ]) {
+    for (const rating of [null, 1, 5]) {
+      const tree = Component({
+        entry: {
+          title: "Title",
+          type: "Book",
+          status: "Completed",
+          releaseYear: 2026,
+          rating,
+        },
+        wide,
+      });
+      const score = nodes(tree).find(
+        (node) => node.type.name === "PersonalRating",
+      );
+      const content = score.type(score.props);
+      if (rating === null) {
+        assert.equal(content, null);
+        assert.doesNotMatch(tree.props.accessibilityLabel, /rating/i);
+        continue;
+      }
+      assert.equal(
+        tree.props.accessibilityLabel,
+        `Title, Book, 2026, Completed, Your rating: ${rating} out of 5`,
+      );
+      const star = nodes(content).find((node) => node.props.name === "star");
+      assert.ok(star.props.fill);
+      assert.ok(
+        nodes(content).some((node) => node.props.children === `${rating}/5`),
+      );
+      assert.equal(
+        nodes(content).some((node) => node.type === "Pressable"),
+        false,
+      );
+    }
+  }
+});
+
+function renderListCard(tree) {
+  const feed = nodes(tree).find((node) => node.type === "FlatList").props;
+  const item = feed.renderItem({ item: feed.data[0] });
+  return item.type(item.props);
+}
+
+test("list previews follow saved order and the overflow button opens actions without deleting", () => {
   const { ListsScreen } = load("screens/ListsScreen/ListsScreen.tsx");
-  for (const count of [0, 5]) {
+  for (const [count, layout] of [
+    [0, "covers"],
+    [1, "table"],
+    [2, "covers"],
+    [5, "covers"],
+    [5, "table"],
+  ]) {
     const list = {
       id: "list",
       name: "Books",
@@ -280,45 +339,44 @@ test("whole list cards include covers and empty areas in their open target, with
       listIds: [list.id],
     }));
     let opened = 0;
-    let deleted = 0;
     let menus = 0;
+    const ids = entries.map((entry) => entry.id).reverse();
     const tree = ListsScreen({
       lists: [list],
       entries,
+      layout,
+      order: { [list.id]: ids },
+      search: "",
+      sort: "Name A–Z",
       typeFilter: "All",
-      setTypeFilter: () => {},
-      onCreatePress: () => {},
       onOpen: (value) => {
         assert.equal(value, list);
         opened += 1;
-      },
-      onDelete: (value) => {
-        assert.equal(value, list);
-        deleted += 1;
       },
       onShowActions: (value) => {
         assert.equal(value, list);
         menus += 1;
       },
     });
-    const card = nodes(tree).find(
-      (node) => node.props.style === "collectionCard",
-    );
-    const [open, remove] = card.props.children;
+    const card = renderListCard(tree);
+    const [open, menu] = card.props.children;
     assert.equal(open.type, "Pressable");
-    assert.equal(remove.type, "Pressable");
-    assert.match(open.props.accessibilityLabel, /^Open Books/);
-    assert.equal(remove.props.accessibilityLabel, "Delete Books");
-    assert.equal(open.props.style({ pressed: false })[0], "collectionOpen");
+    assert.equal(menu.type, "Pressable");
+    assert.equal(
+      open.props.accessibilityLabel,
+      `Open Books, Book list, ${count} ${count === 1 ? "title" : "titles"}`,
+    );
+    assert.equal(menu.props.accessibilityLabel, "Actions for Books");
+    assert.equal(open.props.delayLongPress, 200);
     assert.equal(open.props.style({ pressed: true })[1], "entryPressed");
     assert.equal(open.props.style({ pressed: true })[2], "entryPressedMotion");
-    assert.equal(
-      nodes(open).some(
-        (node) =>
-          node.props.style === (count ? "listPreviewRow" : "listEmptyHint"),
-      ),
-      true,
+    assert.deepEqual(
+      nodes(open)
+        .filter((node) => node.type === "Cover")
+        .map((node) => node.props.title),
+      ids.slice(0, 3).map((id) => `Title ${id}`),
     );
+    assert.ok(nodes(open).some((node) => node.props.name === "book"));
     assert.equal(
       nodes(open).filter((node) => node.type === "Pressable").length,
       1,
@@ -329,15 +387,15 @@ test("whole list cards include covers and empty areas in their open target, with
     );
     open.props.onPress();
     assert.equal(opened, 1);
-    assert.equal(deleted, 0);
-    remove.props.onPress();
+    assert.equal(menus, 0);
+    menu.props.onPress();
     assert.equal(opened, 1);
-    assert.equal(deleted, 1);
+    assert.equal(menus, 1);
     open.props.onLongPress();
     open.props.onAccessibilityAction({
       nativeEvent: { actionName: "showMenu" },
     });
-    assert.equal(menus, 2);
+    assert.equal(menus, 3);
     assert.equal(opened, 1);
   }
 });
@@ -397,10 +455,14 @@ test("media and list entries show stronger held feedback and retain static feedb
     const lists = ListsScreen({
       lists: [list],
       entries: [],
+      order: {},
+      search: "",
+      sort: "Name A–Z",
+      layout: "covers",
       typeFilter: "All",
     });
     cards.push(
-      nodes(lists).find((node) =>
+      nodes(renderListCard(lists)).find((node) =>
         node.props.accessibilityLabel?.startsWith("Open Books"),
       ),
     );

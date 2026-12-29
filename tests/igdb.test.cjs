@@ -91,6 +91,34 @@ test("personal credentials use Twitch POST body; IGDB gets only token and Client
   assert.equal(result.results[0].adapterId, "igdb");
   assert.equal("rating" in result.results[0], false);
 });
+test("saved game lookup uses the exact slug and keeps company IDs separate", async () => {
+  const { igdb, calls } = adapter([
+    auth,
+    {
+      data: [
+        {
+          ...game,
+          involved_companies: [
+            { developer: true, company: { id: 1, name: "Same" } },
+            { publisher: true, company: { id: 2, name: "Same" } },
+          ],
+        },
+      ],
+    },
+    { data: [game] },
+  ]);
+  const signal = new AbortController().signal;
+  await assert.rejects(igdb.creditsForSlug('title";', signal), /Invalid/);
+  assert.equal(calls.length, 0);
+  const credits = await igdb.creditsForSlug(game.slug, signal);
+  assert.match(calls[1].options.body, /where slug = "game-title"; limit 1;/);
+  assert.deepEqual(
+    Array.from(credits, (item) => `${item.id}:${item.roles}`),
+    ["1:Developer", "2:Publisher"],
+  );
+  await assert.rejects(igdb.creditsForSlug("other", signal), /match/);
+});
+
 test("search safely quotes user input and uses pagination lookahead", async () => {
   const api = adapter([
     auth,

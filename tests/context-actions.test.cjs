@@ -319,17 +319,15 @@ test("outside tap dismisses during duplication and late completion cannot close 
   assert.equal(closed, 1);
 });
 
-test("list details retain title actions and save a separate, unfiltered reorder draft", async () => {
-  const members = [
-    { ...entry, alternateTitles: [] },
-    { ...entry, alternateTitles: [], id: "second", title: "Second" },
-  ];
-  const changes = [];
-  const accents = [];
-  let finishSave;
-  let menus = 0;
-  let removed = 0;
-  let opened = 0;
+function mountReorder(props, reducedMotion = false) {
+  let frame;
+  const offsets = [];
+  const pendingRN = [];
+  const pendingUI = [];
+  let pauseUI = false;
+  let listRef;
+  const sharedValues = [];
+  let sharedIndex = 0;
   const nativeGesture = () => ({});
   const pan = () => {
     const gesture = {
@@ -343,17 +341,13 @@ test("list details retain title actions and save a separate, unfiltered reorder 
         return gesture;
       },
       blocksExternalGesture: () => gesture,
-      runOnJS: () => gesture,
+      runOnJS: () => assert.fail("Drag must stay on the UI thread"),
       onStart: (start) => {
         gesture.start = start;
         return gesture;
       },
       onUpdate: (update) => {
         gesture.update = update;
-        return gesture;
-      },
-      onEnd: (end) => {
-        gesture.end = end;
         return gesture;
       },
       onFinalize: (finalize) => {
@@ -363,6 +357,327 @@ test("list details retain title actions and save a separate, unfiltered reorder 
     };
     return gesture;
   };
+  const editor = mount(
+    "screens/ListViewScreen/ReorderTitles.tsx",
+    "ReorderTitles",
+    props,
+    {
+      "react-native-gesture-handler": {
+        Gesture: { Native: nativeGesture, Pan: pan },
+        GestureDetector: "GestureDetector",
+        GestureHandlerRootView: "GestureHandlerRootView",
+      },
+      "../../components/ActivityControls": {
+        Action: "Action",
+        ActivitySheet: "ActivitySheet",
+      },
+      "../../components/Icon": { Icon: "Icon" },
+      "../../components/MediaUI": { Cover: "Cover" },
+      "react-native-reanimated": {
+        __esModule: true,
+        default: { View: "AnimatedView", Text: "Text", FlatList: "FlatList" },
+        useSharedValue: (value) => (sharedValues[sharedIndex++] ??= { value }),
+        useAnimatedRef: () => (listRef ??= {}),
+        useAnimatedScrollHandler: (handler) => (listRef.onScroll = handler),
+        useAnimatedStyle: (fn) => {
+          const style = fn();
+          for (const key of Object.keys(style)) {
+            Object.defineProperty(style, key, { get: () => fn()[key] });
+          }
+          return style;
+        },
+        useDerivedValue: (fn) => ({
+          get value() {
+            return fn();
+          },
+        }),
+        scrollTo: (ref, _x, y) => {
+          offsets.push(y);
+          ref.onScroll({ contentOffset: { y } });
+        },
+        useReducedMotion: () => reducedMotion,
+      },
+      "react-native-worklets": {
+        scheduleOnRN: (fn, ...args) => pendingRN.push(() => fn(...args)),
+        scheduleOnUI: (fn) => {
+          if (pauseUI) pendingUI.push(fn);
+          else fn();
+        },
+      },
+    },
+    {},
+    {
+      requestAnimationFrame: (fn) => {
+        frame = fn;
+        return 1;
+      },
+      cancelAnimationFrame: () => {
+        frame = null;
+      },
+    },
+  );
+  return {
+    ...editor,
+    render: (props) => {
+      sharedIndex = 0;
+      return editor.render(props);
+    },
+    pendingRN,
+    flushRN: () => {
+      for (const call of pendingRN.splice(0)) call();
+    },
+    pauseUI: () => {
+      pauseUI = true;
+    },
+    resumeUI: () => {
+      pauseUI = false;
+      for (const call of pendingUI.splice(0)) call();
+    },
+    offsets,
+    tick: (time) => {
+      const callback = frame;
+      frame = null;
+      callback?.(time);
+    },
+    hasFrame: () => !!frame,
+  };
+}
+
+const reorderFeed = (modal) =>
+  nodes(modal).find((n) => n.type === "FlatList").props;
+const panFor = (modal) =>
+  nodes(modal).find(
+    (n) => n.type === "GestureDetector" && n.props.gesture.start,
+  ).props.gesture;
+const order = (modal) =>
+  Array.from(reorderFeed(modal).data, (item) => item.title);
+const expand = (node) => {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node?.props) return node;
+  if (typeof node.type === "function") return expand(node.type(node.props));
+  return {
+    ...node,
+    props: { ...node.props, children: expand(node.props.children) },
+  };
+};
+const rawRow = (modal, title) => {
+  const { data, renderItem } = reorderFeed(modal);
+  const index = data.findIndex((item) => item.title === title);
+  return byLabel(renderItem({ item: data[index], index }), `Reorder ${title}`);
+};
+const row = (modal, title) => expand(rawRow(modal, title));
+const lifted = (modal) =>
+  nodes(modal).find(
+    (n) => n.props.importantForAccessibility === "no-hide-descendants",
+  );
+const rowMotion = (modal, title) =>
+  nodes(row(modal, title))
+    .flatMap((n) => (Array.isArray(n.props.style) ? n.props.style : []))
+    .find((style) => style?.transform);
+
+function longList(reducedMotion = false) {
+  const entries = Array.from({ length: 100 }, (_, i) => ({
+    ...entry,
+    id: `e${i + 1}`,
+    title: `Book ${i + 1}`,
+  }));
+  const saves = [];
+  const editor = mountReorder(
+    {
+      list: { ...bookList, accent: "Dusk" },
+      entries,
+      onSave: async (ids) => saves.push(Array.from(ids)),
+      onClose: () => {},
+    },
+    reducedMotion,
+  );
+  const modal = editor.render();
+  const viewport = nodes(modal).find((n) => n.props.onLayout);
+  const feed = reorderFeed(modal);
+  const { length } = feed.getItemLayout(entries, 0);
+  viewport.props.onLayout({ nativeEvent: { layout: { height: length * 4 } } });
+  return { editor, saves, length };
+}
+
+test("dragging at either edge scrolls a long list, updates the preview and stops on drop or interruption", async (t) => {
+  const { editor, saves, length } = longList();
+  const { offsets, pendingRN } = editor;
+  t.after(() => editor.unmount());
+  row(editor.render(), "Book 3").props.onAccessibilityAction({
+    nativeEvent: { actionName: "decrement" },
+  });
+  const modal = editor.render();
+  const save = (modal) => byLabel(modal, "Save list order").props;
+  const undo = (modal) => byLabel(modal, "Undo last move").props;
+  assert.equal(save(modal).disabled, false);
+  assert.equal(undo(modal).disabled, false);
+  const assertActionsBlocked = async () => {
+    await save(modal).onPress();
+    undo(modal).onPress();
+    assert.deepEqual(saves, []);
+    assert.equal(reorderFeed(editor.render()).data, reorderFeed(modal).data);
+  };
+  const gesture = panFor(modal);
+  const bottom = 4 * length - 1;
+  const data = reorderFeed(modal).data;
+  gesture.start({ y: length / 2 });
+  assert.equal(pendingRN.length, 1);
+  await assertActionsBlocked();
+  editor.flushRN();
+  const active = editor.render();
+  assert.equal(save(active).disabled, true);
+  assert.equal(undo(active).disabled, true);
+  gesture.update({ y: bottom });
+  for (let i = 1; i <= 60; i++) editor.tick(i * 16);
+  assert.ok(offsets.at(-1) > 4 * length);
+  assert.equal(pendingRN.length, 0);
+  assert.equal(reorderFeed(editor.render()).data, data);
+  gesture.finalize({ y: bottom }, true);
+  assert.equal(editor.hasFrame(), false);
+  assert.equal(pendingRN.length, 1);
+  await assertActionsBlocked();
+  editor.pauseUI();
+  editor.flushRN();
+  const committed = editor.render();
+  assert.equal(lifted(committed), undefined);
+  assert.notEqual(
+    rawRow(committed, "Book 1").props.children[1].key,
+    rawRow(active, "Book 1").props.children[1].key,
+  );
+  assert.equal(rowMotion(committed, "Book 1").opacity, 1);
+  assert.equal(rowMotion(committed, "Book 1").transform[0].translateY, 0);
+  await save(committed).onPress();
+  undo(committed).onPress();
+  assert.deepEqual(saves, []);
+  assert.equal(reorderFeed(editor.render()).data, reorderFeed(committed).data);
+  editor.resumeUI();
+  const after = order(committed);
+  const first = after.indexOf("Book 1");
+  assert.ok(first > 6);
+  const up = panFor(editor.render());
+  up.start({ y: length / 2 });
+  up.update({ y: 0 });
+  for (let i = 1; i <= 85; i++) editor.tick(i * 16);
+  assert.equal(offsets.at(-1), 0);
+  assert.equal(editor.hasFrame(), false);
+  up.finalize({ y: 0 }, false);
+  editor.flushRN();
+  assert.deepEqual(order(editor.render()), after);
+  await byLabel(editor.render(), "Save list order").props.onPress();
+  assert.equal(saves[0].length, 100);
+  assert.equal(new Set(saves[0]).size, 100);
+  assert.equal(saves[0][first], "e1");
+});
+
+test("a cancelled or unchanged drag hides its preview immediately and cannot clear the next drag", (t) => {
+  const { editor, length } = longList();
+  t.after(() => editor.unmount());
+  for (const success of [false, true]) {
+    const gesture = panFor(editor.render());
+    const start = length * 0.5;
+    gesture.start({ y: start });
+    editor.flushRN();
+    const preview = editor.render();
+    const overlayStyle = lifted(preview).props.style.at(-1);
+    gesture.update({ y: start + length });
+    assert.equal(overlayStyle.opacity, 1);
+    assert.equal(rowMotion(preview, "Book 1").opacity, 0);
+    assert.equal(rowMotion(preview, "Book 2").transform[0].translateY, -length);
+    gesture.finalize({ y: start }, success);
+    assert.equal(overlayStyle.opacity, 0);
+    assert.equal(rowMotion(preview, "Book 1").opacity, 1);
+    assert.equal(rowMotion(preview, "Book 2").transform[0].translateY, 0);
+    assert.equal(editor.pendingRN.length, 1);
+
+    // Another pickup can't get ahead of the React commit or its UI acknowledgement.
+    const attempt = panFor(editor.render());
+    attempt.start({ y: start + length });
+    attempt.finalize({ y: start + length * 2 }, true);
+    assert.equal(editor.pendingRN.length, 1);
+    editor.pauseUI();
+    editor.flushRN();
+    const settled = editor.render();
+    assert.equal(lifted(settled), undefined);
+    assert.deepEqual(order(settled).slice(0, 3), [
+      "Book 1",
+      "Book 2",
+      "Book 3",
+    ]);
+    attempt.start({ y: start + length });
+    assert.equal(editor.pendingRN.length, 0);
+    attempt.finalize({ y: start + length * 2 }, true);
+    editor.resumeUI();
+  }
+
+  const next = panFor(editor.render());
+  next.start({ y: length * 1.5 });
+  editor.flushRN();
+  assert.ok(lifted(editor.render()));
+  next.finalize({ y: length * 0.5 }, true);
+  editor.flushRN();
+  const settled = editor.render();
+  assert.deepEqual(order(settled).slice(0, 3), ["Book 2", "Book 1", "Book 3"]);
+  assert.equal(row(settled, "Book 2").props.disabled, false);
+});
+
+test("tap to move validates positions, reveals the destination and supports repeated Undo", (t) => {
+  const { editor, length, saves } = longList(true);
+  t.after(() => editor.unmount());
+  const modal = () => editor.render();
+  const choose = (title) => row(modal(), title).props.onPress();
+  const sheet = () =>
+    nodes(modal()).find((n) => n.type === "ActivitySheet")?.props;
+  const field = () => byLabel(modal(), "Position from 1 to 100").props;
+  const action = (label) =>
+    nodes(modal()).find((n) => n.props.label === label).props;
+  assert.equal(modal().props.animationType, "none");
+  choose("Book 2");
+  assert.equal(sheet().subtitle, "Book 2");
+  assert.equal(action("Move").disabled, true);
+  for (const value of ["", "0", "-5", "1.5", "2e1", "101"]) {
+    field().onChangeText(value);
+    assert.equal(action("Move").disabled, true);
+    field().onSubmitEditing();
+    assert.equal(order(modal())[1], "Book 2");
+  }
+  field().onChangeText("80");
+  assert.equal(action("Move").disabled, false);
+  action("Move").onPress();
+  assert.equal(sheet(), undefined);
+  assert.equal(order(modal())[79], "Book 2");
+  assert.equal(editor.offsets.at(-1), 77.5 * length);
+  choose("Book 2");
+  action("Move to bottom").onPress();
+  assert.equal(order(modal()).at(-1), "Book 2");
+  row(modal(), "Book 2").props.onAccessibilityAction({
+    nativeEvent: { actionName: "activate" },
+  });
+  assert.equal(action("Move to bottom").disabled, true);
+  action("Move to top").onPress();
+  assert.equal(order(modal())[0], "Book 2");
+  choose("Book 2");
+  assert.equal(action("Move to top").disabled, true);
+  sheet().onClose();
+  for (const index of [99, 79, 1]) {
+    byLabel(modal(), "Undo last move").props.onPress();
+    assert.equal(order(modal())[index], "Book 2");
+  }
+  assert.equal(byLabel(modal(), "Save list order").props.disabled, true);
+  assert.equal(byLabel(modal(), "Undo last move").props.disabled, true);
+  assert.deepEqual(saves, []);
+});
+
+test("list details retain title actions and save a separate, unfiltered reorder draft", async () => {
+  const members = [
+    { ...entry, alternateTitles: [] },
+    { ...entry, alternateTitles: [], id: "second", title: "Second" },
+  ];
+  const changes = [];
+  const accents = [];
+  let finishSave;
+  let menus = 0;
+  let removed = 0;
+  let opened = 0;
   const ui = mount(
     "screens/ListViewScreen/ListViewScreen.tsx",
     "ListViewScreen",
@@ -395,11 +710,7 @@ test("list details retain title actions and save a separate, unfiltered reorder 
       onChangeIcon: async () => {},
     },
     {
-      "react-native-gesture-handler": {
-        Gesture: { Native: nativeGesture, Pan: pan },
-        GestureDetector: "GestureDetector",
-        GestureHandlerRootView: "GestureHandlerRootView",
-      },
+      "./ReorderTitles": { ReorderTitles: "ReorderTitles" },
       "react-native-reanimated": {
         useReducedMotion: () => false,
       },
@@ -432,24 +743,16 @@ test("list details retain title actions and save a separate, unfiltered reorder 
   assert.deepEqual(Array.from(data), members);
   assert.equal(numColumns, 2);
   let tree = renderBrowse();
-  const reorderModal = (tree) =>
-    nodes(tree).find(
-      (node) => node.type === "Modal" && byLabel(node, "Save list order"),
-    );
-  const row = (modal, title) => byLabel(modal, `Reorder ${title}`);
-  const gestureFor = (modal, title) =>
-    nodes(modal).find(
-      (node) =>
-        node.type === "GestureDetector" &&
-        node.props.children.props.accessibilityLabel === `Reorder ${title}`,
-    ).props.gesture;
-  const measureRows = (modal) => {
-    row(modal, "My title").props.onLayout({
-      nativeEvent: { layout: { y: 40, height: 56 } },
-    });
-    row(modal, "Second").props.onLayout({
-      nativeEvent: { layout: { y: 108, height: 64 } },
-    });
+  let editor;
+  const reorderModal = (tree) => {
+    const dialog = nodes(tree).find((node) => node.type === "ReorderTitles");
+    if (!dialog) {
+      editor?.unmount();
+      editor = null;
+      return;
+    }
+    editor ??= mountReorder(dialog.props);
+    return editor.render(dialog.props);
   };
   byLabel(tree, "Open My title").props.onPressIn();
   tree = renderBrowse();
@@ -489,42 +792,48 @@ test("list details retain title actions and save a separate, unfiltered reorder 
   let modal = reorderModal(ui.render());
   assert.equal(byLabel(modal, "Open My title"), undefined);
   assert.equal(row(modal, "My title").props.onLongPress, undefined);
-  assert.equal(row(modal, "My title").props.accessibilityActions.length, 1);
-  assert.equal(byLabel(modal, "Save list order").props.disabled, true);
-  measureRows(modal);
-  const gesture = gestureFor(modal, "Second");
-  assert.equal(gesture.delay, 250);
-  gesture.start();
-  gesture.update({ translationY: -80 });
-  modal = reorderModal(ui.render());
-  const rowOffset = (modal, title) =>
-    row(modal, title).props.style.find((style) => style?.transform)
-      ?.transform[0].translateY;
-  assert.equal(rowOffset(modal, "My title"), 76);
-  assert.equal(row(modal, "My title").props.accessibilityValue.now, 2);
-  assert.equal(row(modal, "Second").props.accessibilityValue.now, 1);
-  assert.equal(byLabel(modal, "Save list order").props.disabled, true);
-  assert.equal(
-    row(modal, "Second").props.style.includes("reorderDragging"),
-    true,
+  assert.deepEqual(
+    Array.from(
+      row(modal, "My title").props.accessibilityActions,
+      (action) => action.name,
+    ),
+    ["activate", "increment"],
   );
-  gesture.update({ translationY: -20 });
+  assert.match(text(modal), /Reading.*2.*titles/s);
+  assert.match(text(row(modal, "My title")), /2026 · Author/);
+  assert.ok(
+    nodes(row(modal, "My title")).some(
+      (n) => n.type === "Cover" && n.props.title === "My title",
+    ),
+  );
+  assert.equal(byLabel(modal, "Save list order").props.disabled, true);
+  assert.equal(byLabel(modal, "Undo last move").props.disabled, true);
+  const gesture = panFor(modal);
+  assert.equal(gesture.delay, 250);
+  gesture.start({ y: 115 });
+  editor.flushRN();
+  gesture.update({ y: 38 });
   modal = reorderModal(ui.render());
-  assert.equal(rowOffset(modal, "My title"), undefined);
-  assert.equal(row(modal, "My title").props.accessibilityValue.now, 1);
-  gesture.update({ translationY: -80 });
-  gesture.end({ translationY: -80 }, false);
-  gesture.finalize();
+  assert.deepEqual(order(modal), ["My title", "Second"]);
+  assert.equal(rowMotion(modal, "My title").transform[0].translateY, 78);
+  assert.equal(byLabel(modal, "Save list order").props.disabled, true);
+  assert.match(text(expand(modal)), /Second.*2026/);
+  gesture.update({ y: 95 });
   modal = reorderModal(ui.render());
-  assert.equal(rowOffset(modal, "My title"), undefined);
-  assert.match(text(modal), /1\s*\.\s*My title.*2\s*\.\s*Second/s);
+  assert.equal(rowMotion(modal, "My title").transform[0].translateY, 0);
+  gesture.update({ y: 35 });
+  gesture.finalize({ y: 35 }, false);
+  editor.flushRN();
+  modal = reorderModal(ui.render());
+  assert.deepEqual(order(modal), ["My title", "Second"]);
+  assert.equal(editor.hasFrame(), false);
 
   // Screen-reader users can still move the title without a drag or visible arrows.
   row(modal, "Second").props.onAccessibilityAction({
     nativeEvent: { actionName: "decrement" },
   });
   modal = reorderModal(ui.render());
-  assert.match(text(modal), /1\s*\.\s*Second.*2\s*\.\s*My title/s);
+  assert.deepEqual(order(modal), ["Second", "My title"]);
   byLabel(modal, "Cancel reordering").props.onPress();
   assert.equal(reorderModal(ui.render()), undefined);
   assert.equal(changes.length, 0);
@@ -532,11 +841,10 @@ test("list details retain title actions and save a separate, unfiltered reorder 
 
   byLabel(renderBrowse(), "Reorder titles").props.onPress();
   modal = reorderModal(ui.render());
-  measureRows(modal);
-  const drop = gestureFor(modal, "Second");
-  drop.start();
-  drop.end({ translationY: -80 }, true);
-  drop.finalize();
+  const drop = panFor(modal);
+  drop.start({ y: 115 });
+  drop.finalize({ y: 35 }, true);
+  editor.flushRN();
   byLabel(reorderModal(ui.render()), "Save list order").props.onPress();
   await settle();
   modal = reorderModal(ui.render());

@@ -1,98 +1,226 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Action, ActivitySheet } from "../../components/ActivityControls";
 import { Icon } from "../../components/Icon";
-import { useActionStyles } from "../../components/shared/actions.styles";
-import { useLayoutStyles } from "../../components/shared/layout.styles";
 import { usePalette } from "../../themeContext";
-import { useProviderCardStyles } from "../shared/providerCards.styles";
+import { useProviderRows } from "../shared/providerRows.styles";
 import { lucideLicense } from "./lucideLicense";
-import { styles } from "./styles";
+import { useStyles } from "./styles";
 
 const sources = [
   {
     name: "MDBList",
-    text: "Movie and TV catalog metadata and weekly charts provided by MDBList.",
+    icon: "clapperboard",
+    credit: "Movies, TV shows and weekly charts",
     url: "https://mdblist.com/",
+    notice:
+      "MDBList provides movie and TV metadata and weekly charts. The original providers’ terms also apply to their data and artwork.",
+    terms: "MDBList terms",
+    termsUrl: "https://mdblist.com/terms/",
   },
   {
-    name: "IGDB",
-    text: "Game data and cover images provided by IGDB.com. IGDB access is subject to the Twitch Developer Service Agreement. Commercial or monetized distribution requires arranging an IGDB partnership; a Credits page alone is not approval.",
-    url: "https://www.igdb.com/",
-  },
-  {
-    name: "OMDb",
-    text: "Previously imported movie and TV metadata provided by OMDb API. Content is licensed under CC BY-NC 4.0; third-party rights may apply.",
-    url: "https://www.omdbapi.com/",
+    name: "Tenrai",
+    icon: "sparkles",
+    credit: "Anime and manga from MyAnimeList",
+    url: "https://tenrai.org/",
+    notice:
+      "Tenrai provides access to the MyAnimeList catalog. Rights to the underlying content and artwork remain with their owners. Neither service endorses Rocket.",
+    terms: "Tenrai terms",
+    termsUrl: "https://tenrai.org/terms",
   },
   {
     name: "Open Library",
-    text: "Book metadata and covers provided by Open Library. Each catalog result links to its source.",
+    icon: "book",
+    credit: "Book details, editions and covers",
     url: "https://openlibrary.org/",
+    notice:
+      "Open Library provides book metadata and covers. Each result links to its source. Individual contributions and cover art may carry separate rights.",
+    terms: "Open Library licensing",
+    termsUrl: "https://openlibrary.org/developers/licensing",
   },
   {
-    name: "Tenrai & MyAnimeList",
-    text: "Anime and manga metadata from the MyAnimeList catalog via Tenrai. Rocket is not endorsed by these services.",
-    url: "https://tenrai.org/",
+    name: "IGDB",
+    icon: "gamepad",
+    credit: "Game details and cover art",
+    url: "https://www.igdb.com/",
+    notice:
+      "Game data and cover images come from IGDB.com. Access is subject to the Twitch Developer Service Agreement. Commercial or monetized distribution requires an IGDB partnership. Attribution alone does not grant approval.",
+    terms: "Twitch Developer Service Agreement",
+    termsUrl: "https://www.twitch.tv/p/legal/developer-agreement/",
   },
-];
+  {
+    name: "OMDb",
+    icon: "history",
+    credit: "Earlier movie and TV imports",
+    url: "https://www.omdbapi.com/",
+    notice:
+      "Earlier movie and TV imports used the OMDb API. OMDb licenses its content under CC BY-NC 4.0 for noncommercial use. Third-party rights may also apply.",
+    terms: "OMDb terms",
+    termsUrl: "https://www.omdbapi.com/legal.htm",
+  },
+] as const;
+
+const notices = [
+  {
+    kind: "catalog",
+    title: "Catalog terms",
+    description: "Data and artwork rights",
+    icon: "info",
+  },
+  {
+    kind: "icons",
+    title: "Open-source licenses",
+    description: "Lucide and Feather icons",
+    icon: "grid",
+  },
+] as const;
 
 export function CreditsScreen() {
-  const [licenseExpanded, setLicenseExpanded] = useState(false);
-  const layoutStyles = useLayoutStyles();
-  const providerCardStyles = useProviderCardStyles();
-  const actionStyles = useActionStyles();
+  const styles = useProviderRows();
+  const licenses = useStyles();
   const palette = usePalette();
+  const [notice, setNotice] = useState<(typeof notices)[number] | null>(null);
+  const [failedUrl, setFailedUrl] = useState("");
+  const opening = useRef(false);
+
+  async function open(url: string) {
+    if (opening.current) return;
+    opening.current = true;
+    setFailedUrl("");
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setFailedUrl(url);
+    } finally {
+      opening.current = false;
+    }
+  }
+
+  const linkError = (
+    <View style={styles.error}>
+      <Text style={styles.errorText} accessibilityLiveRegion="polite">
+        Couldn’t open this page. Try again or copy the link into a browser.
+      </Text>
+      <Text selectable style={styles.address}>
+        {failedUrl}
+      </Text>
+    </View>
+  );
+  const close = () => {
+    setNotice(null);
+    setFailedUrl("");
+  };
+
   return (
-    <ScrollView
-      style={layoutStyles.fill}
-      contentContainerStyle={providerCardStyles.providersBody}
-    >
-      <View style={providerCardStyles.providerCard}>
-        <Text
-          style={providerCardStyles.providerName}
-          accessibilityRole="header"
-        >
-          Open-source licenses
-        </Text>
-        <Pressable
-          onPress={() => setLicenseExpanded((expanded) => !expanded)}
-          style={styles.licenseToggle}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: licenseExpanded }}
-        >
-          <Text style={[actionStyles.quietActionText, styles.licenseLabel]}>
-            Lucide and Feather icons
+    <>
+      <ScrollView contentContainerStyle={styles.body}>
+        <View>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Data sources
           </Text>
-          <Icon
-            name={licenseExpanded ? "chevronDown" : "chevronRight"}
-            size={20}
-            color={palette.violetText}
-            accessible={false}
-          />
-        </Pressable>
-        {licenseExpanded ? (
-          <Text selectable style={providerCardStyles.vaultDescription}>
-            {lucideLicense}
-          </Text>
-        ) : null}
-      </View>
-      <Text style={providerCardStyles.vaultTitle}>Data sources & credits</Text>
-      {sources.map((source) => (
-        <View key={source.name} style={providerCardStyles.providerCard}>
-          <Text style={providerCardStyles.providerName}>{source.name}</Text>
-          <Text style={providerCardStyles.vaultDescription}>{source.text}</Text>
-          <Pressable
-            onPress={() =>
-              void Linking.openURL(source.url).catch(() => undefined)
-            }
-            style={actionStyles.quietAction}
-            accessibilityRole="link"
-            accessibilityLabel={`Visit ${source.name}`}
-          >
-            <Text style={actionStyles.quietActionText}>{source.url}</Text>
-          </Pressable>
+          {sources.map((source) => (
+            <View key={source.url}>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Visit ${source.name}, ${source.credit}`}
+                onPress={() => void open(source.url)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <View style={styles.mediaIcon}>
+                  <Icon
+                    name={source.icon}
+                    size={21}
+                    color={palette.violetText}
+                  />
+                </View>
+                <View style={[styles.label, styles.seam]}>
+                  <View style={styles.copy}>
+                    <Text style={styles.name}>{source.name}</Text>
+                    <Text style={styles.description}>{source.credit}</Text>
+                  </View>
+                  <Icon name="externalLink" size={17} color={palette.quiet} />
+                </View>
+              </Pressable>
+              {failedUrl === source.url ? linkError : null}
+            </View>
+          ))}
         </View>
-      ))}
-    </ScrollView>
+        <View>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Licenses & terms
+          </Text>
+          <View style={licenses.notices}>
+            {notices.map((item, index) => (
+              <Pressable
+                key={item.kind}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.title}, ${item.description}`}
+                onPress={() => setNotice(item)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <Icon name={item.icon} size={20} color={palette.muted} />
+                <View style={[styles.label, index === 0 && styles.seam]}>
+                  <View style={styles.copy}>
+                    <Text style={styles.name}>{item.title}</Text>
+                    <Text style={styles.description}>{item.description}</Text>
+                  </View>
+                  <Icon name="chevronRight" size={20} color={palette.quiet} />
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+      {notice ? (
+        <ActivitySheet
+          title={notice.title}
+          subtitle={
+            notice.kind === "icons"
+              ? "Lucide (ISC) and Feather (MIT)"
+              : undefined
+          }
+          closeLabel={`Close ${notice.title.toLowerCase()}`}
+          onClose={close}
+          footer={
+            <View style={licenses.footer}>
+              <Action label="Done" onPress={close} />
+            </View>
+          }
+        >
+          {notice.kind === "catalog" ? (
+            sources.map((source) => (
+              <View key={source.url} style={licenses.notice}>
+                <Text accessibilityRole="header" style={styles.name}>
+                  {source.name}
+                </Text>
+                <Text selectable style={styles.prose}>
+                  {source.notice}
+                </Text>
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => void open(source.termsUrl)}
+                  style={({ pressed }) => [
+                    styles.link,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.linkText}>{source.terms}</Text>
+                  <Icon
+                    name="externalLink"
+                    size={15}
+                    color={palette.violetText}
+                  />
+                </Pressable>
+                {failedUrl === source.termsUrl ? linkError : null}
+              </View>
+            ))
+          ) : (
+            <Text selectable style={styles.prose}>
+              {lucideLicense}
+            </Text>
+          )}
+        </ActivitySheet>
+      ) : null}
+    </>
   );
 }

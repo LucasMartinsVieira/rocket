@@ -1,67 +1,40 @@
-import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Pressable, Text, View } from "react-native";
 import { Icon } from "../../components/Icon";
 import {
-  CompletionOrder,
-  FinishDateFilter,
-  LibrarySearch,
+  CollectionFilters,
+  type CollectionLayout,
+  CollectionToolbar,
+  type SearchFilters,
+  type TitleFilters,
 } from "../../components/LibraryControls";
-import { MediaTypeFilter } from "../../components/MediaTypeFilter";
-import {
-  MediaCard,
-  MediaRow,
-  StatusChip,
-  ToggleButton,
-} from "../../components/MediaUI";
+import { MediaCard, MediaRow } from "../../components/MediaUI";
 import {
   getWideCoverGrid,
   useLayoutStyles,
 } from "../../components/shared/layout.styles";
-import type { CompletionSort, FinishFilter } from "../../library";
-import {
-  type MediaEntry,
-  type MediaStatus,
-  type MediaType,
-  STATUSES,
-} from "../../model";
+import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
+import { LIBRARY_SORTS, type LibrarySort } from "../../library";
+import type { MediaEntry } from "../../model";
 import { usePalette } from "../../themeContext";
 import { useStyles } from "./styles";
 
-type Layout = "covers" | "table";
-
-type Props = {
-  updateVersion: string | null;
-  onOpenUpdate: () => void;
-  onDismissUpdate: () => void;
-  entries: MediaEntry[];
-  hasAnyEntries: boolean;
-  layout: Layout;
-  setLayout: (layout: Layout) => void;
-  search: string;
-  setSearch: (value: string) => void;
-  typeFilter: MediaType | "All";
-  setTypeFilter: (value: MediaType | "All") => void;
-  statusFilter: MediaStatus | "All";
-  setStatusFilter: (value: MediaStatus | "All") => void;
-  finishFilter: FinishFilter;
-  setFinishFilter: (value: FinishFilter) => void;
-  completionSort: CompletionSort;
-  setCompletionSort: (value: CompletionSort) => void;
-  onAddFinishDate: (entry: MediaEntry) => void;
-  wide: boolean;
-  width: number;
-  onOpen: (entry: MediaEntry) => void;
-  onShowActions: (entry: MediaEntry) => void;
-};
-
-const statusLabels: Record<MediaStatus | "All", string> = {
-  All: "All statuses",
-  Planned: "Planned",
-  "In Progress": "In Progress",
-  Completed: "Completed",
-  Paused: "Paused",
-  Dropped: "Dropped",
-  Revisiting: "Revisiting",
-};
+type Props = SearchFilters &
+  TitleFilters & {
+    librarySort: LibrarySort;
+    setLibrarySort: (sort: LibrarySort) => void;
+    updateVersion: string | null;
+    onOpenUpdate: () => void;
+    onDismissUpdate: () => void;
+    entries: MediaEntry[];
+    hasAnyEntries: boolean;
+    layout: CollectionLayout;
+    setLayout: (layout: CollectionLayout) => void;
+    onAddFinishDate: (entry: MediaEntry) => void;
+    wide: boolean;
+    width: number;
+    onOpen: (entry: MediaEntry) => void;
+    onShowActions: (entry: MediaEntry) => void;
+  };
 
 function CardRowSeparator() {
   const styles = useStyles();
@@ -76,85 +49,51 @@ export function LibraryScreen({
   hasAnyEntries,
   layout,
   setLayout,
-  search,
-  setSearch,
-  typeFilter,
-  setTypeFilter,
-  statusFilter,
-  setStatusFilter,
-  finishFilter,
-  setFinishFilter,
-  completionSort,
-  setCompletionSort,
+  librarySort,
+  setLibrarySort,
   onAddFinishDate,
   wide,
   width,
   onOpen,
   onShowActions,
+  ...filters
 }: Props) {
   const palette = usePalette();
   const layoutStyles = useLayoutStyles();
+  const mediaStyles = useMediaStyles();
   const styles = useStyles();
   const covers = layout === "covers";
   const wideGrid = wide ? getWideCoverGrid(width) : undefined;
   const columns = covers ? (wideGrid?.columns ?? 2) : 1;
   const columnStyle = wide ? layoutStyles.wideGrid : styles.cardRow;
   const showTableHeader = !covers && wide && entries.length > 0;
+  const { typeFilter, statusFilter, finishFilter } = filters;
   const undated = finishFilter === "Not recorded";
+  const clearFilters = () => {
+    filters.setTypeFilter("All");
+    filters.setStatusFilter("All");
+    filters.setFinishFilter("Any");
+  };
 
   return (
     <>
-      <View style={styles.libraryHeading}>
-        <View style={styles.libraryTitleLine}>
-          <Text style={styles.libraryTitle}>My library</Text>
-          <Text style={styles.countText}>
-            {entries.length} {entries.length === 1 ? "title" : "titles"}
-          </Text>
-        </View>
-        {undated ? (
-          <CompletionOrder
-            value={completionSort}
-            onChange={setCompletionSort}
-          />
-        ) : null}
-      </View>
-      <LibrarySearch value={search} onChange={setSearch} />
-      <View style={styles.libraryTools}>
-        <View style={styles.viewToggle}>
-          <ToggleButton
-            label="Covers"
-            mark="grid"
-            active={layout === "covers"}
-            onPress={() => setLayout("covers")}
-          />
-          <ToggleButton
-            label="Table"
-            mark="list"
-            active={layout === "table"}
-            onPress={() => setLayout("table")}
-          />
-        </View>
-        <FinishDateFilter value={finishFilter} onChange={setFinishFilter} />
-      </View>
-      <MediaTypeFilter value={typeFilter} onChange={setTypeFilter} />
-      <ScrollView
-        horizontal
-        style={layoutStyles.horizontalFilterRail}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={layoutStyles.chipRail}
-      >
-        {(["All", ...STATUSES] as const).map((status) => (
-          <StatusChip
-            key={status}
-            label={statusLabels[status]}
-            status={status === "All" ? null : status}
-            selected={statusFilter === status}
-            onPress={() => setStatusFilter(status)}
-          />
-        ))}
-      </ScrollView>
+      <CollectionFilters
+        {...filters}
+        scope="library"
+        sort={librarySort}
+        setSort={setLibrarySort}
+        sortOptions={LIBRARY_SORTS}
+        count={entries.length}
+        onClear={clearFilters}
+      />
+      <CollectionToolbar
+        noun="title"
+        count={entries.length}
+        layout={layout}
+        setLayout={setLayout}
+      />
       <FlatList
-        key={`${layout}-${columns}-${finishFilter}-${undated ? completionSort : ""}`}
+        key={`${layout}-${columns}-${typeFilter}-${statusFilter}-${finishFilter}-${librarySort}`}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         data={entries}
@@ -166,7 +105,7 @@ export function LibraryScreen({
         maxToRenderPerBatch={covers ? 4 : 12}
         windowSize={7}
         style={layoutStyles.fill}
-        contentContainerStyle={styles.libraryBody}
+        contentContainerStyle={layoutStyles.collectionBody}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
           const title = covers ? (
@@ -254,6 +193,9 @@ export function LibraryScreen({
                   <Text style={styles.tableHeading}>Type</Text>
                   <Text style={styles.tableHeading}>Year</Text>
                   <Text style={styles.tableHeading}>Status</Text>
+                  <Text style={[styles.tableHeading, mediaStyles.ratingColumn]}>
+                    Rating
+                  </Text>
                   {undated ? (
                     <Text style={[styles.tableHeading, styles.wideDate]}>
                       Finish date
@@ -265,7 +207,7 @@ export function LibraryScreen({
           ) : undefined
         }
         ListEmptyComponent={
-          <View style={styles.emptyState}>
+          <View style={layoutStyles.emptyState}>
             <Text style={layoutStyles.emptyTitle}>
               {hasAnyEntries
                 ? "No titles in this view"
@@ -280,11 +222,8 @@ export function LibraryScreen({
               <Pressable
                 style={styles.secondaryButton}
                 onPress={() => {
-                  setSearch("");
-                  setTypeFilter("All");
-                  setStatusFilter("All");
-                  setFinishFilter("Any");
-                  setCompletionSort("Recently added");
+                  filters.setSearch("");
+                  clearFilters();
                 }}
                 accessibilityRole="button"
               >

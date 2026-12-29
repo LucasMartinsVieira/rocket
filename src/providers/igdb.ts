@@ -178,6 +178,17 @@ export class IgdbAdapter implements CatalogAdapter {
     return this.normalize(data[0]);
   }
 
+  async creditsForSlug(slug: string, signal: AbortSignal) {
+    if (!/^[a-z0-9-]+$/.test(slug)) throw new Error("Invalid IGDB game slug.");
+    const games = await this.request(
+      `${fields}; where slug = ${JSON.stringify(slug)}; limit 1;`,
+      signal,
+    );
+    if (row(games[0]).slug !== slug)
+      throw new Error("Could not match this game on IGDB.");
+    return this.normalize(games[0]).credits ?? [];
+  }
+
   async companyPage(
     id: string,
     role: "Developer" | "Publisher",

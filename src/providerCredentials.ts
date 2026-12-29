@@ -36,6 +36,12 @@ export async function purgeProviderCredentials() {
     ? (JSON.parse(rawIndex) as Array<{ id: string }>).map((entry) => entry.id)
     : [];
   const ids = new Set([...BUILT_IN_IDS, ...RETIRED_IDS, ...legacyIds]);
-  await Promise.all([...ids].map(deleteProviderCredential));
+  // Wait for every delete before Settings refreshes the remaining providers.
+  const results = await Promise.allSettled(
+    [...ids].map(deleteProviderCredential),
+  );
+  if (results.some((result) => result.status === "rejected")) {
+    throw new Error("Could not remove all provider credentials.");
+  }
   await SecureStore.deleteItemAsync(INDEX_KEY);
 }

@@ -20,6 +20,7 @@ import {
   Clock,
   Copy,
   Download,
+  Ellipsis,
   ExternalLink,
   Eye,
   EyeOff,
@@ -28,6 +29,7 @@ import {
   Flame,
   FolderOpen,
   FolderUp,
+  Funnel,
   Gamepad2,
   Globe,
   Grid2X2,
@@ -64,6 +66,7 @@ import {
   TriangleAlert,
   Trophy,
   Tv,
+  Undo2,
   UserRound,
   X,
 } from "lucide-react-native";
@@ -80,9 +83,11 @@ const icons = {
   chevronRight: ChevronRight,
   chevronUp: ChevronUp,
   clapperboard: Clapperboard,
+  ellipsis: Ellipsis,
   eye: Eye,
   eyeOff: EyeOff,
   film: Film,
+  filter: Funnel,
   gamepad: Gamepad2,
   grid: Grid2X2,
   library: Library,
@@ -137,6 +142,7 @@ const icons = {
   tag: Tag,
   triangleAlert: TriangleAlert,
   tv: Tv,
+  undo: Undo2,
 } satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof icons;

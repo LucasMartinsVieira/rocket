@@ -1,12 +1,18 @@
 import { StyleSheet } from "react-native";
-import { SPACING } from "../../theme";
+import { BORDER_RADIUS, SPACING } from "../../theme";
+import { createThemedStyles } from "../../themeContext";
 
-export const styles = StyleSheet.create({
-  licenseToggle: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
+export const useStyles = createThemedStyles((palette) => ({
+  notices: {
+    paddingLeft: SPACING.roomy,
+    paddingRight: SPACING.md,
+    borderRadius: BORDER_RADIUS.lg,
+    backgroundColor: palette.surface,
   },
-  licenseLabel: { flex: 1 },
-});
+  notice: { gap: SPACING.xs },
+  footer: {
+    borderTopColor: palette.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: SPACING.xs,
+  },
+}));

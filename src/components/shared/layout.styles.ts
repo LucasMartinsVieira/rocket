@@ -1,14 +1,13 @@
 import { FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
-const minimumWideCoverWidth = 160;
 const coverGap = SPACING.lg;
 
-export function getWideCoverGrid(windowWidth: number) {
+export function getWideCoverGrid(windowWidth: number, minimumWidth = 160) {
   const contentWidth = Math.max(0, windowWidth - 2 * SPACING.lg);
   const columns = Math.max(
     1,
-    Math.floor((contentWidth + coverGap) / (minimumWideCoverWidth + coverGap)),
+    Math.floor((contentWidth + coverGap) / (minimumWidth + coverGap)),
   );
   const cardWidth = (contentWidth - (columns - 1) * coverGap) / columns;
   return { columns, cardWidth };
@@ -23,9 +22,21 @@ export const useLayoutStyles = createThemedStyles((palette) => ({
     paddingTop: SPACING.xs,
     paddingBottom: SPACING.xs,
   },
-  horizontalFilterRail: { flexGrow: 0, flexShrink: 0, height: 52 },
   fill: { flex: 1 },
   wideGrid: { justifyContent: "flex-start", columnGap: coverGap },
+  collectionBody: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.xs,
+    paddingBottom: 88,
+    flexGrow: 1,
+  },
+  emptyState: {
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: SPACING.xxl,
+    paddingVertical: SPACING.section,
+  },
   emptyTitle: {
     color: palette.ink,
     fontSize: FONT_SIZES.body,
