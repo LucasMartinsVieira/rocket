@@ -319,6 +319,9 @@ function ChartPicker<Chart extends string>({
   );
 }
 
+const cardTitleLines = 2;
+const cardTitleLineHeight = 21;
+
 function TitleCard({
   title,
   width,
@@ -332,6 +335,10 @@ function TitleCard({
 }) {
   const palette = usePalette();
   const styles = useStyles();
+  const { fontScale = 1, scale = 1 } = useWindowDimensions();
+  // Android rounds each scaled line up to a whole device pixel.
+  const linePixels = Math.ceil(cardTitleLineHeight * fontScale * scale);
+  const titleHeight = (cardTitleLines * linePixels) / scale;
   const facts =
     title.release?.label ??
     [
@@ -369,7 +376,13 @@ function TitleCard({
           </View>
         ) : null}
       </View>
-      <Text style={styles.title} numberOfLines={2}>
+      <Text
+        numberOfLines={cardTitleLines}
+        style={[
+          styles.title,
+          { lineHeight: cardTitleLineHeight, minHeight: titleHeight },
+        ]}
+      >
         {title.title}
       </Text>
       {facts ? (
@@ -377,7 +390,9 @@ function TitleCard({
           {facts}
         </Text>
       ) : null}
-      {saved ? <Text style={styles.saved}>In your library</Text> : null}
+      {saved ? (
+        <Text style={[styles.saved, styles.cardSaved]}>In your library</Text>
+      ) : null}
     </Pressable>
   );
 }
