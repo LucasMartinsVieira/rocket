@@ -67,6 +67,7 @@ import {
   type MediaStatus,
   type MediaType,
   openLibraryWorkId,
+  originalBookTitle,
   type PlanDraft,
 } from "./src/model";
 import { findSavedRelatedTitle } from "./src/relatedTitles";
@@ -436,11 +437,13 @@ export function AppBody() {
 
   const openCatalogDraft = (result: CatalogResult) => {
     openEditor();
+    const original = originalBookTitle(result);
     setDraft({
       ...emptyDraft(),
       type: result.type,
       creatorRole: CREATOR_ROLE[result.type],
       ...editionEntryFields(result, result.bookEdition),
+      alternateTitles: original ? [original] : [],
       creator: result.creator,
       releaseYear: result.releaseYear,
       duration: result.duration ?? null,

@@ -28,7 +28,7 @@ function loadCatalogSearch(catalogAdapters) {
   return exports;
 }
 
-const { catalog } = require("./helpers/catalog-module.cjs");
+const { catalog, load } = require("./helpers/catalog-module.cjs");
 
 test("registered movie and game adapters page independently and route previews after a provider failure", async () => {
   const first = {
@@ -69,6 +69,7 @@ test("registered movie and game adapters page independently and route previews a
     id: "openlibrary:OL123W",
     adapterId: "books",
     title: "First book",
+    coverUri: "https://example.com/original.jpg",
     type: "Book",
     provider: "Open Library",
     sourceUrl: "https://openlibrary.org/works/OL123W",
@@ -161,11 +162,8 @@ test("registered movie and game adapters page independently and route previews a
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
       "../../model": {
+        ...load("model.ts"),
         formatDuration: (_, value) => `${value} seasons`,
-        openLibraryWorkId: (entry) =>
-          entry.type === "Book"
-            ? /\/works\/(OL\d+W)/.exec(entry.sourceUrl)?.[1]
-            : undefined,
       },
       "../../catalogSearch": loadCatalogSearch({
         ...tenraiAdapters,
@@ -344,10 +342,68 @@ test("registered movie and game adapters page independently and route previews a
     (node) => node.type === "BookEditionControl",
   );
   assert.equal(editionControl.props.workId, "OL123W");
-  const edition = { id: "OL456M", publicationYear: 2000 };
+  const edition = {
+    id: "OL456M",
+    title: "Filhos de Duna",
+    language: "Portuguese",
+    publisher: "Aleph",
+    publicationYear: 2021,
+    coverUri: "https://example.com/aleph.jpg",
+    summary: "Sinopse em português",
+  };
+  const bookCover = (tree) =>
+    nodes(tree).find(
+      (node) => node.type === "Cover" && node.props.type === "Book",
+    ).props;
+  const changeEdition = (tree, value) =>
+    nodes(tree)
+      .find((node) => node.type === "BookEditionControl")
+      .props.onChange(value);
   editionControl.props.onChange(edition);
   tree = ui.render();
+  assert.equal(bookCover(tree).uri, edition.coverUri);
+  assert.equal(bookCover(tree).title, edition.title);
+  assert.match(text(tree), /Original title:\s+First book/);
+  assert.match(text(tree), /Sinopse em português/);
+  assert.doesNotMatch(text(tree), /Book synopsis/);
+  assert.match(
+    text(tree),
+    /IMPORT PREVIEW\s+Filhos de Duna\s+Portuguese · Aleph · 2021/,
+  );
+  assert.ok(byLabel(tree, "Preview Filhos de Duna"));
+
+  changeEdition(tree, {
+    ...edition,
+    title: "Second edition",
+    summary: "",
+    coverUri: "",
+  });
+  tree = ui.render();
+  assert.equal(bookCover(tree).uri, book.coverUri);
+  assert.match(text(tree), /Book synopsis/);
+  assert.match(text(tree), /IMPORT PREVIEW\s+Second edition/);
+  changeEdition(tree, undefined);
+  tree = ui.render();
+  assert.match(text(tree), /IMPORT PREVIEW\s+First book \(2024\)/);
+  assert.doesNotMatch(text(tree), /Original title:|Aleph/);
+  assert.equal(bookCover(tree).title, book.title);
+
+  changeEdition(tree, edition);
+  byLabel(ui.render(), "Preview Third game").props.onPress();
+  await settle();
+  tree = ui.render();
+  assert.match(text(tree), /IMPORT PREVIEW\s+Third game/);
+  assert.doesNotMatch(text(tree), /Filhos de Duna|Aleph|Sinopse em português/);
+  assert.equal(bookCover(tree).uri, book.coverUri);
+  byLabel(tree, "Preview First book").props.onPress();
+  await settle();
+  tree = ui.render();
+  assert.match(text(tree), /Book synopsis/);
+  changeEdition(tree, edition);
+  tree = ui.render();
   byLabel(tree, "Fill Add Title form").props.onPress();
+  assert.equal(imported.at(-1).title, book.title);
+  assert.equal(imported.at(-1).sourceUrl, book.sourceUrl);
   assert.equal(imported.pop().bookEdition, edition);
   const originalEntries = [
     {

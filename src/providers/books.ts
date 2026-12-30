@@ -220,6 +220,7 @@ export class BooksAdapter implements CatalogAdapter {
         title !== titleKey(work.title) &&
         title === titleKey(translated)
       ) {
+        work.bookWorkTitle = work.title;
         work.title = translated;
         work.coverUri = cover(edition.cover_i) || work.coverUri;
       }

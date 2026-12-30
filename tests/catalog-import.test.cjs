@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const ts = require("typescript");
+const { load } = require("./helpers/catalog-module.cjs");
 
 const model = {};
 vm.runInNewContext(
@@ -74,6 +75,7 @@ function importInto(sourceUrl, overrides = {}, confirm = true, rating = 4) {
     result: { ...result, ...overrides },
     CREATOR_ROLE: { Game: "Developer", Book: "Author" },
     editionEntryFields: model.editionEntryFields,
+    originalBookTitle: model.originalBookTitle,
     setValue: (key, value) => {
       draft[key] = value;
     },
@@ -168,6 +170,7 @@ test("import uses the selected edition title, summary, and cover when available"
   };
   const { draft } = importInto("", {
     type: "Book",
+    title: "Original title",
     sourceUrl: "https://openlibrary.org/works/OL123W",
     bookEdition: edition,
   });
@@ -175,6 +178,38 @@ test("import uses the selected edition title, summary, and cover when available"
   assert.equal(draft.title, edition.title);
   assert.equal(draft.summary, edition.summary);
   assert.equal(draft.releaseYear, 2000);
+  assert.deepEqual(Array.from(draft.alternateTitles), [
+    "Alias",
+    "Original title",
+  ]);
+  const { filterLibrary } = load("library.ts");
+  for (const search of ["Original title", "Edition title"]) {
+    assert.equal(
+      filterLibrary([draft], { search, type: "Book", completions: null })
+        .length,
+      1,
+    );
+  }
+});
+
+test("translated lookup titles retain the work name once and only after confirmation", () => {
+  const book = {
+    type: "Book",
+    title: "Filhos de Duna",
+    bookWorkTitle: "Children of Dune",
+    sourceUrl: "https://openlibrary.org/works/OL893516W",
+  };
+  const aliases = (overrides, confirm = true) =>
+    Array.from(
+      importInto("", { ...book, ...overrides }, confirm).draft.alternateTitles,
+    );
+  assert.deepEqual(aliases({}), ["Alias", "Children of Dune"]);
+  assert.deepEqual(aliases({}, false), ["Alias"]);
+  assert.deepEqual(aliases({ bookWorkTitle: " ALIAS " }), ["Alias"]);
+  assert.deepEqual(
+    aliases({ bookEdition: { title: "children of dune", coverUri: "" } }),
+    ["Alias"],
+  );
 });
 
 test("edition metadata preserves existing entry fields when a value is missing", () => {

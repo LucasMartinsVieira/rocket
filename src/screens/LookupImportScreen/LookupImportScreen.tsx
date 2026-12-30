@@ -36,9 +36,11 @@ import { useFormStyles } from "../../components/shared/form.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
 import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
 import {
+  editionEntryFields,
   formatDuration,
   type MediaEntry,
   openLibraryWorkId,
+  originalBookTitle,
 } from "../../model";
 import { usePalette } from "../../themeContext";
 import { CreatorBrowser } from "../DiscoveryScreen";
@@ -93,7 +95,22 @@ export function LookupImportScreen({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const requestRef = useRef<AbortController | null>(null);
-  const results = session?.results ?? [];
+  // Only project the edition onto the active row. Both the search results
+  // and the work details remain available when the selection changes.
+  const preview = selected?.bookEdition
+    ? { ...selected, ...editionEntryFields(selected, selected.bookEdition) }
+    : selected;
+  const original = selected && originalBookTitle(selected);
+  const results =
+    session?.results.map((result) =>
+      preview?.bookEdition && preview.id === result.id ? preview : result,
+    ) ?? [];
+  const edition = preview?.bookEdition;
+  const editionFacts = edition
+    ? [edition.language, edition.publisher, edition.publicationYear]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
   const bookWorkId = selected ? openLibraryWorkId(selected) : undefined;
   const duplicateBook = Boolean(
     bookWorkId &&
@@ -341,8 +358,8 @@ export function LookupImportScreen({
                   <View style={styles.lookupMovieCover}>
                     <Cover
                       uri={
-                        selected?.id === result.id
-                          ? selected.coverUri || result.coverUri
+                        preview?.id === result.id
+                          ? preview.coverUri || result.coverUri
                           : result.coverUri
                       }
                       type={result.type}
@@ -351,9 +368,17 @@ export function LookupImportScreen({
                   </View>
                   <View style={styles.lookupMovieCopy}>
                     <Text style={styles.lookupMovieTitle}>{result.title}</Text>
+                    {selected?.id === result.id && original ? (
+                      <Text style={styles.lookupIntroCopy}>
+                        Original title: {original}
+                      </Text>
+                    ) : null}
                     <Text style={styles.lookupResultCount}>
-                      {result.type} · {result.releaseYear ?? "Year unknown"} ·{" "}
-                      {result.provider}
+                      {result.type} ·{" "}
+                      {result.bookEdition && result.releaseYear
+                        ? `First published ${result.releaseYear}`
+                        : (result.releaseYear ?? "Year unknown")}{" "}
+                      · {result.provider}
                     </Text>
                     {selected?.id === result.id ? (
                       <>
@@ -377,7 +402,7 @@ export function LookupImportScreen({
                           </Text>
                         ) : null}
                         <Text style={styles.lookupIntroCopy} numberOfLines={4}>
-                          {selected.summary || "No synopsis available."}
+                          {preview?.summary || "No synopsis available."}
                         </Text>
                         {visible ? (
                           <RelatedTitles
@@ -389,8 +414,9 @@ export function LookupImportScreen({
                           <BookEditionControl
                             key={bookWorkId}
                             workId={bookWorkId}
-                            workTitle={selected.title}
+                            workTitle={selected.bookWorkTitle ?? selected.title}
                             edition={selected.bookEdition}
+                            hideEditionTitle
                             lookupIsbn={selected.bookLookupIsbn}
                             onChange={(bookEdition) =>
                               setSelected({ ...selected, bookEdition })
@@ -480,11 +506,20 @@ export function LookupImportScreen({
                 <Icon name="sparkles" size={14} color={palette.secondary} />
                 <Text style={styles.lookupTrayLabel}>IMPORT PREVIEW</Text>
               </View>
-              <Text style={styles.lookupTrayTitle}>
-                {selected
-                  ? `${selected.title}${selected.releaseYear ? ` (${selected.releaseYear})` : ""}`
+              <Text
+                style={styles.lookupTrayTitle}
+                numberOfLines={2}
+                accessibilityLiveRegion="polite"
+              >
+                {preview
+                  ? `${preview.title}${!edition && preview.releaseYear ? ` (${preview.releaseYear})` : ""}`
                   : "No title selected"}
               </Text>
+              {editionFacts ? (
+                <Text style={styles.lookupIntroCopy} numberOfLines={2}>
+                  {editionFacts}
+                </Text>
+              ) : null}
             </View>
             <Pressable
               disabled={importDisabled}

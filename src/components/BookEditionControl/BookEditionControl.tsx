@@ -21,14 +21,22 @@ import { EditionRow } from "./EditionRow";
 import { IsbnSheet, LanguageSheet, languageLabel } from "./EditionSearch";
 import { useStyles } from "./styles";
 
-export function BookEditionInfo({ edition }: { edition: BookEdition }) {
+export function BookEditionInfo({
+  edition,
+  hideTitle,
+}: {
+  edition: BookEdition;
+  hideTitle?: boolean;
+}) {
   const styles = useStyles();
   const facts = [edition.language, edition.publisher, edition.format].filter(
     Boolean,
   );
   return (
     <View style={styles.info}>
-      <Text style={styles.title}>{edition.title || "Untitled edition"}</Text>
+      {!hideTitle ? (
+        <Text style={styles.title}>{edition.title || "Untitled edition"}</Text>
+      ) : null}
       {facts.length ? (
         <Text style={styles.metadata}>{facts.join(" · ")}</Text>
       ) : null}
@@ -48,6 +56,7 @@ type Props = {
   workId: string;
   workTitle: string;
   edition?: BookEdition;
+  hideEditionTitle?: boolean;
   lookupIsbn?: string;
   onChange: (edition?: BookEdition) => void;
 };
@@ -416,7 +425,12 @@ export function BookEditionControl(props: Props) {
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.control}>
-      {props.edition ? <BookEditionInfo edition={props.edition} /> : null}
+      {props.edition ? (
+        <BookEditionInfo
+          edition={props.edition}
+          hideTitle={props.hideEditionTitle}
+        />
+      ) : null}
       <Pressable
         onPress={() => setOpen(true)}
         style={actionStyles.quietAction}

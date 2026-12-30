@@ -50,6 +50,7 @@ import {
   type MediaEntry,
   type MediaStatus,
   openLibraryWorkId,
+  originalBookTitle,
   planPreview,
   STATUSES,
   todayCalendarDate,
@@ -783,6 +784,13 @@ export function EntryFormModal({
             onRelated={onRelated}
             onClose={() => setLookupVisible(false)}
             onImport={(result) => {
+              const original = originalBookTitle(result);
+              const addOriginal =
+                original &&
+                !draft.alternateTitles.some(
+                  (title) =>
+                    title.trim().toLowerCase() === original.toLowerCase(),
+                );
               const fill = () => {
                 onChangeType(result.type);
                 setValue("sourceUrl", result.sourceUrl);
@@ -804,6 +812,12 @@ export function EntryFormModal({
                   result.bookEdition,
                 );
                 setValue("title", fields.title);
+                if (addOriginal) {
+                  setValue("alternateTitles", [
+                    ...draft.alternateTitles,
+                    original,
+                  ]);
+                }
                 if (result.creator) setValue("creator", result.creator);
                 if (fields.summary) setValue("summary", fields.summary);
                 if (fields.coverUri) setValue("coverUri", fields.coverUri);
@@ -821,7 +835,7 @@ export function EntryFormModal({
               ) {
                 Alert.alert(
                   "Replace form metadata?",
-                  "Import catalog metadata, including known duration, into this draft? Your rating, status, dates, note, alternate titles, and matching list memberships stay unchanged. Changing media type removes incompatible memberships when you save. Nothing is saved until you tap Save.",
+                  `Import catalog metadata, including known duration, into this draft?${addOriginal ? ` “${original}” will be added to your alternate titles.` : ""} Your rating, status, dates, note, existing alternate titles, and matching list memberships stay unchanged. Changing media type removes incompatible memberships when you save. Nothing is saved until you tap Save.`,
                   [
                     { text: "Cancel", style: "cancel" },
                     { text: "Fill form", onPress: fill },

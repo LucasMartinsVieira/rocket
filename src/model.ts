@@ -41,6 +41,20 @@ export function editionEntryFields(
   };
 }
 
+// A translated search hit can already have an edition title before the
+// user explicitly chooses a copy. Keep the work title through both steps.
+export function originalBookTitle(result: {
+  title: string;
+  bookWorkTitle?: string;
+  bookEdition?: BookEdition;
+}) {
+  const original = (result.bookWorkTitle ?? result.title).trim();
+  const displayed = result.bookEdition?.title.trim() || result.title.trim();
+  return original.toLowerCase() !== displayed.toLowerCase()
+    ? original
+    : undefined;
+}
+
 export function openLibraryWorkId({
   type,
   sourceUrl,

@@ -138,6 +138,7 @@ test("Portuguese title search keeps valid works alongside standalone editions an
   assert.equal(result.id, "openlibrary:OL893516W");
   assert.equal(result.sourceUrl, "https://openlibrary.org/works/OL893516W");
   assert.equal(result.title, "Filhos de Duna");
+  assert.equal(result.bookWorkTitle, "Children of Dune");
   assert.equal(result.creator, "Frank Herbert");
   assert.equal(result.releaseYear, 1976);
   assert.match(result.coverUri, /14545225-M\.jpg/);
