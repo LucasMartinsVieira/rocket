@@ -21,22 +21,14 @@ import { EditionRow } from "./EditionRow";
 import { IsbnSheet, LanguageSheet, languageLabel } from "./EditionSearch";
 import { useStyles } from "./styles";
 
-export function BookEditionInfo({
-  edition,
-  hideTitle,
-}: {
-  edition: BookEdition;
-  hideTitle?: boolean;
-}) {
+export function BookEditionInfo({ edition }: { edition: BookEdition }) {
   const styles = useStyles();
   const facts = [edition.language, edition.publisher, edition.format].filter(
     Boolean,
   );
   return (
     <View style={styles.info}>
-      {!hideTitle ? (
-        <Text style={styles.title}>{edition.title || "Untitled edition"}</Text>
-      ) : null}
+      <Text style={styles.title}>{edition.title || "Untitled edition"}</Text>
       {facts.length ? (
         <Text style={styles.metadata}>{facts.join(" · ")}</Text>
       ) : null}
@@ -56,7 +48,7 @@ type Props = {
   workId: string;
   workTitle: string;
   edition?: BookEdition;
-  hideEditionTitle?: boolean;
+  inline?: boolean;
   lookupIsbn?: string;
   onChange: (edition?: BookEdition) => void;
 };
@@ -419,39 +411,118 @@ function EditionPicker({
   );
 }
 
+function InlineEdition({
+  edition,
+  onChange,
+  onOpen,
+}: Pick<Props, "edition" | "onChange"> & { onOpen: () => void }) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const actions = useActionStyles();
+  const format = edition?.format;
+  const publication = [
+    format && format.charAt(0).toUpperCase() + format.slice(1),
+    edition?.publicationYear,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <View style={styles.inline}>
+      <Icon name="book" size={19} color={palette.violetText} />
+      {edition ? (
+        <>
+          <View style={[styles.rowInfo, styles.info]}>
+            <Text style={styles.title}>
+              {[edition.language, edition.publisher]
+                .filter(Boolean)
+                .join(" · ") || "Selected edition"}
+            </Text>
+            {publication ? (
+              <Text style={styles.metadata}>{publication}</Text>
+            ) : null}
+            {edition.isbns.length ? (
+              <Text style={styles.isbn}>ISBN {edition.isbns.join(" / ")}</Text>
+            ) : null}
+          </View>
+          <View style={styles.inlineActions}>
+            <Pressable
+              onPress={onOpen}
+              accessibilityRole="button"
+              accessibilityLabel="Change edition"
+              style={({ pressed }) => [
+                actions.quietAction,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={actions.quietActionText}>Change</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => onChange()}
+              accessibilityRole="button"
+              accessibilityLabel="Clear edition"
+              style={({ pressed }) => [
+                actions.quietAction,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.metadata}>Clear</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : (
+        <Pressable
+          onPress={onOpen}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.choose, pressed && styles.pressed]}
+        >
+          <Text style={[styles.title, styles.rowInfo, styles.chooseText]}>
+            Choose edition
+          </Text>
+          <Icon name="chevronRight" size={18} color={palette.violetText} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 export function BookEditionControl(props: Props) {
   const styles = useStyles();
   const actionStyles = useActionStyles();
   const [open, setOpen] = useState(false);
   return (
-    <View style={styles.control}>
-      {props.edition ? (
-        <BookEditionInfo
+    <>
+      {props.inline ? (
+        <InlineEdition
           edition={props.edition}
-          hideTitle={props.hideEditionTitle}
+          onChange={props.onChange}
+          onOpen={() => setOpen(true)}
         />
-      ) : null}
-      <Pressable
-        onPress={() => setOpen(true)}
-        style={actionStyles.quietAction}
-        accessibilityRole="button"
-      >
-        <Text style={actionStyles.quietActionText}>
-          {props.edition ? "Change edition" : "Choose edition"}
-        </Text>
-      </Pressable>
-      {props.edition ? (
-        <Pressable
-          onPress={() => props.onChange()}
-          style={actionStyles.quietAction}
-          accessibilityRole="button"
-        >
-          <Text style={actionStyles.quietActionText}>Clear edition</Text>
-        </Pressable>
-      ) : null}
+      ) : (
+        <View style={styles.control}>
+          {props.edition ? <BookEditionInfo edition={props.edition} /> : null}
+          <Pressable
+            onPress={() => setOpen(true)}
+            style={actionStyles.quietAction}
+            accessibilityRole="button"
+          >
+            <Text style={actionStyles.quietActionText}>
+              {props.edition ? "Change edition" : "Choose edition"}
+            </Text>
+          </Pressable>
+          {props.edition ? (
+            <Pressable
+              onPress={() => props.onChange()}
+              style={actionStyles.quietAction}
+              accessibilityRole="button"
+            >
+              <Text style={actionStyles.quietActionText}>Clear edition</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
       {open ? (
         <EditionPicker {...props} onClose={() => setOpen(false)} />
       ) : null}
-    </View>
+    </>
   );
 }

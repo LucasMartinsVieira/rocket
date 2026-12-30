@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -10,14 +10,11 @@ import {
   ScrollView,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  type CatalogResult,
-  type CreatorCredit,
-  matchesMdblistEntry,
-} from "../../catalog";
+import type { CatalogResult, CreatorCredit } from "../../catalog";
 import {
   type CatalogFilter,
   type CatalogSearchSession,
@@ -25,40 +22,47 @@ import {
   loadMoreCatalogResults,
   searchCatalog,
 } from "../../catalogSearch";
-import { BookEditionControl } from "../../components/BookEditionControl";
-import { CatalogScores } from "../../components/CatalogScores";
-import { CreatorCredits } from "../../components/CreatorCredits";
-import { Icon } from "../../components/Icon";
+import { Icon, type IconName } from "../../components/Icon";
 import { Cover } from "../../components/MediaUI";
-import { RelatedTitles } from "../../components/RelatedTitles";
 import { useActionStyles } from "../../components/shared/actions.styles";
 import { useFormStyles } from "../../components/shared/form.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
-import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
-import {
-  editionEntryFields,
-  formatDuration,
-  type MediaEntry,
-  openLibraryWorkId,
-  originalBookTitle,
-} from "../../model";
+import type { MediaEntry } from "../../model";
 import { usePalette } from "../../themeContext";
 import { CreatorBrowser } from "../DiscoveryScreen";
+import { LookupPreview } from "./LookupPreview";
 import { useStyles } from "./styles";
 
 const filters = [
-  { id: "all", label: "All Providers", color: "violetText" },
-  { id: "mdblist-movie", label: "Movies (MDBList)", color: "secondary" },
-  { id: "mdblist-show", label: "TV Shows (MDBList)", color: "secondary" },
-  { id: "books", label: "Books (Open Library)", color: "neutralAccent" },
-  { id: "tenrai-anime", label: "Anime (Tenrai)", color: "violetText" },
-  { id: "tenrai-manga", label: "Manga (Tenrai)", color: "violetText" },
-  { id: "igdb", label: "Games (IGDB)", color: "warmMuted" },
+  { id: "all", label: "All media", provider: "All providers", icon: "layers" },
+  {
+    id: "mdblist-movie",
+    label: "Movies",
+    provider: "MDBList",
+    icon: "clapperboard",
+  },
+  { id: "mdblist-show", label: "TV shows", provider: "MDBList", icon: "tv" },
+  { id: "books", label: "Books", provider: "Open Library", icon: "book" },
+  { id: "tenrai-anime", label: "Anime", provider: "Tenrai", icon: "sparkles" },
+  { id: "tenrai-manga", label: "Manga", provider: "Tenrai", icon: "bookImage" },
+  { id: "igdb", label: "Games", provider: "IGDB", icon: "gamepad" },
 ] as const satisfies readonly {
   id: CatalogFilter;
   label: string;
-  color: string;
+  provider: string;
+  icon: IconName;
 }[];
+
+type Filter = (typeof filters)[number];
+type Selection =
+  | { id: string; status: "loading" }
+  | { id: string; status: "failed"; error: string }
+  | {
+      id: string;
+      status: "ready";
+      details: CatalogResult;
+      collapsed?: boolean;
+    };
 
 type Props = {
   visible: boolean;
@@ -84,83 +88,61 @@ export function LookupImportScreen({
   const layoutStyles = useLayoutStyles();
   const styles = useStyles();
   const actionStyles = useActionStyles();
-  const mediaStyles = useMediaStyles();
   const formStyles = useFormStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = width / fontScale < 370;
   const [creator, setCreator] = useState<CreatorCredit>();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<CatalogFilter>("all");
-  const [queryAttempted, setQueryAttempted] = useState(false);
+  const [filter, setFilter] = useState<Filter>(filters[0]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [session, setSession] = useState<CatalogSearchSession | null>(null);
-  const [selected, setSelected] = useState<CatalogResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [selection, setSelection] = useState<Selection>();
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const requestRef = useRef<AbortController | null>(null);
-  // Only project the edition onto the active row. Both the search results
-  // and the work details remain available when the selection changes.
-  const preview = selected?.bookEdition
-    ? { ...selected, ...editionEntryFields(selected, selected.bookEdition) }
-    : selected;
-  const original = selected && originalBookTitle(selected);
-  const results =
-    session?.results.map((result) =>
-      preview?.bookEdition && preview.id === result.id ? preview : result,
-    ) ?? [];
-  const edition = preview?.bookEdition;
-  const editionFacts = edition
-    ? [edition.language, edition.publisher, edition.publicationYear]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
-  const bookWorkId = selected ? openLibraryWorkId(selected) : undefined;
-  const duplicateBook = Boolean(
-    bookWorkId &&
-      entries.some(
-        (entry) =>
-          entry.id !== editingEntryId &&
-          openLibraryWorkId(entry) === bookWorkId,
-      ),
-  );
-  const importDisabled = !selected || loading || duplicateBook;
-  const alreadySaved =
-    selected &&
-    entries.some(
-      (entry) =>
-        entry.id !== editingEntryId && matchesMdblistEntry(selected, entry),
-    );
-  const seasonCount =
-    selected?.type === "TV Show"
-      ? formatDuration(selected.type, selected.duration ?? null)
-      : null;
-  const cancel = () => {
-    requestRef.current?.abort();
-    requestRef.current = null;
-    setLoading(false);
-  };
-  const resetLookup = () => {
-    cancel();
-    setSession(null);
-    setSelected(null);
-    setError("");
-    setQueryAttempted(false);
-  };
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewport = useRef({ top: 0, height: 0 });
+  const revealPreview = useRef(false);
+  const results = session?.results ?? [];
+  const attempted = Boolean(session || searching || error);
+  const searchDisabled = !query.trim() || searching;
+
   useEffect(() => {
-    if (!visible) requestRef.current?.abort();
+    if (!visible) {
+      setSearching(false);
+      setSelection((current) =>
+        current?.status === "loading" ? undefined : current,
+      );
+    }
     return () => requestRef.current?.abort();
   }, [visible]);
 
-  const runSearch = async (previous?: CatalogSearchSession) => {
-    cancel();
+  const updateQuery = (value: string) => {
+    requestRef.current?.abort();
+    setSearching(false);
+    setSession(null);
+    setSelection(undefined);
+    setError("");
+    setQuery(value);
+    setFiltersOpen(false);
+  };
+
+  const runSearch = async (target: Filter, previous?: CatalogSearchSession) => {
+    requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    setLoading(true);
+    setSearching(true);
+    setFiltersOpen(false);
     setError("");
-    setQueryAttempted(true);
-    setSelected(null);
-    if (!previous) setSession(null);
+    if (!previous) {
+      setSession(null);
+      setSelection(undefined);
+      scroll.current?.scrollTo({ y: 0, animated: false });
+    }
     try {
       const next = previous
         ? await loadMoreCatalogResults(previous, controller.signal)
-        : await searchCatalog(query, filter, controller.signal);
+        : await searchCatalog(query, target.id, controller.signal);
       if (controller.signal.aborted) return;
       setSession(next);
       setError(next.errors.join("\n"));
@@ -172,35 +154,41 @@ export function LookupImportScreen({
             : "Could not search providers.",
         );
     } finally {
-      if (requestRef.current === controller) setLoading(false);
+      if (!controller.signal.aborted) setSearching(false);
     }
   };
 
   const submitQuery = () => {
-    if (!query.trim() || loading) return;
+    if (searchDisabled) return;
     Keyboard.dismiss();
-    void runSearch();
+    void runSearch(filter);
   };
 
   const select = async (result: CatalogResult) => {
-    cancel();
+    const { id } = result;
+    revealPreview.current = true;
+    if (selection?.id === id && selection.status === "ready") {
+      setSelection({ ...selection, collapsed: false });
+      return;
+    }
+    requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    setLoading(true);
-    setError("");
-    setSelected(null);
+    setSelection({ id, status: "loading" });
     try {
       const details = await getCatalogDetails(result, controller.signal);
-      if (!controller.signal.aborted) setSelected(details);
+      if (!controller.signal.aborted)
+        setSelection({ id, status: "ready", details });
     } catch (cause) {
       if (!controller.signal.aborted)
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "Could not load title details.",
-        );
-    } finally {
-      if (requestRef.current === controller) setLoading(false);
+        setSelection({
+          id,
+          status: "failed",
+          error:
+            cause instanceof Error
+              ? cause.message
+              : "Could not load title details.",
+        });
     }
   };
 
@@ -211,343 +199,360 @@ export function LookupImportScreen({
           style={layoutStyles.fill}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={styles.lookupHeader}>
+          <View style={styles.header}>
             <Pressable
               onPress={onClose}
-              style={actionStyles.closeButton}
+              style={({ pressed }) => [
+                actionStyles.closeButton,
+                pressed && styles.pressed,
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Back to add title"
             >
               <Icon name="chevronLeft" size={24} color={palette.ink} />
             </Pressable>
-            <Text style={styles.lookupHeaderTitle}>Lookup & Import</Text>
-            <View style={styles.lookupHeaderIcon}>
-              <Icon name="search" size={20} color={palette.primaryText} />
-            </View>
+            <Text style={styles.heading} accessibilityRole="header">
+              Lookup &amp; import
+            </Text>
+            <Pressable
+              onPress={onClose}
+              style={({ pressed }) => [
+                styles.manual,
+                pressed && styles.pressed,
+              ]}
+              accessibilityLabel="Manual entry"
+              accessibilityRole="button"
+            >
+              {compactHeader ? (
+                <Text style={styles.link}>Manual</Text>
+              ) : (
+                <>
+                  <Icon name="pencil" size={16} color={palette.violetText} />
+                  <Text style={styles.link}>Manual entry</Text>
+                </>
+              )}
+            </Pressable>
           </View>
           <ScrollView
+            ref={scroll}
             style={layoutStyles.fill}
-            contentContainerStyle={styles.lookupContent}
+            contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
+            onLayout={({ nativeEvent }) => {
+              viewport.current.height = nativeEvent.layout.height;
+            }}
+            onScroll={({ nativeEvent }) => {
+              viewport.current.top = nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={32}
           >
-            <View style={styles.lookupConnectionRow}>
-              <View style={styles.lookupInline}>
-                <View style={styles.lookupConnectionDot} />
-                <Text style={styles.lookupConnectionText}>
-                  PROVIDER CATALOG LINK
-                </Text>
+            <View style={styles.searchBar}>
+              <View style={styles.field}>
+                <Icon name="search" size={20} color={palette.muted} />
+                <TextInput
+                  value={query}
+                  onChangeText={updateQuery}
+                  placeholder={
+                    filter.id === "books"
+                      ? "Title, author or ISBN"
+                      : filter.provider === "MDBList"
+                        ? "Title or IMDb ID"
+                        : filter.id === "all"
+                          ? "Title, author or ID"
+                          : "Search by title"
+                  }
+                  placeholderTextColor={palette.quiet}
+                  style={styles.input}
+                  accessibilityLabel="Media query"
+                  returnKeyType="search"
+                  onSubmitEditing={submitQuery}
+                />
+                {query ? (
+                  <Pressable
+                    onPress={() => updateQuery("")}
+                    style={({ pressed }) => [
+                      actionStyles.quietAction,
+                      pressed && styles.pressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                  >
+                    <Icon name="x" size={18} color={palette.muted} />
+                  </Pressable>
+                ) : null}
               </View>
-              <View style={styles.lookupEndpointBadge}>
-                <Icon name="settingsAlt" size={14} color={palette.violetText} />
-                <Text style={styles.lookupEndpointText}>Catalog lookup</Text>
-              </View>
-            </View>
-            <View style={styles.lookupSearch}>
-              <Icon name="search" size={21} color={palette.muted} />
-              <TextInput
-                value={query}
-                onChangeText={(value) => {
-                  resetLookup();
-                  setQuery(value);
-                }}
-                placeholder="Search title, author, ISBN, or IMDb ID…"
-                placeholderTextColor={palette.faint}
-                style={styles.lookupSearchInput}
-                accessibilityLabel="Media query"
-                returnKeyType="search"
-                onSubmitEditing={submitQuery}
-              />
-              {query ? (
-                <Pressable
-                  onPress={() => {
-                    resetLookup();
-                    setQuery("");
-                  }}
-                  style={styles.lookupClear}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear search"
-                >
-                  <Icon name="x" size={18} color={palette.muted} />
-                </Pressable>
-              ) : null}
               <Pressable
                 onPress={submitQuery}
-                disabled={!query.trim() || loading}
-                style={[
-                  styles.lookupQueryButton,
-                  (!query.trim() || loading) && actionStyles.disabledButton,
+                disabled={searchDisabled}
+                style={({ pressed }) => [
+                  styles.submit,
+                  searchDisabled && styles.disabled,
+                  pressed && styles.pressed,
                 ]}
                 accessibilityRole="button"
-                accessibilityState={{
-                  disabled: !query.trim() || loading,
-                }}
+                accessibilityLabel="Search catalog"
+                accessibilityState={{ disabled: searchDisabled }}
               >
-                <Text style={styles.lookupQueryText}>Query</Text>
+                <Icon
+                  name="arrowRight"
+                  size={22}
+                  color={searchDisabled ? palette.muted : palette.onAccent}
+                />
               </Pressable>
             </View>
-            <ScrollView
-              horizontal
-              style={styles.lookupFilterScroll}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.lookupFilterRail}
-            >
-              {filters.map((item) => (
+            {attempted ? (
+              <View style={styles.toolbar}>
                 <Pressable
-                  key={item.id}
-                  onPress={() => {
-                    resetLookup();
-                    setFilter(item.id);
-                  }}
-                  style={[
-                    styles.lookupFilter,
-                    filter === item.id && styles.lookupFilterSelected,
+                  onPress={() => setFiltersOpen(!filtersOpen)}
+                  style={({ pressed }) => [
+                    styles.filterButton,
+                    pressed && styles.pressed,
                   ]}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: filter === item.id }}
+                  accessibilityLabel={`Search in ${filter.label}`}
+                  accessibilityState={{ expanded: filtersOpen }}
                 >
-                  <View
-                    style={[
-                      mediaStyles.statusDot,
-                      { backgroundColor: palette[item.color] },
-                    ]}
+                  <Icon name={filter.icon} size={17} color={palette.muted} />
+                  <Text style={styles.filterText}>{filter.label}</Text>
+                  <Icon
+                    name={filtersOpen ? "chevronUp" : "chevronDown"}
+                    size={16}
+                    color={palette.muted}
                   />
-                  <Text
-                    style={[
-                      styles.lookupFilterText,
-                      filter === item.id && styles.lookupFilterSelectedText,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
                 </Pressable>
-              ))}
-            </ScrollView>
-            <View style={styles.lookupIntro}>
-              <View style={styles.lookupInline}>
-                <Icon name="telescope" size={15} color={palette.violetText} />
-                <Text style={styles.lookupResultCount}>
-                  {queryAttempted
-                    ? `${results.length} titles shown`
-                    : "Search movies, TV shows, books, anime, manga & games"}
-                </Text>
+                {!searching || results.length ? (
+                  <Text style={styles.count} accessibilityLiveRegion="polite">
+                    {`${results.length} ${results.length === 1 ? "result" : "results"}${filter.id === "all" ? "" : ` from ${filter.provider}`}`}
+                  </Text>
+                ) : null}
               </View>
-              <Text style={styles.lookupIntroCopy}>
-                Select a result to preview its title, creator, synopsis, and
-                cover before filling your add-title form.
-              </Text>
-            </View>
-            {loading ? (
-              <ActivityIndicator
-                color={palette.violetText}
-                accessibilityLabel="Loading catalog results"
-              />
+            ) : null}
+            {!attempted || filtersOpen ? (
+              <View style={styles.filters}>
+                {!attempted ? (
+                  <Text style={styles.section} accessibilityRole="header">
+                    Search in
+                  </Text>
+                ) : null}
+                {filters.map((item) => {
+                  const active = filter.id === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => {
+                        setFiltersOpen(false);
+                        setFilter(item);
+                        if (attempted && !active) void runSearch(item);
+                        if (!attempted)
+                          scroll.current?.scrollTo({ y: 0, animated: false });
+                      }}
+                      style={({ pressed }) => [
+                        styles.filter,
+                        active && styles.active,
+                        pressed && styles.pressed,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.label} (${item.provider})`}
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Icon
+                        name={item.icon}
+                        size={20}
+                        color={active ? palette.violetText : palette.muted}
+                      />
+                      <Text style={[styles.label, active && styles.highlight]}>
+                        {item.label}
+                      </Text>
+                      <Text
+                        style={[styles.provider, active && styles.highlight]}
+                      >
+                        {item.provider}
+                      </Text>
+                      {active ? (
+                        <Icon
+                          name="circleCheck"
+                          size={20}
+                          color={palette.violetText}
+                        />
+                      ) : (
+                        <View style={styles.radio} />
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
             ) : null}
             {error ? (
               <Text style={formStyles.errorText} accessibilityRole="alert">
                 {error}
               </Text>
             ) : null}
-            {results.map((result) => (
-              <View
-                key={result.id}
-                style={[
-                  styles.lookupMovieCard,
-                  selected?.id === result.id && styles.lookupMovieSelected,
-                ]}
-              >
-                <View style={styles.lookupMovieRow}>
-                  <View style={styles.lookupMovieCover}>
-                    <Cover
-                      uri={
-                        preview?.id === result.id
-                          ? preview.coverUri || result.coverUri
-                          : result.coverUri
+            {results.map((result) => {
+              const current =
+                selection?.id === result.id ? selection : undefined;
+              if (
+                visible &&
+                current?.status === "ready" &&
+                !current.collapsed
+              ) {
+                return (
+                  <View
+                    key={`preview:${result.id}`}
+                    onLayout={({ nativeEvent }) => {
+                      // Reveal the new preview once. Later changes, such as
+                      // expanding related titles, should not move the reader.
+                      if (!revealPreview.current || filtersOpen) return;
+                      revealPreview.current = false;
+                      const { y, height } = nativeEvent.layout;
+                      const { top, height: available } = viewport.current;
+                      if (
+                        available &&
+                        (y < top || y + height > top + available)
+                      ) {
+                        scroll.current?.scrollTo({ y, animated: false });
                       }
-                      type={result.type}
-                      title={result.title}
+                    }}
+                  >
+                    <LookupPreview
+                      result={current.details}
+                      entries={entries}
+                      editingEntryId={editingEntryId}
+                      onCollapse={() =>
+                        setSelection({ ...current, collapsed: true })
+                      }
+                      onEdition={(bookEdition) => {
+                        revealPreview.current = true;
+                        setSelection({
+                          ...current,
+                          details: { ...current.details, bookEdition },
+                        });
+                      }}
+                      onCreator={setCreator}
+                      onRelated={(related) => onRelated(related, onImport)}
+                      onImport={onImport}
                     />
                   </View>
-                  <View style={styles.lookupMovieCopy}>
-                    <Text style={styles.lookupMovieTitle}>{result.title}</Text>
-                    {selected?.id === result.id && original ? (
-                      <Text style={styles.lookupIntroCopy}>
-                        Original title: {original}
-                      </Text>
-                    ) : null}
-                    <Text style={styles.lookupResultCount}>
-                      {result.type} ·{" "}
-                      {result.bookEdition && result.releaseYear
-                        ? `First published ${result.releaseYear}`
-                        : (result.releaseYear ?? "Year unknown")}{" "}
-                      · {result.provider}
-                    </Text>
-                    {selected?.id === result.id ? (
-                      <>
-                        {alreadySaved || duplicateBook ? (
-                          <Text
-                            accessibilityLiveRegion="polite"
-                            style={styles.lookupResultCount}
-                          >
-                            {duplicateBook
-                              ? "Already in your library. Edit that title to change its edition."
-                              : "Already in your library"}
-                          </Text>
-                        ) : null}
-                        <CreatorCredits
-                          title={selected}
-                          onCreator={setCreator}
-                        />
-                        {seasonCount ? (
-                          <Text style={styles.lookupIntroCopy}>
-                            {seasonCount}
-                          </Text>
-                        ) : null}
-                        <Text style={styles.lookupIntroCopy} numberOfLines={4}>
-                          {preview?.summary || "No synopsis available."}
-                        </Text>
-                        {visible ? (
-                          <RelatedTitles
-                            title={selected}
-                            onOpen={(result) => onRelated(result, onImport)}
-                          />
-                        ) : null}
-                        {visible && bookWorkId ? (
-                          <BookEditionControl
-                            key={bookWorkId}
-                            workId={bookWorkId}
-                            workTitle={selected.bookWorkTitle ?? selected.title}
-                            edition={selected.bookEdition}
-                            hideEditionTitle
-                            lookupIsbn={selected.bookLookupIsbn}
-                            onChange={(bookEdition) =>
-                              setSelected({ ...selected, bookEdition })
-                            }
-                          />
-                        ) : null}
-                      </>
-                    ) : null}
-                    <Pressable
-                      onPress={() => {
-                        if (selected?.id !== result.id) void select(result);
-                      }}
-                      disabled={loading}
-                      style={styles.lookupQueryButton}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Preview ${result.title}`}
-                    >
-                      <Text style={styles.lookupQueryText}>
-                        {selected?.id === result.id
-                          ? "Selected"
-                          : "Select & preview"}
-                      </Text>
-                    </Pressable>
-                  </View>
+                );
+              }
+              const busy = current?.status === "loading";
+              const meta = [
+                filter.id === "all" && result.type,
+                result.releaseYear ?? "Year unknown",
+                filter.id === "all" && result.provider,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <View key={result.id}>
                   <Pressable
-                    onPress={() => void Linking.openURL(result.sourceUrl)}
-                    accessibilityRole="link"
-                    accessibilityLabel={`View ${result.title} on ${result.provider}`}
+                    onPress={() => void select(result)}
+                    disabled={searching || busy}
+                    style={({ pressed }) => [
+                      styles.row,
+                      pressed && styles.pressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Preview ${result.title}`}
+                    accessibilityHint={[result.creator, meta]
+                      .filter(Boolean)
+                      .join(", ")}
+                    accessibilityState={{
+                      expanded: false,
+                      busy,
+                      disabled: searching || busy,
+                    }}
                   >
-                    <Text style={styles.lookupManualText}>Source</Text>
+                    <View style={styles.cover}>
+                      <Cover
+                        uri={result.coverUri}
+                        title={result.title}
+                        type={result.type}
+                        thumbnail
+                      />
+                    </View>
+                    <View style={styles.copy}>
+                      <Text style={styles.rowTitle} numberOfLines={2}>
+                        {result.title}
+                      </Text>
+                      {result.creator ? (
+                        <Text style={styles.creator} numberOfLines={1}>
+                          {result.creator}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.meta}>{meta}</Text>
+                    </View>
+                    {busy ? (
+                      <ActivityIndicator color={palette.violetText} />
+                    ) : (
+                      <Icon
+                        name="chevronRight"
+                        size={19}
+                        color={palette.quiet}
+                      />
+                    )}
                   </Pressable>
+                  {current?.status === "failed" ? (
+                    <Text
+                      style={formStyles.errorText}
+                      accessibilityRole="alert"
+                    >
+                      {current.error} Tap the title to retry.
+                    </Text>
+                  ) : null}
                 </View>
-                {selected?.id === result.id ? (
-                  <CatalogScores scores={selected.communityScores} />
-                ) : null}
-              </View>
-            ))}
-            {!loading && session?.continuation && results.length > 0 ? (
+              );
+            })}
+            {searching ? (
+              <ActivityIndicator
+                color={palette.violetText}
+                accessibilityLabel="Loading catalog results"
+              />
+            ) : null}
+            {session?.continuation &&
+            results.length > 0 &&
+            !searching &&
+            selection?.status !== "loading" ? (
               <Pressable
-                onPress={() => void runSearch(session)}
-                style={styles.lookupQueryButton}
+                onPress={() => void runSearch(filter, session)}
+                style={({ pressed }) => [
+                  actionStyles.quietAction,
+                  pressed && styles.pressed,
+                ]}
                 accessibilityRole="button"
               >
-                <Text style={styles.lookupQueryText}>Load more titles</Text>
+                <Text style={styles.link}>Load more titles</Text>
               </Pressable>
             ) : null}
-            {!results.length && !loading ? (
-              <View style={styles.lookupEmpty}>
-                <View style={styles.lookupEmptyIcon}>
-                  <Icon name="search" size={30} color={palette.violetText} />
-                </View>
-                <Text style={styles.lookupEmptyTitle}>
-                  {queryAttempted
-                    ? error
-                      ? "Lookup could not complete"
-                      : "No matching titles"
-                    : "Find your next library title"}
-                </Text>
+            {attempted && !results.length && !searching ? (
+              <View style={layoutStyles.emptyState}>
                 <Text
-                  style={styles.lookupEmptyCopy}
+                  style={layoutStyles.emptyTitle}
                   accessibilityLiveRegion="polite"
                 >
-                  Search anime and manga through Tenrai, books through Open
-                  Library, movies and TV shows with your MDBList key, or games
-                  with your personal IGDB/Twitch credentials. Manual entry is
-                  always available.
+                  {error ? "Lookup could not complete" : "No matching titles"}
+                </Text>
+                <Text style={styles.emptyCopy}>
+                  {error
+                    ? "Try again or use manual entry."
+                    : "Try another title or change the media type."}
                 </Text>
               </View>
             ) : null}
-            <Pressable
-              onPress={() =>
-                void Linking.openURL("https://mdblist.com/").catch(
-                  () => undefined,
-                )
-              }
-              accessibilityRole="link"
-              style={actionStyles.quietAction}
-            >
-              <Text style={styles.lookupManualText}>
-                Movie and TV data from MDBList
-              </Text>
-            </Pressable>
-          </ScrollView>
-          <View style={styles.lookupTray}>
-            <View style={styles.lookupTrayHeading}>
-              <View style={styles.lookupInline}>
-                <Icon name="sparkles" size={14} color={palette.secondary} />
-                <Text style={styles.lookupTrayLabel}>IMPORT PREVIEW</Text>
-              </View>
-              <Text
-                style={styles.lookupTrayTitle}
-                numberOfLines={2}
-                accessibilityLiveRegion="polite"
+            {attempted &&
+            (filter.id === "all" || filter.provider === "MDBList") ? (
+              <Pressable
+                onPress={() =>
+                  void Linking.openURL("https://mdblist.com/").catch(
+                    () => undefined,
+                  )
+                }
+                accessibilityRole="link"
+                style={actionStyles.quietAction}
               >
-                {preview
-                  ? `${preview.title}${!edition && preview.releaseYear ? ` (${preview.releaseYear})` : ""}`
-                  : "No title selected"}
-              </Text>
-              {editionFacts ? (
-                <Text style={styles.lookupIntroCopy} numberOfLines={2}>
-                  {editionFacts}
-                </Text>
-              ) : null}
-            </View>
-            <Pressable
-              disabled={importDisabled}
-              onPress={() => {
-                if (selected && !importDisabled) onImport(selected);
-              }}
-              style={[
-                styles.lookupImportButton,
-                importDisabled && actionStyles.disabledButton,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: importDisabled }}
-              accessibilityLabel="Fill Add Title form"
-            >
-              <Icon name="plus" size={20} color={palette.background} />
-              <Text style={styles.lookupImportText}>Fill “Add Title” Form</Text>
-            </Pressable>
-            <Pressable
-              onPress={onClose}
-              style={styles.lookupManualButton}
-              accessibilityRole="button"
-            >
-              <Text style={styles.lookupManualText}>
-                Or skip auto-fill & enter manually
-              </Text>
-            </Pressable>
-          </View>
+                <Text style={styles.meta}>Movie and TV data from MDBList</Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
         </KeyboardAvoidingView>
         {visible && creator ? (
           <CreatorBrowser

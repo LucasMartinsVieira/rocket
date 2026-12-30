@@ -69,6 +69,7 @@ test("registered movie and game adapters page independently and route previews a
     id: "openlibrary:OL123W",
     adapterId: "books",
     title: "First book",
+    creator: "An author",
     coverUri: "https://example.com/original.jpg",
     type: "Book",
     provider: "Open Library",
@@ -119,7 +120,25 @@ test("registered movie and game adapters page independently and route previews a
   const scorePanel = (tree) =>
     nodes(tree).find((node) => node.type === scores.render);
   const scoreText = (tree) => text(scores.render(scorePanel(tree).props));
-  const ui = mount(
+  const preview = mount(
+    "screens/LookupImportScreen/LookupPreview.tsx",
+    "LookupPreview",
+    {},
+    {
+      "../../catalog": catalog,
+      "../../components/BookEditionControl": {
+        BookEditionControl: "BookEditionControl",
+      },
+      "../../components/RelatedTitles": { RelatedTitles: "RelatedTitles" },
+      "../../components/CreatorCredits": { CreatorCredits: "CreatorCredits" },
+      "../../components/CatalogScores": { CatalogScores: scores.render },
+      "../../components/Icon": { Icon: "Icon" },
+      "../../components/MediaUI": { Cover: "Cover" },
+      "../../model": load("model.ts"),
+    },
+  );
+  let closed = 0;
+  const screen = mount(
     "screens/LookupImportScreen/LookupImportScreen.tsx",
     "LookupImportScreen",
     {
@@ -131,11 +150,13 @@ test("registered movie and game adapters page independently and route previews a
           sourceUrl: "https://www.imdb.com/title/tt1234567/",
         },
       ],
-      onClose() {},
+      onClose() {
+        closed++;
+      },
       onImport: (result) => imported.push(result),
     },
     {
-      "../../catalog": catalog,
+      "./LookupPreview": { LookupPreview: preview.render },
       "react-native": {
         ActivityIndicator: "ActivityIndicator",
         KeyboardAvoidingView: "KeyboardAvoidingView",
@@ -150,21 +171,12 @@ test("registered movie and game adapters page independently and route previews a
         ScrollView: "ScrollView",
         Text: "Text",
         TextInput: "TextInput",
+        useWindowDimensions: () => ({ width: 400, fontScale: 1 }),
         View: "View",
       },
-      "../../components/BookEditionControl": {
-        BookEditionControl: "BookEditionControl",
-      },
-      "../../components/RelatedTitles": { RelatedTitles: "RelatedTitles" },
-      "../../components/CreatorCredits": { CreatorCredits: "CreatorCredits" },
       "../DiscoveryScreen": { CreatorBrowser: "CreatorBrowser" },
-      "../../components/CatalogScores": { CatalogScores: scores.render },
       "../../components/Icon": { Icon: "Icon" },
       "../../components/MediaUI": { Cover: "Cover" },
-      "../../model": {
-        ...load("model.ts"),
-        formatDuration: (_, value) => `${value} seasons`,
-      },
       "../../catalogSearch": loadCatalogSearch({
         ...tenraiAdapters,
         books: {
@@ -240,6 +252,14 @@ test("registered movie and game adapters page independently and route previews a
       }),
     },
   );
+  const ui = {
+    render(changes) {
+      const tree = screen.render(changes);
+      const expanded = nodes(tree).find((node) => node.type === preview.render);
+      if (expanded) Object.assign(expanded, preview.render(expanded.props));
+      return tree;
+    },
+  };
   const byLabel = (tree, label) =>
     nodes(tree).find((node) => node.props.accessibilityLabel === label);
   const button = (tree, label) =>
@@ -248,12 +268,30 @@ test("registered movie and game adapters page independently and route previews a
     );
   const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-  byLabel(ui.render(), "Media query").props.onChangeText("Movie");
-  button(ui.render(), "Query").props.onPress();
+  const start = ui.render();
+  assert.equal(byLabel(start, "Search catalog").props.disabled, true);
+  assert.equal(
+    byLabel(start, "All media (All providers)").props.accessibilityState
+      .selected,
+    true,
+  );
+  assert.equal(button(start, "Continue to form"), undefined);
+  byLabel(start, "Manual entry").props.onPress();
+  assert.equal(closed, 1);
+  assert.equal(imported.length, 0);
+  byLabel(start, "Media query").props.onChangeText("Movie");
+  byLabel(ui.render(), "Search catalog").props.onPress();
   assert.equal(keyboardDismissals, 1);
+  assert.ok(byLabel(ui.render(), "Loading catalog results"));
   await settle();
   let tree = ui.render();
   assert.ok(byLabel(tree, "Preview First book"));
+  assert.match(
+    text(byLabel(tree, "Preview First book")),
+    /An author\s+Book · 2024 · Open Library/,
+  );
+  assert.equal(button(tree, "Continue to form"), undefined);
+  assert.equal(byLabel(tree, "Books (Open Library)"), undefined);
   assert.ok(byLabel(tree, "Preview First movie"));
   assert.equal(scorePanel(tree), undefined);
   button(tree, "Load more titles").props.onPress();
@@ -287,7 +325,7 @@ test("registered movie and game adapters page independently and route previews a
   assert.match(scoreText(tree), /Letterboxd\s+4\.15 \/ 5/);
   assert.match(text(tree), /Already in your library/);
   assert.equal(imported.length, 0);
-  byLabel(tree, "Fill Add Title form").props.onPress();
+  button(tree, "Continue to form").props.onPress();
   assert.equal(imported[0].id, second.id);
   byLabel(tree, "Preview Third game").props.onPress();
   await settle();
@@ -320,16 +358,11 @@ test("registered movie and game adapters page independently and route previews a
   );
   assert.match(text(tree), /Game synopsis/);
   assert.equal(imported.length, 1);
-  byLabel(tree, "Fill Add Title form").props.onPress();
+  button(tree, "Continue to form").props.onPress();
   assert.equal(imported[1].id, finalGame.id);
   for (const [title, synopsis, score] of [
     ["First Anime", /Anime synopsis/, /MyAnimeList score\s+8\.40 \/ 10/],
     ["First Manga", /Manga synopsis/, /MyAnimeList score\s+8\.40 \/ 10/],
-    [
-      "First book",
-      /Book synopsis/,
-      /Open Library\s+4\.12 \/ 5\s+Community score\s+42\s+ratings/,
-    ],
   ]) {
     byLabel(tree, `Preview ${title}`).props.onPress();
     await settle();
@@ -337,11 +370,21 @@ test("registered movie and game adapters page independently and route previews a
     assert.match(text(tree), synopsis);
     assert.match(scoreText(tree), score);
   }
-  assert.ok(byLabel(tree, "View First book on Open Library"));
+  byLabel(tree, "Preview First book").props.onPress();
+  await settle();
+  tree = ui.render();
+  assert.match(text(tree), /Book synopsis/);
+  const bookLink = byLabel(tree, "View First book on Open Library");
+  assert.match(text(bookLink), /4\.12\s+\/ 5\s+Open Library/);
+  assert.match(
+    bookLink.props.accessibilityHint,
+    /Community score 4\.12 out of 5, 42 ratings/,
+  );
   const editionControl = nodes(tree).find(
     (node) => node.type === "BookEditionControl",
   );
   assert.equal(editionControl.props.workId, "OL123W");
+  assert.equal(editionControl.props.inline, true);
   const edition = {
     id: "OL456M",
     title: "Filhos de Duna",
@@ -363,14 +406,18 @@ test("registered movie and game adapters page independently and route previews a
   tree = ui.render();
   assert.equal(bookCover(tree).uri, edition.coverUri);
   assert.equal(bookCover(tree).title, edition.title);
-  assert.match(text(tree), /Original title:\s+First book/);
+  assert.match(text(tree), /First book \(2024\)/);
   assert.match(text(tree), /Sinopse em português/);
   assert.doesNotMatch(text(tree), /Book synopsis/);
-  assert.match(
-    text(tree),
-    /IMPORT PREVIEW\s+Filhos de Duna\s+Portuguese · Aleph · 2021/,
-  );
-  assert.ok(byLabel(tree, "Preview Filhos de Duna"));
+  const collapse = byLabel(tree, "Collapse preview of Filhos de Duna");
+  assert.equal(collapse.props.accessibilityState.expanded, true);
+  collapse.props.onPress();
+  tree = ui.render();
+  assert.equal(button(tree, "Continue to form"), undefined);
+  byLabel(tree, "Preview First book").props.onPress();
+  tree = ui.render();
+  assert.match(text(tree), /Filhos de Duna/);
+  assert.equal(bookCover(tree).uri, edition.coverUri);
 
   changeEdition(tree, {
     ...edition,
@@ -381,18 +428,18 @@ test("registered movie and game adapters page independently and route previews a
   tree = ui.render();
   assert.equal(bookCover(tree).uri, book.coverUri);
   assert.match(text(tree), /Book synopsis/);
-  assert.match(text(tree), /IMPORT PREVIEW\s+Second edition/);
+  assert.ok(byLabel(tree, "Collapse preview of Second edition"));
   changeEdition(tree, undefined);
   tree = ui.render();
-  assert.match(text(tree), /IMPORT PREVIEW\s+First book \(2024\)/);
-  assert.doesNotMatch(text(tree), /Original title:|Aleph/);
+  assert.ok(byLabel(tree, "Collapse preview of First book"));
+  assert.doesNotMatch(text(tree), /Second edition|Filhos de Duna|Aleph/);
   assert.equal(bookCover(tree).title, book.title);
 
   changeEdition(tree, edition);
   byLabel(ui.render(), "Preview Third game").props.onPress();
   await settle();
   tree = ui.render();
-  assert.match(text(tree), /IMPORT PREVIEW\s+Third game/);
+  assert.ok(byLabel(tree, "Collapse preview of Third game"));
   assert.doesNotMatch(text(tree), /Filhos de Duna|Aleph|Sinopse em português/);
   assert.equal(bookCover(tree).uri, book.coverUri);
   byLabel(tree, "Preview First book").props.onPress();
@@ -401,7 +448,7 @@ test("registered movie and game adapters page independently and route previews a
   assert.match(text(tree), /Book synopsis/);
   changeEdition(tree, edition);
   tree = ui.render();
-  byLabel(tree, "Fill Add Title form").props.onPress();
+  button(tree, "Continue to form").props.onPress();
   assert.equal(imported.at(-1).title, book.title);
   assert.equal(imported.at(-1).sourceUrl, book.sourceUrl);
   assert.equal(imported.pop().bookEdition, edition);
@@ -419,23 +466,31 @@ test("registered movie and game adapters page independently and route previews a
     ],
   });
   assert.match(text(tree), /Already in your library.*change its edition/);
-  const importBook = byLabel(tree, "Fill Add Title form");
+  const importBook = button(tree, "Continue to form");
   assert.equal(importBook.props.disabled, true);
   importBook.props.onPress();
   assert.equal(imported.length, 2);
   tree = ui.render({ entries: originalEntries });
 
-  button(tree, "Books (Open Library)").props.onPress();
-  tree = ui.render();
-  byLabel(tree, "Media query").props.onSubmitEditing();
-  assert.equal(keyboardDismissals, 2);
+  byLabel(tree, "Search in All media").props.onPress();
+  byLabel(ui.render(), "Books (Open Library)").props.onPress();
   await settle();
   tree = ui.render();
+  assert.equal(byLabel(tree, "Media query").props.value, "Movie");
+  assert.match(text(tree), /1 result from Open Library/);
   assert.ok(byLabel(tree, "Preview First book"));
   assert.equal(byLabel(tree, "Preview First movie"), undefined);
   assert.deepEqual(cursors, [undefined, "opaque-next-page"]);
-  button(tree, "TV Shows (MDBList)").props.onPress();
+  byLabel(tree, "Clear search").props.onPress();
+  tree = ui.render();
+  assert.equal(
+    byLabel(tree, "Books (Open Library)").props.accessibilityState.selected,
+    true,
+  );
+  byLabel(tree, "TV shows (MDBList)").props.onPress();
+  byLabel(ui.render(), "Media query").props.onChangeText("Series");
   byLabel(ui.render(), "Media query").props.onSubmitEditing();
+  assert.equal(keyboardDismissals, 2);
   await settle();
   tree = ui.render();
   assert.equal(byLabel(tree, "Preview First movie"), undefined);
@@ -445,9 +500,67 @@ test("registered movie and game adapters page independently and route previews a
   assert.match(text(tree), /3 seasons/);
   assert.match(text(tree), /Series synopsis/);
   assert.equal(scores.render(scorePanel(tree).props), null);
-  byLabel(tree, "Fill Add Title form").props.onPress();
+  button(tree, "Continue to form").props.onPress();
   assert.equal(imported[2].type, "TV Show");
   assert.equal(imported[2].duration, 3);
+});
+
+test("switching rows cancels the pending preview and detail errors can be retried inline", async () => {
+  const first = { id: "1", title: "First", type: "Book" };
+  const second = { ...first, id: "2", title: "Second" };
+  let late;
+  let firstSignal;
+  let attempts = 0;
+  const screen = mount(
+    "screens/LookupImportScreen/LookupImportScreen.tsx",
+    "LookupImportScreen",
+    { visible: true, entries: [] },
+    {
+      "./LookupPreview": { LookupPreview: "LookupPreview" },
+      "../DiscoveryScreen": {},
+      "../../components/Icon": { Icon: "Icon" },
+      "../../components/MediaUI": { Cover: "Cover" },
+      "../../catalogSearch": {
+        searchCatalog: async () => ({ results: [first, second], errors: [] }),
+        getCatalogDetails: async (result, signal) => {
+          if (result === first) {
+            firstSignal = signal;
+            return new Promise((resolve) => {
+              late = resolve;
+            });
+          }
+          if (++attempts === 1) throw new Error("Details unavailable.");
+          return second;
+        },
+      },
+    },
+    { Platform: { OS: "android" } },
+    { Error },
+  );
+  const control = (label) =>
+    nodes(screen.render()).find(
+      (node) => node.props.accessibilityLabel === label,
+    ).props;
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  control("Media query").onChangeText("Book");
+  control("Search catalog").onPress();
+  await settle();
+  control("Preview First").onPress();
+  assert.equal(control("Preview First").accessibilityState.busy, true);
+  control("Preview Second").onPress();
+  assert.equal(firstSignal.aborted, true);
+  await settle();
+  assert.match(text(screen.render()), /Details unavailable.*retry/);
+  control("Preview Second").onPress();
+  await settle();
+  late(first);
+  await settle();
+  const tree = screen.render();
+  assert.doesNotMatch(text(tree), /Details unavailable/);
+  assert.equal(
+    nodes(tree).find((node) => node.type === "LookupPreview").props.result,
+    second,
+  );
 });
 
 test("catalog searches deduplicate results and keep continuation tied to the original query", async () => {

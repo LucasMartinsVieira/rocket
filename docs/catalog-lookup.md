@@ -6,7 +6,11 @@ title: Catalog lookup
 
 # Catalog lookup
 
-In **Add title**, open **Lookup & Import**. Enter a query, choose a provider filter if needed, and tap **Query**. Select a result to preview it, then choose **Fill “Add Title” Form**. The import fills the draft; nothing goes into your library until you tap **Save**.
+In **Add title**, open **Lookup & Import**. Search **All media** or choose a media type under **Search in**. Enter a query and tap the arrow or the keyboard’s search key. To run the same search for another media type, tap the filter above the results.
+
+Tap a result to expand its preview. For books, tap **Choose edition** to find a specific copy by language, publisher, or ISBN. **Change** selects another edition and **Clear** restores the original preview. When the edition title differs from the original work title, Rocket keeps the original as a searchable alternate title.
+
+Tap **Continue to form** to review the draft. Nothing goes into your library until you tap **Save**.
 
 ## Providers and credentials
 
@@ -19,7 +23,7 @@ Open **Settings → Provider Integrations**. Tap **Set up** beside MDBList or IG
 | Anime and manga | [Tenrai](https://tenrai.org/) | No key. Metadata comes from the MyAnimeList catalog via Tenrai. |
 | Games | [IGDB](https://www.igdb.com/) | Your own Twitch developer application Client ID and Client Secret. See the [IGDB setup notes](IGDB.md). |
 
-Catalog lookup is optional and requires internet access. If a provider is unavailable or doesn't have a match, enter the title manually. Catalogs do not supply your rating, status, note, or personal dates. Use a result's **Source** link or **Settings → Credits** to see where its metadata comes from.
+Catalog lookup is optional and requires internet access. If a provider is unavailable or doesn't have a match, tap **Manual entry**. Catalogs do not supply your rating, status, note, or personal dates. Use the provider link in the preview or **Settings → Credits** to see where its metadata comes from.
 
 Add an MDBList key for new movie and TV lookups. Your existing entries stay in your library. A matching preview shows **Already in your library** when it can match an MDBList source or a saved IMDb link.
 

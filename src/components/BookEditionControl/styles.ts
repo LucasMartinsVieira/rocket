@@ -4,6 +4,23 @@ import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
   control: { alignItems: "flex-start", gap: SPACING.xs },
+  inline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    paddingTop: SPACING.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.surfaceHighest,
+  },
+  inlineActions: { maxWidth: "33%" },
+  choose: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+    gap: SPACING.sm,
+  },
+  chooseText: { color: palette.violetText },
   header: {
     justifyContent: "flex-start",
     gap: SPACING.md,

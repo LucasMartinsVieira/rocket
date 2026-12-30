@@ -14,6 +14,53 @@ const saved = {
   isbns: ["9780140328721"],
 };
 
+test("inline book preview opens the picker, displays the chosen edition and allows clearing it", () => {
+  const changes = [];
+  const ui = mount(
+    "components/BookEditionControl/BookEditionControl.tsx",
+    "BookEditionControl",
+    {
+      inline: true,
+      workId: "OL123W",
+      workTitle: "Book",
+      lookupIsbn: saved.isbns[0],
+      onChange: (edition) => changes.push(edition),
+    },
+    {
+      "../../providers/registry": {},
+      "../Icon": { Icon: "Icon" },
+      "./EditionRow": {},
+      "./EditionSearch": {},
+    },
+  );
+  const inline = (props) => {
+    const control = nodes(ui.render(props)).find((node) => node.props.onOpen);
+    return control.type(control.props);
+  };
+  const picker = () =>
+    nodes(ui.render()).find((node) => node.props.onClose)?.props;
+  const choose = nodes(inline()).find((node) => node.type === "Pressable");
+  assert.equal(text(choose).trim(), "Choose edition");
+  choose.props.onPress();
+  assert.equal(picker().workId, "OL123W");
+  assert.equal(picker().lookupIsbn, saved.isbns[0]);
+  picker().onChange(saved);
+  picker().onClose();
+  const selected = inline({ edition: saved });
+  assert.match(
+    text(selected),
+    /English · Publisher\s+Paperback · 2005\s+ISBN\s+9780140328721/,
+  );
+  const action = (label) =>
+    nodes(selected).find((node) => node.props.accessibilityLabel === label);
+  action("Change edition").props.onPress();
+  assert.equal(picker().edition, saved);
+  picker().onClose();
+  action("Clear edition").props.onPress();
+  assert.deepEqual(changes, [saved, undefined]);
+  assert.match(text(inline({ edition: undefined })), /Choose edition/);
+});
+
 function search(name, props, editionByIsbn) {
   const ui = mount(
     "components/BookEditionControl/EditionSearch.tsx",
