@@ -126,6 +126,12 @@ export async function prepareActivity(
         ? "finish"
         : null;
   if (!kind || preference === "Don’t ask") return entry;
+  // The draft activity editor lets users explicitly confirm unknown dates.
+  if (
+    !entry.id &&
+    editedDates?.[kind === "start" ? "startDate" : "endDate"] === null
+  )
+    return entry;
   if (preference === "Ask me") return prompt(kind);
   const result = {
     ...entry,

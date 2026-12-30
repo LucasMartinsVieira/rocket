@@ -247,6 +247,55 @@ test("journal save blocks repeated taps and keeps failed text open for retry", a
   assert.equal(closed, 1);
 });
 
+test("the compact form keeps the work title and draft history when choosing a translated edition", () => {
+  const draft = {
+    ...model.emptyDraft(),
+    title: "Original",
+    type: "Book",
+    sourceUrl: "https://openlibrary.org/works/OL123W",
+    pastCompletions: [{ startDate: null, endDate: "2020-01-02" }],
+  };
+  const ui = mount(
+    "screens/EntryModals/EntryFields.tsx",
+    "EntryFields",
+    {
+      draft,
+      formError: "",
+      setValue: (key, value) => {
+        draft[key] = value;
+      },
+    },
+    {
+      ...dependencies(),
+      "../../components/BookEditionControl": { BookEditionControl: "Edition" },
+      "../../components/MediaUI": { Cover: "Cover", FormField: "Field" },
+    },
+  );
+  const edition = () =>
+    nodes(ui.render()).find((item) => item.type === "Edition").props;
+  assert.equal(edition().workId, "OL123W");
+  const labels = () =>
+    nodes(ui.render())
+      .filter((item) => item.type === "Field")
+      .map((item) => item.props.label);
+  assert.deepEqual(labels(), ["Title", "Author", "First published", "Pages"]);
+  control(ui, "Add cover").onPress();
+  assert.ok(labels().includes("Cover image URL"));
+  edition().onChange({
+    id: "OL456M",
+    title: "Translated",
+    summary: "Description",
+    coverUri: "https://example.com/book.jpg",
+  });
+  assert.equal(draft.title, "Translated");
+  assert.equal(draft.summary, "Description");
+  assert.equal(draft.coverUri, "https://example.com/book.jpg");
+  assert.deepEqual(Array.from(draft.alternateTitles), ["Original"]);
+  edition().onChange();
+  assert.equal(draft.bookEdition, undefined);
+  assert.equal(draft.pastCompletions[0].endDate, "2020-01-02");
+});
+
 test("list management reflects current memberships and offers only compatible lists", async () => {
   const changes = [];
   const ui = mount(
@@ -269,6 +318,7 @@ test("list management reflects current memberships and offers only compatible li
       "../../components/PlanEditor": {},
       "../../components/RelatedTitles": {},
       "../LookupImportScreen": {},
+      "./EntryFields": {},
       "./EntryOverview": {},
       "./EntryWriting": {},
     },

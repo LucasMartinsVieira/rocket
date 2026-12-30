@@ -823,6 +823,89 @@ test("a title's timeline shows three recent records, expands, and opens the requ
   );
 });
 
+test("a draft can add, correct and remove past reads and keep them through a revisit and retry", async (t) => {
+  const writes = [];
+  const app = await mountApp({
+    entryRepository: {
+      list: async () => [],
+      save: async (draft) => {
+        writes.push(draft);
+        if (writes.length === 1) throw new Error("Write failed");
+        return "new";
+      },
+    },
+    activityPreferences: {
+      load: async () => ({ dates: "Use today’s date", period: "Quarter" }),
+    },
+  });
+  t.after(() => app.unmount());
+  const add = () =>
+    nodes(app.render())
+      .find((item) => item.props.accessibilityLabel === "Add title")
+      .props.onPress();
+  const form = () =>
+    nodes(app.render()).find((item) => item.type === "EntryFormModal").props;
+  const history = mount(
+    "components/ActivityHistory/ActivityHistory.tsx",
+    "DraftActivityHistory",
+    {},
+    {
+      "../../activity": activity,
+      "../../goals": goals,
+      "../../model": model,
+      "../ActivityControls": uiModules["../../components/ActivityControls"],
+      "../MediaUI": { Cover: "Cover" },
+      "../Icon": { Icon: "Icon" },
+    },
+  );
+  const timeline = () => history.render(form()).props;
+  add();
+  form().onChangeType("Book");
+  form().setValue("title", "Three reads");
+  assert.equal(timeline().activities.length, 0);
+  form().setValue("status", "Completed");
+  const current = timeline().activities[0];
+  assert.equal(current.current, true);
+  await timeline().onActivity({ ...current, endDate: "2024-05-01" });
+  await timeline().onActivity({ startDate: null, endDate: "2020-04-01" });
+  await timeline().onActivity({ startDate: null, endDate: null });
+  const earlier = timeline().activities.find(
+    (item) => item.endDate === "2020-04-01",
+  );
+  await timeline().onActivity({ ...earlier, endDate: "2020-04-02" });
+  await timeline().onActivity({ startDate: null, endDate: "2019-01-01" });
+  await timeline().onActivity(
+    timeline().activities.find((item) => item.endDate === "2019-01-01"),
+    true,
+  );
+  assert.equal(timeline().activities.length, 3);
+  form().setValue("status", "Revisiting");
+  const [revisit, ...past] = timeline().activities;
+  assert.equal(revisit.state, "Ongoing");
+  assert.equal(revisit.endDate, null);
+  assert.deepEqual(
+    past.map((item) => item.endDate),
+    [null, "2024-05-01", "2020-04-02"],
+  );
+  await timeline().onActivity(revisit);
+  assert.equal(writes.length, 0);
+  form().onSave();
+  await new Promise(setImmediate);
+  assert.match(form().formError, /try again/);
+  assert.equal(timeline().activities.length, 4);
+  form().onSave();
+  await new Promise(setImmediate);
+  assert.equal(writes[1].pastCompletions.length, 3);
+  assert.equal(writes[1].startDate, null);
+  assert.equal(form().visible, false);
+  add();
+  assert.equal(timeline().activities.length, 0);
+  await timeline().onActivity({ startDate: null, endDate: null });
+  form().onClose();
+  add();
+  assert.equal(timeline().activities.length, 0);
+});
+
 test("Activity replaces the calendar shortcut, opens goals, and cancelling date questions leaves the title untouched", async () => {
   const writes = [];
   const app = await mountApp({

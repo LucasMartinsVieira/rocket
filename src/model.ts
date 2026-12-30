@@ -88,7 +88,11 @@ export type MediaEntry = {
   updatedAt: string;
 };
 
-export type EntryDraft = Omit<MediaEntry, "id" | "updatedAt"> & { id?: string };
+export type EntryDraft = Omit<MediaEntry, "id" | "updatedAt"> & {
+  id?: string;
+  // New titles only. The current activity is already represented by status and dates.
+  pastCompletions?: Pick<MediaActivity, "startDate" | "endDate">[];
+};
 
 export const ACTIVITY_STATES = ["Ongoing", "Completed", "Abandoned"] as const;
 export type MediaActivity = {

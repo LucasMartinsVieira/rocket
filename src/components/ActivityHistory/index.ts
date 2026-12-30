@@ -1,5 +1,6 @@
 export {
   ActivityHistory,
+  DraftActivityHistory,
   FinishDateEditor,
   type HistoryProps,
 } from "./ActivityHistory";

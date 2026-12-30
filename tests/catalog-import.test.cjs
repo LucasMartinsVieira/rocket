@@ -61,6 +61,7 @@ function importInto(sourceUrl, overrides = {}, confirm = true, rating = 4) {
     releaseYear: 2000,
     startDate: "2024-06-01",
     endDate: "2024-06-12",
+    pastCompletions: [{ startDate: null, endDate: "2022-03-17" }],
     duration: null,
     sourceUrl,
     rating,
@@ -111,6 +112,9 @@ test("catalog import preserves missing metadata and personal data", () => {
   assert.equal(draft.status, "Paused");
   assert.equal(draft.startDate, "2024-06-01");
   assert.equal(draft.endDate, "2024-06-12");
+  assert.deepEqual(draft.pastCompletions, [
+    { startDate: null, endDate: "2022-03-17" },
+  ]);
   assert.equal(draft.note, "My note");
   assert.deepEqual(draft.listIds, ["list-b", "list-a"]);
   assert.deepEqual(draft.alternateTitles, ["Alias"]);
