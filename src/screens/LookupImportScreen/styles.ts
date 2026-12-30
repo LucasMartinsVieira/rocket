@@ -123,6 +123,7 @@ export const useStyles = createThemedStyles((palette) => ({
     fontSize: FONT_SIZES.label,
     fontWeight: FONT_WEIGHTS.semibold,
   },
+  lookupFilterScroll: { flexGrow: 0, flexShrink: 0 },
   lookupFilterRail: { gap: SPACING.compact },
   lookupFilter: {
     minHeight: 44,

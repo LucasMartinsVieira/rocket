@@ -287,6 +287,7 @@ export function LookupImportScreen({
             </View>
             <ScrollView
               horizontal
+              style={styles.lookupFilterScroll}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.lookupFilterRail}
             >
