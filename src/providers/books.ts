@@ -97,6 +97,16 @@ const pageSize = 10;
 const trendingPageSize = 24;
 const workFields =
   "key,title,author_key,author_name,first_publish_year,cover_i";
+const searchFields = `${workFields},ratings_average,ratings_count`;
+
+function titleKey(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
+}
 
 export class BooksAdapter implements CatalogAdapter {
   readonly id = "books";
@@ -106,7 +116,8 @@ export class BooksAdapter implements CatalogAdapter {
     cursor,
     signal,
   }: CatalogSearch): Promise<CatalogSearchPage> {
-    const page = cursor === undefined ? 1 : Number(cursor);
+    const shortened = cursor?.startsWith("short:") ?? false;
+    const page = Number(cursor?.replace(/^short:/, "") ?? 1);
     if (
       !Number.isSafeInteger(page) ||
       !Number.isSafeInteger(page * pageSize) ||
@@ -114,17 +125,31 @@ export class BooksAdapter implements CatalogAdapter {
     )
       throw new Error("Invalid book search page.");
     const lookupIsbn = normalizeIsbn(query);
-    const params = new URLSearchParams({
-      q: lookupIsbn ? `isbn:${lookupIsbn}` : query,
-      page: String(page),
-      limit: String(pageSize),
-      fields: `${workFields},ratings_average,ratings_count`,
-    });
-    const data = await this.request(
-      `https://openlibrary.org/search.json?${params}`,
-      signal,
+    const title = query.trim();
+    const withoutArticle = title.replace(/^(?:o|a|os|as)\s+/i, "");
+    const fetchPage = async (term: string) => {
+      const params = new URLSearchParams({
+        q: lookupIsbn ? `isbn:${lookupIsbn}` : term,
+        page: String(page),
+        limit: String(pageSize),
+        fields: lookupIsbn
+          ? searchFields
+          : `${searchFields},editions,editions.title,editions.cover_i`,
+      });
+      const data = await this.request(
+        `https://openlibrary.org/search.json?${params}`,
+        signal,
+      );
+      return this.readSearchResults(data, lookupIsbn ? undefined : term);
+    };
+    let { results, total } = await fetchPage(
+      shortened ? withoutArticle : title,
     );
-    const { results, total } = this.readSearchResults(data);
+    // Some Portuguese editions are indexed without the leading article.
+    // Keep any continuation on the same query that produced the first page.
+    const retry =
+      !cursor && !lookupIsbn && !results.length && withoutArticle !== title;
+    if (retry) ({ results, total } = await fetchPage(withoutArticle));
     return {
       results: lookupIsbn
         ? results.map((result) => ({ ...result, bookLookupIsbn: lookupIsbn }))
@@ -132,7 +157,7 @@ export class BooksAdapter implements CatalogAdapter {
       total,
       nextCursor:
         results.length && total !== undefined && page * pageSize < total
-          ? String(page + 1)
+          ? `${shortened || retry ? "short:" : ""}${page + 1}`
           : undefined,
     };
   }
@@ -168,12 +193,42 @@ export class BooksAdapter implements CatalogAdapter {
     };
   }
 
-  private readSearchResults(data: Row) {
+  private readSearchResults(data: Row, query?: string) {
     if (!Array.isArray(data.docs))
       throw new Error("Open Library returned an invalid search response.");
     const parsed = Number(data.numFound ?? data.num_found ?? NaN);
+    const title = query && titleKey(query);
+    const results: CatalogResult[] = [];
+    let malformed = false;
+    for (const doc of data.docs) {
+      const row = object(doc);
+      // Open Library can mix standalone edition IDs into /works/ results.
+      // They have no work identity for preview, duplicate checks or import.
+      if (/^(?:\/(?:works|books)\/)?OL\d+M$/.test(text(row.key))) continue;
+      const work = this.openLibraryResult(row);
+      if (!work) {
+        malformed = true;
+        continue;
+      }
+      const editions = object(row.editions).docs;
+      const edition = Array.isArray(editions) ? object(editions[0]) : {};
+      const translated = text(edition.title);
+      // The top edition may only be loosely related to an author or keyword
+      // search. Use its title and artwork only for an exact translated title.
+      if (
+        title &&
+        title !== titleKey(work.title) &&
+        title === titleKey(translated)
+      ) {
+        work.title = translated;
+        work.coverUri = cover(edition.cover_i) || work.coverUri;
+      }
+      results.push(work);
+    }
+    if (malformed && !results.length)
+      throw new Error("Open Library returned an invalid book.");
     return {
-      results: data.docs.map((row) => this.openLibraryResult(object(row))),
+      results,
       total: Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined,
     };
   }
@@ -196,17 +251,17 @@ export class BooksAdapter implements CatalogAdapter {
       throw new Error("Open Library returned an invalid author works page.");
     const results = data.entries.flatMap((entry) => {
       const work = object(entry);
-      if (!/^\/works\/OL\d+W$/.test(text(work.key)) || !text(work.title))
-        return [];
+      const result = this.openLibraryResult({
+        ...work,
+        first_publish_year: work.first_publish_date,
+        cover_i: Array.isArray(work.covers)
+          ? work.covers.find((id) => cover(id))
+          : undefined,
+      });
+      if (!result) return [];
       return [
         {
-          ...this.openLibraryResult({
-            ...work,
-            first_publish_year: work.first_publish_date,
-            cover_i: Array.isArray(work.covers)
-              ? work.covers.find((id) => cover(id))
-              : undefined,
-          }),
+          ...result,
           creator: author.name,
           credits: [author],
           summary: description(work.description),
@@ -469,10 +524,9 @@ export class BooksAdapter implements CatalogAdapter {
     };
   }
 
-  private openLibraryResult(row: Row): CatalogResult {
+  private openLibraryResult(row: Row): CatalogResult | undefined {
     const id = text(row.key).replace(/^\/works\//, "");
-    if (!/^OL\d+W$/.test(id) || !text(row.title))
-      throw new Error("Open Library returned an invalid book.");
+    if (!/^OL\d+W$/.test(id) || !text(row.title)) return undefined;
     const authorNames = Array.isArray(row.author_name) ? row.author_name : [];
     const credits: CreatorCredit[] =
       Array.isArray(row.author_key) &&
