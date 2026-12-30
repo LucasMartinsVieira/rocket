@@ -29,8 +29,11 @@ const cover = (id: unknown) =>
     ? `https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false`
     : "";
 
-function isbn(value: string) {
-  const compact = value.replace(/^isbn\s*:?\s*/i, "").replace(/[\s-]/g, "");
+export function normalizeIsbn(value: string) {
+  const compact = value
+    .trim()
+    .replace(/^isbn\s*:?\s*/i, "")
+    .replace(/[\s-]/g, "");
   return /^(?:\d{9}[\dXx]|\d{13})$/.test(compact)
     ? compact.toUpperCase()
     : undefined;
@@ -61,7 +64,7 @@ function bookEdition(row: Row): BookEdition | undefined {
   const isbns = [row.isbn_13, row.isbn_10].flatMap((values) =>
     Array.isArray(values)
       ? values.flatMap((value) => {
-          const normalized = isbn(text(value));
+          const normalized = normalizeIsbn(text(value));
           return normalized ? [normalized] : [];
         })
       : [],
@@ -110,7 +113,7 @@ export class BooksAdapter implements CatalogAdapter {
       page < 1
     )
       throw new Error("Invalid book search page.");
-    const lookupIsbn = isbn(query);
+    const lookupIsbn = normalizeIsbn(query);
     const params = new URLSearchParams({
       q: lookupIsbn ? `isbn:${lookupIsbn}` : query,
       page: String(page),
@@ -398,6 +401,29 @@ export class BooksAdapter implements CatalogAdapter {
     };
   }
 
+  async editionByIsbn(
+    workId: string,
+    value: string,
+    signal?: AbortSignal,
+  ): Promise<BookEdition | undefined> {
+    const isbn = normalizeIsbn(value);
+    if (!isbn || !/^OL\d+W$/.test(workId))
+      throw new Error("Invalid edition lookup.");
+    const row = await this.request(
+      `https://openlibrary.org/isbn/${isbn}.json`,
+      signal,
+      { allowMissing: true },
+    );
+    if (
+      !Array.isArray(row.works) ||
+      !row.works.some((work) => object(work).key === `/works/${workId}`)
+    )
+      return undefined;
+    const edition = bookEdition(row);
+    if (edition && !edition.isbns.includes(isbn)) edition.isbns.push(isbn);
+    return edition;
+  }
+
   async editions(
     workId: string,
     offset: number,
@@ -417,27 +443,16 @@ export class BooksAdapter implements CatalogAdapter {
       const edition = bookEdition(object(entry));
       return edition ? [edition] : [];
     });
-    const requestedIsbn = lookupIsbn && isbn(lookupIsbn);
+    const requestedIsbn = lookupIsbn && normalizeIsbn(lookupIsbn);
     let exact = requestedIsbn
       ? editions.find((edition) => edition.isbns.includes(requestedIsbn))
       : undefined;
     if (!offset && requestedIsbn && !exact) {
       // The ISBN may belong to an edition on a later page.
-      const row = await this.request(
-        `https://openlibrary.org/isbn/${requestedIsbn}.json`,
-        signal,
-      ).catch(() => null);
+      exact = await this.editionByIsbn(workId, requestedIsbn, signal).catch(
+        () => undefined,
+      );
       if (signal?.aborted) throw new Error("Lookup cancelled.");
-      if (
-        row &&
-        Array.isArray(row.works) &&
-        row.works.some((work) => object(work).key === `/works/${workId}`)
-      ) {
-        exact = bookEdition(row);
-        if (exact && !exact.isbns.includes(requestedIsbn)) {
-          exact.isbns.push(requestedIsbn);
-        }
-      }
     }
     return {
       editions: exact
@@ -496,7 +511,11 @@ export class BooksAdapter implements CatalogAdapter {
     };
   }
 
-  private async request(url: string, signal?: AbortSignal): Promise<Row> {
+  private async request(
+    url: string,
+    signal?: AbortSignal,
+    { allowMissing = false } = {},
+  ): Promise<Row> {
     if (signal?.aborted) throw new Error("Lookup cancelled.");
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -504,6 +523,7 @@ export class BooksAdapter implements CatalogAdapter {
     const timeout = setTimeout(abort, 15000);
     try {
       const response = await fetch(url, { signal: controller.signal });
+      if (allowMissing && response.status === 404) return {};
       if (response.status === 429)
         throw new Error("Open Library request limit reached. Try again later.");
       if (!response.ok)

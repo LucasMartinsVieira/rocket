@@ -304,6 +304,29 @@ test("ISBN lookup pins an edition outside the first page and keeps work identity
   assert.equal(last.nextOffset, undefined);
 });
 
+test("manual ISBN lookup normalizes ISBN-10 and requires the current work", async () => {
+  const row = { key: "/books/OL101M", works: [{ key: work.key }] };
+  const { books, calls } = adapter([
+    row,
+    { ...row, works: [{ key: "/works/OL999W" }] },
+    { status: 404 },
+    { status: 503 },
+  ]);
+  await assert.rejects(books.editionByIsbn("OL123W", "123"), /Invalid/);
+  await assert.rejects(books.editionByIsbn("bad", "080442957X"), /Invalid/);
+  assert.equal(calls.length, 0);
+  const result = await books.editionByIsbn("OL123W", " ISBN: 0-8044-2957-x ");
+  assert.equal(calls[0].pathname, "/isbn/080442957X.json");
+  assert.equal(result.id, "OL101M");
+  assert.equal(result.isbns[0], "080442957X");
+  assert.equal(await books.editionByIsbn("OL123W", "080442957X"), undefined);
+  assert.equal(await books.editionByIsbn("OL123W", "080442957X"), undefined);
+  await assert.rejects(
+    books.editionByIsbn("OL123W", "080442957X"),
+    /unavailable/,
+  );
+});
+
 test("a failed, unrelated, or missing ISBN edition leaves the work editions available", async () => {
   const isbn = "9780140328721";
   for (const reply of [

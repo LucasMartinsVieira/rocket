@@ -4,8 +4,8 @@ import {
   FlatList,
   Modal,
   Pressable,
-  ScrollView,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,10 +14,11 @@ import type { BookEditionPage, BookLanguage } from "../../providers/books";
 import { catalogAdapters } from "../../providers/registry";
 import { usePalette } from "../../themeContext";
 import { Icon } from "../Icon";
-import { Chip, Cover } from "../MediaUI";
 import { useActionStyles } from "../shared/actions.styles";
 import { useFormStyles } from "../shared/form.styles";
 import { useLayoutStyles } from "../shared/layout.styles";
+import { EditionRow } from "./EditionRow";
+import { IsbnSheet, LanguageSheet, languageLabel } from "./EditionSearch";
 import { useStyles } from "./styles";
 
 export function BookEditionInfo({ edition }: { edition: BookEdition }) {
@@ -72,11 +73,13 @@ function EditionPicker({
   const styles = useStyles();
   const actionStyles = useActionStyles();
   const formStyles = useFormStyles();
+  const { width, fontScale } = useWindowDimensions();
   const [page, setPage] = useState<BookEditionPage>();
   const [filteredPage, setFilteredPage] = useState<BookEditionPage>();
   const [indexedLanguages, setIndexedLanguages] = useState<BookLanguage[]>([]);
   const [loading, setLoading] = useState(true);
   const [selecting, setSelecting] = useState(false);
+  const [sheet, setSheet] = useState<"language" | "isbn" | null>(null);
   const [error, setError] = useState(false);
   const [languageSearchFailed, setLanguageSearchFailed] = useState(false);
   const [{ name: language, codes }, setFilter] = useState<{
@@ -207,9 +210,8 @@ function EditionPicker({
 
   const choose = async (item?: BookEdition) => {
     if (selection.current) return;
-    // The work's edition pages already contain full records. Language search
-    // returns index data, so fetch its full record only when it is chosen.
-    if (item && !page?.editions.some(({ id }) => id === item.id)) {
+    // Only language search returns index records. Work and ISBN results are complete.
+    if (item && filteredPage?.editions.includes(item)) {
       const controller = new AbortController();
       selection.current = controller;
       setSelecting(true);
@@ -242,10 +244,12 @@ function EditionPicker({
             <Icon name="chevronLeft" size={24} color={palette.ink} />
           </Pressable>
           <View style={styles.headerTitle}>
-            <Text style={layoutStyles.modalTitle} accessibilityRole="header">
+            <Text style={styles.screenTitle} accessibilityRole="header">
               Choose edition
             </Text>
-            <Text style={styles.workTitle}>{workTitle}</Text>
+            <Text style={styles.fact} numberOfLines={2}>
+              {workTitle}
+            </Text>
           </View>
           {selecting ? (
             <ActivityIndicator
@@ -254,64 +258,59 @@ function EditionPicker({
             />
           ) : null}
         </View>
-        {languages.some(Boolean) ? (
-          <ScrollView
-            horizontal
-            style={styles.languageRail}
-            contentContainerStyle={layoutStyles.chipRail}
-            accessibilityLabel="Filter editions by language"
+        <View style={styles.toolbar}>
+          {languages.some(Boolean) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Filter editions by language: ${languageLabel(language)}`}
+              accessibilityState={{
+                expanded: sheet === "language",
+                disabled: selecting,
+              }}
+              disabled={selecting}
+              onPress={() => setSheet("language")}
+              style={({ pressed }) => [
+                styles.tool,
+                styles.languageTool,
+                language !== null && styles.filtered,
+                pressed && styles.pressed,
+              ]}
+            >
+              {width / fontScale >= 360 ? (
+                <Icon name="globe" size={18} color={palette.muted} />
+              ) : null}
+              <Text style={styles.toolLabel}>{languageLabel(language)}</Text>
+              <Icon name="chevronDown" size={16} color={palette.muted} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              expanded: sheet === "isbn",
+              disabled: selecting,
+            }}
+            disabled={selecting}
+            onPress={() => setSheet("isbn")}
+            style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
           >
-            <Chip
-              label="All languages"
-              selected={language === null}
-              onPress={() => selectLanguage(null)}
-            />
-            {languages.map((name) => (
-              <Chip
-                key={name}
-                label={name || "Language unlisted"}
-                selected={language === name}
-                onPress={() => selectLanguage(name)}
-              />
-            ))}
-          </ScrollView>
-        ) : null}
+            <Icon name="search" size={18} color={palette.muted} />
+            <Text style={styles.toolLabel}>Find by ISBN</Text>
+          </Pressable>
+        </View>
         <FlatList
           ref={list}
           data={visibleEditions}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.content}
           renderItem={({ item }) => (
-            <Pressable
-              onPress={() => void choose(item)}
+            <EditionRow
+              item={item}
+              workTitle={workTitle}
+              selected={item.id === edition?.id}
+              isbnMatch={item.id === page?.isbnMatchId}
               disabled={selecting}
-              style={({ pressed }) => [
-                styles.row,
-                item.id === edition?.id && styles.selected,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{
-                selected: item.id === edition?.id,
-                disabled: selecting,
-              }}
-            >
-              <View
-                style={styles.cover}
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Cover uri={item.coverUri} title={item.title} type="Book" />
-              </View>
-              <View style={styles.rowInfo}>
-                <BookEditionInfo edition={item} />
-                {item.id === page?.isbnMatchId ? (
-                  <Text style={styles.marker}>ISBN match</Text>
-                ) : null}
-                {item.id === edition?.id ? (
-                  <Text style={styles.marker}>Selected</Text>
-                ) : null}
-              </View>
-            </Pressable>
+              onPress={() => void choose(item)}
+            />
           )}
           ListFooterComponent={
             selecting ? undefined : loading ? (
@@ -376,18 +375,36 @@ function EditionPicker({
           <Pressable
             onPress={() => void choose()}
             disabled={selecting}
-            style={[
+            style={({ pressed }) => [
               actionStyles.quietAction,
+              pressed && styles.pressed,
               selecting && actionStyles.disabledButton,
             ]}
             accessibilityRole="button"
             accessibilityState={{ disabled: selecting }}
           >
-            <Text style={actionStyles.quietActionText}>
+            <Text style={[actionStyles.quietActionText, styles.footerText]}>
               {edition ? "Clear edition" : "Continue without an edition"}
             </Text>
           </Pressable>
         </View>
+        {sheet === "language" ? (
+          <LanguageSheet
+            language={language}
+            languages={languages}
+            onLanguage={selectLanguage}
+            onClose={() => setSheet(null)}
+          />
+        ) : sheet === "isbn" ? (
+          <IsbnSheet
+            workId={workId}
+            workTitle={workTitle}
+            editions={allEditions}
+            selectedId={edition?.id}
+            onChoose={choose}
+            onClose={() => setSheet(null)}
+          />
+        ) : null}
       </SafeAreaView>
     </Modal>
   );
