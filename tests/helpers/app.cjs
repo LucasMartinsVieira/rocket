@@ -5,6 +5,7 @@ const { mount } = require("./native-ui.cjs");
 exports.mountApp = async function mountApp({
   entries,
   setupRepository = { load: async () => null },
+  useAppUpdates = () => ({}),
   related = {},
   BackHandler,
   activityPreferences = {
@@ -53,7 +54,7 @@ exports.mountApp = async function mountApp({
         ActivityDates: "ActivityDates",
       },
       "./src/screens/AboutScreen": {},
-      "./src/useAppUpdates": { useAppUpdates: () => ({}) },
+      "./src/useAppUpdates": { useAppUpdates },
       "./src/useCalendarNotifications": {
         useCalendarNotifications: () => ({}),
       },

@@ -20,6 +20,7 @@ const modules = {
   "./LibraryControls": { LibrarySearch: "LibrarySearch" },
 };
 const screenModules = {
+  "../../../assets/library-art.png": 1,
   "../../components/SetupButton": { SetupButton: "SetupButton" },
   "../../library": modules["../../library"],
   "../../components/Icon": icons,
@@ -59,6 +60,64 @@ function mountControls(shelf) {
   };
   return { render, toolbar, sheet, group };
 }
+
+test("empty Library buttons open Discovery and the editor, preserving filters until the first save", async (t) => {
+  const entries = [];
+  const app = await mountApp({
+    entryRepository: {
+      list: async () => [...entries],
+      save: async (draft) => {
+        entries.push({ ...draft, id: "first" });
+        return "first";
+      },
+    },
+  });
+  t.after(() => app.unmount());
+  const library = () => component(app.render(), "LibraryScreen");
+  const form = () => component(app.render(), "EntryFormModal");
+  const screen = mount(
+    "screens/LibraryScreen/LibraryScreen.tsx",
+    "LibraryScreen",
+    {},
+    screenModules,
+    { Image: "Image" },
+  );
+  const pressEmptyAction = (label) => {
+    const feed = component(screen.render(library()), "FlatList");
+    const props = button(feed.ListEmptyComponent, label);
+    assert.ok(props, `Missing empty Library action: ${label}`);
+    const control = mount(
+      "components/SetupButton/SetupButton.tsx",
+      "SetupButton",
+      props,
+      { "../Icon": icons },
+    ).render();
+    assert.equal(control.props.accessibilityLabel, label);
+    assert.equal(control.props.disabled, false);
+    control.props.onPress();
+  };
+  assert.equal(button(app.render(), "Add title"), undefined);
+  pressEmptyAction("Explore Discovery");
+  assert.ok(component(app.render(), "DiscoveryScreen"));
+  button(app.render(), "LIBRARY").onPress();
+  library().setSearch("Dune");
+  library().setTypeFilter("Book");
+  library().setStatusFilter("Completed");
+  library().setFinishFilter("Recorded");
+  pressEmptyAction("Add your first title");
+  assert.equal(form().visible, true);
+  form().onClose();
+  assert.equal(library().search, "Dune");
+  assert.equal(library().typeFilter, "Book");
+  assert.equal(library().statusFilter, "Completed");
+  assert.equal(library().finishFilter, "Recorded");
+  pressEmptyAction("Add your first title");
+  form().setValue("title", "First title");
+  form().onSave();
+  await new Promise(setImmediate);
+  assert.equal(library().entries[0].title, "First title");
+  assert.ok(button(app.render(), "Add title"));
+});
 
 test("Library combines live filters, keeps search and allows removing a single filter after switching views", async () => {
   const book = {

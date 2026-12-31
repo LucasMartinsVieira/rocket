@@ -238,7 +238,7 @@ export function AppBody() {
   const [journalDraft, setJournalDraft] = useState("");
   const [databaseError, setDatabaseError] = useState("");
   const updates = useAppUpdates({
-    libraryReady: ready && !databaseError && !setup,
+    libraryReady: ready && !databaseError && (!setup || setup.replay),
   });
   const [formError, setFormError] = useState("");
   const { width } = useWindowDimensions();
@@ -710,6 +710,13 @@ export function AppBody() {
     });
   };
 
+  const resetLibraryFilters = () => {
+    setSearch("");
+    setTypeFilter("All");
+    setStatusFilter("All");
+    setFinishFilter("Any");
+  };
+
   const saveCurrentEntry = async () => {
     if (savingEntry.current || changingStatus.current) return;
     if (!draft.title.trim()) {
@@ -790,6 +797,7 @@ export function AppBody() {
       if (journalDraft.trim())
         await journalRepository.create(entryId, journalDraft);
       await refresh();
+      if (entries.length === 0) resetLibraryFilters();
       setEditorVisible(false);
     } catch {
       setFormError(
@@ -875,10 +883,6 @@ export function AppBody() {
 
   const openLibrary = () => {
     setTab("library");
-    setSearch("");
-    setTypeFilter("All");
-    setStatusFilter("All");
-    setFinishFilter("Any");
     setSettingsPage(null);
   };
 
@@ -913,10 +917,8 @@ export function AppBody() {
           setJournal([]);
           setJournalDraft("");
           setFormError("");
-          if (setup) {
-            setSetup(null);
-            openLibrary();
-          }
+          resetLibraryFilters();
+          setSetup(null);
         }}
       />
     );
@@ -1099,10 +1101,7 @@ export function AppBody() {
               onDismissUpdate={updates.dismiss}
               entries={shownEntries}
               hasAnyEntries={entries.length > 0}
-              onAddFirst={() => {
-                openLibrary();
-                openEditor();
-              }}
+              onAddFirst={() => openEditor()}
               onDiscover={() => setTab("discovery")}
               layout={layout}
               setLayout={setLayout}

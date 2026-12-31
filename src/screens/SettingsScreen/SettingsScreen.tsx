@@ -119,7 +119,10 @@ export function SettingsScreen({
       </Pressable>
       <Pressable
         onPress={onOpenSetup}
-        style={styles.settingsLink}
+        style={({ pressed }) => [
+          styles.settingsLink,
+          pressed && styles.pressed,
+        ]}
         accessibilityRole="button"
         accessibilityLabel="Getting started"
       >

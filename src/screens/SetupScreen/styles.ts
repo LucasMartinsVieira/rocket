@@ -116,9 +116,12 @@ export const useStyles = createThemedStyles((p) => ({
     backgroundColor: p.faint,
   },
   current: { width: 22, backgroundColor: p.violetText },
-  error: {
-    color: p.error,
+  feedback: {
+    color: p.muted,
     fontSize: FONT_SIZES.small,
-    marginBottom: SPACING.md,
+    textAlign: "center",
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
   },
+  error: { color: p.error },
 }));

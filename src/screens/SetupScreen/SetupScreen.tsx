@@ -167,8 +167,8 @@ export function SetupScreen({ step, onNavigate, onRestore, onExit }: Props) {
   const s = useStyles();
   const palette = usePalette();
   const [type, setType] = useState<MediaType | null>(null);
-  const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<"idle" | "saving" | "failed">("idle");
+  const busy = status === "saving";
   const pending = useRef(false);
   const welcome = step === "welcome";
   const last = step === "title";
@@ -176,15 +176,14 @@ export function SetupScreen({ step, onNavigate, onRestore, onExit }: Props) {
   async function go(next: SetupStep | null, media?: MediaType) {
     if (pending.current) return;
     pending.current = true;
-    setBusy(true);
-    setError(false);
+    setStatus("saving");
     try {
       await onNavigate(next, media);
+      setStatus("idle");
     } catch {
-      setError(true);
+      setStatus("failed");
     } finally {
       pending.current = false;
-      setBusy(false);
     }
   }
   function back() {
@@ -210,6 +209,7 @@ export function SetupScreen({ step, onNavigate, onRestore, onExit }: Props) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={welcome ? "Back to settings" : "Previous step"}
+          accessibilityState={{ disabled: busy }}
           disabled={busy}
           onPress={back}
           style={({ pressed }) => [
@@ -226,6 +226,7 @@ export function SetupScreen({ step, onNavigate, onRestore, onExit }: Props) {
       {!last && (
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
           disabled={busy}
           onPress={() => void go(null)}
           style={({ pressed }) => [
@@ -262,11 +263,6 @@ export function SetupScreen({ step, onNavigate, onRestore, onExit }: Props) {
           )}
         </View>
         <View style={s.footer}>
-          {error && (
-            <Text accessibilityRole="alert" style={s.error}>
-              Couldn’t save setup progress. Try again.
-            </Text>
-          )}
           <View
             style={s.dots}
             accessible
@@ -313,6 +309,16 @@ export function SetupScreen({ step, onNavigate, onRestore, onExit }: Props) {
           )}
         </View>
       </ScrollView>
+      {status !== "idle" && (
+        <Text
+          accessibilityRole={busy ? "progressbar" : "alert"}
+          accessibilityLiveRegion="polite"
+          accessibilityState={{ busy }}
+          style={[s.feedback, !busy && s.error]}
+        >
+          {busy ? "Saving…" : "Couldn’t save setup progress. Try again."}
+        </Text>
+      )}
     </SafeAreaView>
   );
 }

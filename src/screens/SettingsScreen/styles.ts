@@ -17,6 +17,7 @@ export const useStyles = createThemedStyles((palette) => ({
     borderRadius: BORDER_RADIUS.lg,
     backgroundColor: palette.surface,
   },
+  pressed: { backgroundColor: palette.violetWash },
   settingsLinkIcon: {
     width: 44,
     height: 44,

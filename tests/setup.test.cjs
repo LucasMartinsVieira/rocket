@@ -33,7 +33,7 @@ const action = (ui, label) =>
       (node.props.label === label || text(node) === label),
   )?.props;
 
-test("a media choice opens the matching unsaved editor, and the empty library has two direct actions", async () => {
+test("a media choice opens the matching unsaved editor", async () => {
   for (const type of model.MEDIA_TYPES) {
     const steps = [];
     const app = await mountApp({
@@ -65,13 +65,7 @@ test("a media choice opens the matching unsaved editor, and the empty library ha
     assert.equal(form.draft.creatorRole, model.CREATOR_ROLE[type]);
     assert.equal(form.draft.status, "Planned");
     form.onClose();
-    const library = component(app, "LibraryScreen");
-    assert.equal(library.hasAnyEntries, false);
-    library.onAddFirst();
-    assert.ok(component(app, "EntryFormModal").visible);
-    component(app, "EntryFormModal").onClose();
-    library.onDiscover();
-    assert.ok(component(app, "DiscoveryScreen"));
+    assert.equal(component(app, "LibraryScreen").hasAnyEntries, false);
     app.unmount();
   }
 });
@@ -116,15 +110,56 @@ test("back, retry and skip preserve step order and block duplicate presses", asy
   ]);
 });
 
-test("cancelled restore returns to welcome, success opens Library, replay leaves completion alone", async () => {
+test("Skip and Android Back show progress and retryable errors outside the scroll area", async () => {
+  for (const skip of [true, false]) {
+    let back;
+    let fail;
+    const ui = screen(
+      {
+        step: "preferences",
+        onNavigate: () =>
+          new Promise((_, reject) => {
+            fail = reject;
+          }),
+      },
+      (listener) => {
+        back = listener;
+      },
+    );
+    const feedback = (role) => {
+      const message = ui
+        .render()
+        .props.children.find((node) => node?.props.accessibilityRole === role);
+      assert.ok(message);
+      return text(message);
+    };
+    const button = action(ui, "Skip");
+    if (skip) button.onPress();
+    else assert.equal(back(), true);
+    assert.match(feedback("progressbar"), /Saving/);
+    assert.equal(action(ui, "Skip").disabled, true);
+    fail(new Error("write failed"));
+    await flush();
+    assert.match(feedback("alert"), /Try again/);
+    assert.equal(action(ui, "Skip").disabled, false);
+    ui.unmount();
+  }
+});
+
+test("cancelled restore returns to welcome and successful restore keeps the confirmation mounted", async () => {
+  let ready;
   const app = await mountApp({
     entries: [],
-    BackHandler: { addEventListener: () => ({ remove() {} }) },
     setupRepository: { load: async () => "welcome" },
+    useAppUpdates: ({ libraryReady }) => {
+      ready = libraryReady;
+      return {};
+    },
   });
   const setup = () => component(app, "SetupScreen");
   const backup = () => component(app, "BackupRestoreScreen");
   setup().onRestore();
+  assert.equal(ready, false);
   backup().onBack();
   assert.equal(setup().step, "welcome");
   setup().onRestore();
@@ -135,15 +170,67 @@ test("cancelled restore returns to welcome, success opens Library, replay leaves
     goals: [],
     activities: [],
   });
+  assert.equal(backup().backLabel, "Back to settings");
+  assert.equal(component(app, "LibraryScreen"), undefined);
+  backup().onLibrary();
   assert.ok(component(app, "LibraryScreen"));
-  const settings = () => component(app, "SettingsScreen");
+  assert.equal(ready, true);
+  app.unmount();
+});
+
+test("replaying setup keeps update checks ready and Skip preserves the Library view", async () => {
+  const readiness = [];
+  const app = await mountApp({
+    entries: [{ ...model.emptyDraft(), title: "Dune", type: "Book", id: "1" }],
+    BackHandler: { addEventListener: () => ({ remove() {} }) },
+    useAppUpdates: ({ libraryReady }) => {
+      readiness.push(libraryReady);
+      return {};
+    },
+  });
+  const library = () => component(app, "LibraryScreen");
+  const setup = () => component(app, "SetupScreen");
+  library().setSearch("Dune");
+  library().setTypeFilter("Book");
+  library().setStatusFilter("Planned");
+  library().setFinishFilter("Recorded");
+  readiness.length = 0;
   nodes(app.render())
     .find((node) => node.props.accessibilityLabel === "Settings")
     .props.onPress();
-  settings().onOpenSetup();
+  const settings = mount(
+    "screens/SettingsScreen/SettingsScreen.tsx",
+    "SettingsScreen",
+    {},
+    {
+      "../../AppearanceProvider": {
+        useAppearanceSettings: () => ({ preference: "dark" }),
+      },
+      "../../appearance": load("appearance.ts"),
+      "../../components/Icon": { Icon: "Icon" },
+    },
+  );
+  const gettingStarted = () =>
+    nodes(settings.render(component(app, "SettingsScreen"))).find(
+      (node) => node.props.accessibilityLabel === "Getting started",
+    ).props;
+  const row = gettingStarted();
+  assert.notDeepEqual(
+    row.style({ pressed: true }),
+    row.style({ pressed: false }),
+  );
+  row.onPress();
   setup().onExit();
-  settings().onOpenSetup();
+  gettingStarted().onPress();
   await setup().onNavigate("preferences");
-  await setup().onNavigate(null);
-  assert.ok(component(app, "LibraryScreen"));
+  const replay = screen(setup());
+  action(replay, "Skip").onPress();
+  await flush();
+  assert.equal(library().search, "Dune");
+  assert.equal(library().typeFilter, "Book");
+  assert.equal(library().statusFilter, "Planned");
+  assert.equal(library().finishFilter, "Recorded");
+  assert.ok(readiness.every(Boolean));
+  replay.unmount();
+  app.unmount();
 });
