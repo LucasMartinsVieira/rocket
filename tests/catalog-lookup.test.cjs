@@ -30,6 +30,63 @@ function loadCatalogSearch(catalogAdapters) {
 
 const { catalog, load } = require("./helpers/catalog-module.cjs");
 
+test("lookup starts in the draft catalog, allows overrides and clears mismatched results on return", async () => {
+  const searches = [];
+  const ui = mount(
+    "screens/LookupImportScreen/LookupImportScreen.tsx",
+    "LookupImportScreen",
+    { visible: true, entries: [], mediaType: "Book" },
+    {
+      "./LookupPreview": {},
+      "../DiscoveryScreen": {},
+      "../../components/Icon": { Icon: "Icon" },
+      "../../components/MediaUI": { Cover: "Cover" },
+      "../../catalogSearch": {
+        searchCatalog: async (query, filter) => {
+          searches.push([query, filter]);
+          return { results: [], errors: [] };
+        },
+      },
+    },
+    { Platform: { OS: "android" } },
+  );
+  const control = (label) =>
+    nodes(ui.render()).find((node) => node.props.accessibilityLabel === label)
+      ?.props;
+  const search = async (label, filter) => {
+    assert.equal(control(label).accessibilityState.selected, true);
+    control("Search catalog").onPress();
+    await new Promise(setImmediate);
+    assert.deepEqual(searches.at(-1), ["Title", filter]);
+  };
+  control("Media query").onChangeText("Title");
+  await search("Books (Open Library)", "books");
+  control("Search in Books").onPress();
+  control("All media (All providers)").onPress();
+  await new Promise(setImmediate);
+  assert.deepEqual(searches.at(-1), ["Title", "all"]);
+  ui.render({ visible: false });
+  ui.render({ visible: true });
+  assert.equal(control("Search in All media"), undefined);
+  assert.equal(
+    control("Books (Open Library)").accessibilityState.selected,
+    true,
+  );
+  for (const [mediaType, label, filter] of [
+    ["Movie", "Movies (MDBList)", "mdblist-movie"],
+    ["TV Show", "TV shows (MDBList)", "mdblist-show"],
+    ["Anime", "Anime (Tenrai)", "tenrai-anime"],
+    ["Manga", "Manga (Tenrai)", "tenrai-manga"],
+    ["Game", "Games (IGDB)", "igdb"],
+  ]) {
+    ui.render({ visible: false });
+    ui.render({ mediaType });
+    ui.render({ visible: true });
+    await search(label, filter);
+  }
+  assert.equal(searches.length, 7);
+});
+
 test("registered movie and game adapters page independently and route previews after a provider failure", async () => {
   const first = {
     id: "mdblist-movie:123",

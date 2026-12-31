@@ -583,6 +583,7 @@ export function EntryFormModal({
           </ScrollView>
           <LookupImportScreen
             visible={lookupVisible}
+            mediaType={draft.type}
             entries={entries}
             editingEntryId={draft.id}
             onRelated={onRelated}

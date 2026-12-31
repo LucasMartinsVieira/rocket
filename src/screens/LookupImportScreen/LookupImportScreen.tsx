@@ -27,33 +27,55 @@ import { Cover } from "../../components/MediaUI";
 import { useActionStyles } from "../../components/shared/actions.styles";
 import { useFormStyles } from "../../components/shared/form.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
-import type { MediaEntry } from "../../model";
+import type { MediaEntry, MediaType } from "../../model";
 import { usePalette } from "../../themeContext";
 import { CreatorBrowser } from "../DiscoveryScreen";
 import { LookupPreview } from "./LookupPreview";
 import { useStyles } from "./styles";
 
-const filters = [
-  { id: "all", label: "All media", provider: "All providers", icon: "layers" },
-  {
+type Filter = {
+  id: CatalogFilter;
+  label: string;
+  provider: string;
+  icon: IconName;
+};
+
+const filtersByType: Record<MediaType | "all", Filter> = {
+  all: {
+    id: "all",
+    label: "All media",
+    provider: "All providers",
+    icon: "layers",
+  },
+  Movie: {
     id: "mdblist-movie",
     label: "Movies",
     provider: "MDBList",
     icon: "clapperboard",
   },
-  { id: "mdblist-show", label: "TV shows", provider: "MDBList", icon: "tv" },
-  { id: "books", label: "Books", provider: "Open Library", icon: "book" },
-  { id: "tenrai-anime", label: "Anime", provider: "Tenrai", icon: "sparkles" },
-  { id: "tenrai-manga", label: "Manga", provider: "Tenrai", icon: "bookImage" },
-  { id: "igdb", label: "Games", provider: "IGDB", icon: "gamepad" },
-] as const satisfies readonly {
-  id: CatalogFilter;
-  label: string;
-  provider: string;
-  icon: IconName;
-}[];
+  "TV Show": {
+    id: "mdblist-show",
+    label: "TV shows",
+    provider: "MDBList",
+    icon: "tv",
+  },
+  Book: { id: "books", label: "Books", provider: "Open Library", icon: "book" },
+  Anime: {
+    id: "tenrai-anime",
+    label: "Anime",
+    provider: "Tenrai",
+    icon: "sparkles",
+  },
+  Manga: {
+    id: "tenrai-manga",
+    label: "Manga",
+    provider: "Tenrai",
+    icon: "bookImage",
+  },
+  Game: { id: "igdb", label: "Games", provider: "IGDB", icon: "gamepad" },
+};
+const filters = Object.values(filtersByType);
 
-type Filter = (typeof filters)[number];
 type Selection =
   | { id: string; status: "loading" }
   | { id: string; status: "failed"; error: string }
@@ -66,6 +88,7 @@ type Selection =
 
 type Props = {
   visible: boolean;
+  mediaType?: MediaType;
   entries: readonly MediaEntry[];
   editingEntryId?: string;
   onClose: () => void;
@@ -78,6 +101,7 @@ type Props = {
 
 export function LookupImportScreen({
   visible,
+  mediaType,
   entries,
   editingEntryId,
   onClose,
@@ -93,7 +117,8 @@ export function LookupImportScreen({
   const compactHeader = width / fontScale < 370;
   const [creator, setCreator] = useState<CreatorCredit>();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>(filters[0]);
+  const draftFilter = filtersByType[mediaType ?? "all"];
+  const [filter, setFilter] = useState(draftFilter);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [session, setSession] = useState<CatalogSearchSession | null>(null);
   const [selection, setSelection] = useState<Selection>();
@@ -116,6 +141,17 @@ export function LookupImportScreen({
     }
     return () => requestRef.current?.abort();
   }, [visible]);
+
+  // Keep the query, but never reopen with another catalog's results or preview.
+  useEffect(() => {
+    if (visible || filter === draftFilter) return;
+    setFilter(draftFilter);
+    setFiltersOpen(false);
+    setSession(null);
+    setSelection(undefined);
+    setCreator(undefined);
+    setError("");
+  }, [visible, filter, draftFilter]);
 
   const updateQuery = (value: string) => {
     requestRef.current?.abort();

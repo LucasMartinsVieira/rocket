@@ -6,7 +6,7 @@ title: Catalog lookup
 
 # Catalog lookup
 
-In **Add title**, open **Lookup & Import**. Search **All media** or choose a media type under **Search in**. Enter a query and tap the arrow or the keyboard’s search key. To run the same search for another media type, tap the filter above the results.
+In **Add a title**, choose a media type and open **Lookup & import**. **Search in** starts with the type selected on the form. You can switch to **All media** or another type before searching. Enter a query and tap the arrow or the keyboard’s search key. To run the same search for another media type, tap the filter above the results.
 
 Tap a result to expand its preview. For books, tap **Choose edition** to find a specific copy by language, publisher, or ISBN. **Change** selects another edition and **Clear** restores the original preview. When the edition title differs from the original work title, Rocket keeps the original as a searchable alternate title.
 
