@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,19 +16,18 @@ import type { CatalogResult, CreatorCredit } from "../../catalog";
 import {
   Action,
   ActivitySheet,
+  DateField,
   useActivityWrite,
 } from "../../components/ActivityControls";
 import {
   ActivityHistory,
+  DraftActivityHistory,
   type HistoryProps,
 } from "../../components/ActivityHistory";
-import {
-  BookEditionControl,
-  BookEditionInfo,
-} from "../../components/BookEditionControl";
+import { BookEditionInfo } from "../../components/BookEditionControl";
 import { DeleteConfirmationDialog } from "../../components/DeleteConfirmationDialog";
-import { Icon, MEDIA_TYPE_ICONS } from "../../components/Icon";
-import { Cover, FormField, isUsableImageUrl } from "../../components/MediaUI";
+import { Icon } from "../../components/Icon";
+import { FormField } from "../../components/MediaUI";
 import { type PlanChanges, PlanEditor } from "../../components/PlanEditor";
 import { RatingStars } from "../../components/RatingStars";
 import { RelatedTitles } from "../../components/RelatedTitles";
@@ -35,27 +35,24 @@ import { useActionStyles } from "../../components/shared/actions.styles";
 import { useDetailStyles } from "../../components/shared/entryDetails.styles";
 import { useFormStyles } from "../../components/shared/form.styles";
 import { useLayoutStyles } from "../../components/shared/layout.styles";
-import { useMediaStyles } from "../../components/shared/mediaPresentation.styles";
 import {
   type CalendarPlan,
   CREATOR_ROLE,
   type CustomList,
-  DURATION_LABEL,
   type EntryDraft,
   editionEntryFields,
   formatCalendarDate,
   hasUpcomingReminder,
   type JournalEntry,
-  MEDIA_TYPES,
   type MediaEntry,
   type MediaStatus,
-  openLibraryWorkId,
+  originalBookTitle,
   planPreview,
-  STATUSES,
   todayCalendarDate,
 } from "../../model";
 import { usePalette } from "../../themeContext";
 import { LookupImportScreen } from "../LookupImportScreen";
+import { EntryFields } from "./EntryFields";
 import { EntryOverview, EntrySummary } from "./EntryOverview";
 import { EntryWriting, type WritingProps } from "./EntryWriting";
 import { useStyles } from "./styles";
@@ -415,9 +412,9 @@ export function EntryFormModal({
   const actionStyles = useActionStyles();
   const styles = useStyles();
   const formStyles = useFormStyles();
-  const mediaStyles = useMediaStyles();
+  const detail = useDetailStyles();
   const [lookupVisible, setLookupVisible] = useState(false);
-  const bookWorkId = openLibraryWorkId(draft);
+  const disabled = saving || saveDisabled || !draft.title.trim();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   useEffect(() => {
     if (!visible) setConfirmingDelete(false);
@@ -429,7 +426,7 @@ export function EntryFormModal({
           style={layoutStyles.fill}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={layoutStyles.modalHeader}>
+          <View style={[detail.toolbar, styles.header]}>
             <Pressable
               style={actionStyles.closeButton}
               onPress={onClose}
@@ -440,271 +437,86 @@ export function EntryFormModal({
             >
               <Icon name="x" size={18} color={palette.ink} />
             </Pressable>
-            <Text style={layoutStyles.modalTitle}>
+            <Text style={styles.headerTitle} accessibilityRole="header">
               {draft.id ? "Title details" : "Add a title"}
             </Text>
             <Pressable
-              onPress={onSave}
-              style={[
+              onPress={() => {
+                Keyboard.dismiss();
+                onSave();
+              }}
+              style={({ pressed }) => [
                 styles.saveAction,
-                (saving || saveDisabled) && actionStyles.disabledButton,
+                disabled && styles.saveDisabled,
+                pressed && actionStyles.disabledButton,
               ]}
-              disabled={saving || saveDisabled}
+              disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel="Save title"
               accessibilityState={{
-                disabled: saving || saveDisabled,
+                disabled,
                 busy: saving,
               }}
             >
-              <Text style={styles.saveText}>Save</Text>
+              <Text style={[styles.saveText, disabled && styles.caption]}>
+                Save
+              </Text>
             </Pressable>
           </View>
+          {formError ? (
+            <Text style={formStyles.errorText} accessibilityRole="alert">
+              {formError}
+            </Text>
+          ) : null}
           <ScrollView
-            contentContainerStyle={styles.form}
+            contentContainerStyle={[detail.body, styles.form]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {!draft.id ? (
-              <Pressable
-                onPress={() => setLookupVisible(true)}
-                style={styles.lookupEntryButton}
-                accessibilityRole="button"
-                accessibilityLabel="Find a title with catalog lookup"
-              >
-                <Icon name="search" size={18} color={palette.violetText} />
-                <View style={styles.lookupEntryCopy}>
-                  <Text style={styles.lookupEntryTitle}>Lookup & Import</Text>
-                  <Text style={styles.lookupEntrySubtitle}>
-                    Find a title or continue entering manually
-                  </Text>
-                </View>
-                <Icon
-                  name="chevronRight"
-                  size={18}
-                  color={palette.violetText}
-                />
-              </Pressable>
+            {visible ? (
+              <EntryFields
+                draft={draft}
+                formError={formError}
+                setValue={setValue}
+                onChangeType={onChangeType}
+                onLookup={() => {
+                  Keyboard.dismiss();
+                  setLookupVisible(true);
+                }}
+              />
             ) : null}
-            <Text style={formStyles.fieldLabel}>Media type</Text>
-            <View style={formStyles.chipWrap}>
-              {MEDIA_TYPES.map((type) => (
-                <Pressable
-                  key={type}
-                  onPress={() => onChangeType(type)}
-                  style={[
-                    formStyles.formMediaType,
-                    draft.type === type && formStyles.formMediaTypeSelected,
-                  ]}
-                  accessibilityRole="radio"
-                  accessibilityLabel={type}
-                  accessibilityState={{ selected: draft.type === type }}
-                >
-                  <Icon
-                    name={MEDIA_TYPE_ICONS[type]}
-                    size={18}
-                    color={
-                      draft.type === type ? palette.background : palette.muted
-                    }
-                  />
-                  <Text
-                    style={[
-                      formStyles.formMediaTypeText,
-                      draft.type === type &&
-                        formStyles.formMediaTypeTextSelected,
-                    ]}
-                  >
-                    {type}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
             {draft.id ? (
-              <Text style={formStyles.helperText}>
-                Changing media type removes incompatible list memberships when
-                you save. Your title, note, and journal stay in the library.
-              </Text>
-            ) : null}
-            <FormField
-              label="Title"
-              value={draft.title}
-              onChangeText={(value) => setValue("title", value)}
-              placeholder="What is it called?"
-            />
-            {formError.startsWith("Enter a title") ? (
-              <Text style={styles.fieldError}>{formError}</Text>
-            ) : null}
-            <FormField
-              label="Alternate titles"
-              value={draft.alternateTitles.join(", ")}
-              onChangeText={(value) =>
-                setValue(
-                  "alternateTitles",
-                  value
-                    .split(",")
-                    .map((title) => title.trim())
-                    .filter(Boolean),
-                )
-              }
-              placeholder="Comma-separated"
-            />
-            <FormField
-              label="Cover image URL"
-              value={draft.coverUri}
-              onChangeText={(value) => setValue("coverUri", value)}
-              placeholder="https://…"
-              autoCapitalize="none"
-            />
-            {draft.coverUri ? (
-              <View style={styles.coverPreview}>
-                <Cover
-                  uri={isUsableImageUrl(draft.coverUri) ? draft.coverUri : ""}
-                  type={draft.type}
-                  title={draft.title}
-                  large
+              <>
+                <DateField
+                  label="Start date"
+                  icon="calendar"
+                  optional
+                  value={draft.startDate}
+                  onChange={(date) => setValue("startDate", date)}
+                  onClear={() => setValue("startDate", null)}
                 />
-              </View>
-            ) : null}
-            <FormField
-              label={CREATOR_ROLE[draft.type]}
-              value={draft.creator}
-              onChangeText={(value) => setValue("creator", value)}
-              placeholder="Creator name"
-            />
-            <FormField
-              label={bookWorkId ? "Work first published" : "Year of release"}
-              value={draft.releaseYear == null ? "" : String(draft.releaseYear)}
-              onChangeText={(value) =>
-                setValue("releaseYear", value.trim() ? Number(value) : null)
-              }
-              placeholder="e.g. 2024"
-              keyboardType="number-pad"
-            />
-            {formError.startsWith("Enter a year") ? (
-              <Text style={styles.fieldError}>{formError}</Text>
-            ) : null}
-            {visible && bookWorkId ? (
-              <View style={formStyles.formField}>
-                <Text style={formStyles.fieldLabel}>Edition</Text>
-                <BookEditionControl
-                  key={bookWorkId}
-                  workId={bookWorkId}
-                  workTitle={draft.title}
-                  edition={draft.bookEdition}
-                  onChange={(edition) => {
-                    if (edition) {
-                      const fields = editionEntryFields(draft, edition);
-                      setValue("title", fields.title);
-                      setValue("summary", fields.summary);
-                      setValue("coverUri", fields.coverUri);
-                    }
-                    setValue("bookEdition", edition);
-                  }}
+                <DateField
+                  label={
+                    draft.status === "Completed" ? "Finish date" : "End date"
+                  }
+                  icon="calendarCheck"
+                  optional
+                  value={draft.endDate}
+                  onChange={(date) => setValue("endDate", date)}
+                  onClear={() => setValue("endDate", null)}
                 />
-              </View>
+              </>
+            ) : visible ? (
+              <DraftActivityHistory draft={draft} setValue={setValue} />
             ) : null}
-            <FormField
-              label="Summary"
-              value={draft.summary}
-              onChangeText={(value) => setValue("summary", value)}
-              placeholder="A short description"
-              multiline
-            />
-
-            {DURATION_LABEL[draft.type] ? (
-              <View style={formStyles.formField}>
-                <Text style={formStyles.fieldLabel}>
-                  {DURATION_LABEL[draft.type]} (optional)
-                </Text>
-                <TextInput
-                  value={draft.duration === null ? "" : String(draft.duration)}
-                  onChangeText={(value) => {
-                    if (/^\d*$/.test(value))
-                      setValue("duration", value ? Number(value) : null);
-                  }}
-                  placeholder="Total, not your current progress"
-                  placeholderTextColor={palette.faint}
-                  style={formStyles.input}
-                  keyboardType="number-pad"
-                  maxLength={9}
-                  accessibilityLabel={DURATION_LABEL[draft.type] ?? "Duration"}
-                />
-                {formError.startsWith("Duration") ? (
-                  <Text style={styles.fieldError} accessibilityRole="alert">
-                    {formError}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-            <Text style={[formStyles.fieldLabel, styles.sectionLabel]}>
-              Your rating (optional)
-            </Text>
-            <RatingStars
-              value={draft.rating}
-              onChange={(rating) => setValue("rating", rating)}
-            />
-
-            <Text style={[formStyles.fieldLabel, styles.sectionLabel]}>
-              Status
-            </Text>
-            <View style={styles.formStatusGrid}>
-              {STATUSES.map((status) => (
-                <Pressable
-                  key={status}
-                  onPress={() => setValue("status", status)}
-                  style={[
-                    styles.formStatusOption,
-                    draft.status === status && styles.formStatusOptionSelected,
-                  ]}
-                  accessibilityRole="radio"
-                  accessibilityLabel={status}
-                  accessibilityState={{ selected: draft.status === status }}
-                >
-                  <View
-                    style={[
-                      mediaStyles.statusDot,
-                      { backgroundColor: palette.statuses[status] },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.formStatusText,
-                      draft.status === status && styles.formStatusTextSelected,
-                    ]}
-                  >
-                    {status}
-                  </Text>
-                </Pressable>
-              ))}
+            <View style={[styles.choiceRow, styles.rating]}>
+              <Text style={styles.rowLabel}>Your rating</Text>
+              <RatingStars
+                compact
+                value={draft.rating}
+                onChange={(rating) => setValue("rating", rating)}
+              />
             </View>
-
-            <Text style={[formStyles.fieldLabel, styles.sectionLabel]}>
-              Your dates (optional)
-            </Text>
-            <Text style={formStyles.helperText}>
-              When you started or finished this title. Use YYYY-MM-DD.
-            </Text>
-            <FormField
-              label="Start date"
-              value={draft.startDate ?? ""}
-              onChangeText={(value) => setValue("startDate", value || null)}
-              placeholder="YYYY-MM-DD"
-              autoCapitalize="none"
-            />
-            <FormField
-              label="End date"
-              value={draft.endDate ?? ""}
-              onChangeText={(value) => setValue("endDate", value || null)}
-              placeholder="YYYY-MM-DD"
-              autoCapitalize="none"
-            />
-            {formError.startsWith("Start date") ||
-            formError.startsWith("End date") ? (
-              <Text style={styles.fieldError} accessibilityRole="alert">
-                {formError}
-              </Text>
-            ) : null}
 
             <FormField
               label="Your note"
@@ -768,13 +580,6 @@ export function EntryFormModal({
                 <Text style={styles.removeButtonText}>Remove title</Text>
               </Pressable>
             ) : null}
-            {formError.startsWith("Already in your library") ||
-            formError.startsWith("Could not") ||
-            formError.startsWith("Cover URL") ? (
-              <Text style={formStyles.errorText} accessibilityRole="alert">
-                {formError}
-              </Text>
-            ) : null}
           </ScrollView>
           <LookupImportScreen
             visible={lookupVisible}
@@ -783,6 +588,13 @@ export function EntryFormModal({
             onRelated={onRelated}
             onClose={() => setLookupVisible(false)}
             onImport={(result) => {
+              const original = originalBookTitle(result);
+              const addOriginal =
+                original &&
+                !draft.alternateTitles.some(
+                  (title) =>
+                    title.trim().toLowerCase() === original.toLowerCase(),
+                );
               const fill = () => {
                 onChangeType(result.type);
                 setValue("sourceUrl", result.sourceUrl);
@@ -804,6 +616,12 @@ export function EntryFormModal({
                   result.bookEdition,
                 );
                 setValue("title", fields.title);
+                if (addOriginal) {
+                  setValue("alternateTitles", [
+                    ...draft.alternateTitles,
+                    original,
+                  ]);
+                }
                 if (result.creator) setValue("creator", result.creator);
                 if (fields.summary) setValue("summary", fields.summary);
                 if (fields.coverUri) setValue("coverUri", fields.coverUri);
@@ -821,7 +639,7 @@ export function EntryFormModal({
               ) {
                 Alert.alert(
                   "Replace form metadata?",
-                  "Import catalog metadata, including known duration, into this draft? Your rating, status, dates, note, alternate titles, and matching list memberships stay unchanged. Changing media type removes incompatible memberships when you save. Nothing is saved until you tap Save.",
+                  `Import catalog metadata, including known duration, into this draft?${addOriginal ? ` “${original}” will be added to your alternate titles.` : ""} Your rating, status, activity history, note, existing alternate titles, and matching list memberships stay unchanged. Changing media type removes incompatible memberships when you save. Nothing is saved until you tap Save.`,
                   [
                     { text: "Cancel", style: "cancel" },
                     { text: "Fill form", onPress: fill },

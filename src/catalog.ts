@@ -61,6 +61,7 @@ export type CatalogResult = {
   credits?: CreatorCredit[];
   creatorWorkRoles?: string[];
   bookLookupIsbn?: string;
+  bookWorkTitle?: string;
   bookEdition?: BookEdition;
   type: MediaType;
   title: string;

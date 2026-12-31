@@ -111,6 +111,86 @@ test("Open Library pagination uses the returned cursor and stops on the final pa
   assert.equal(second.nextCursor, undefined);
 });
 
+const childrenOfDune = {
+  key: "/works/OL893516W",
+  author_key: ["OL79034A"],
+  author_name: ["Frank Herbert"],
+  first_publish_year: 1976,
+  title: "Children of Dune",
+  cover_i: 6976407,
+  editions: { docs: [{ title: "Filhos de Duna", cover_i: 14545225 }] },
+};
+const standaloneEdition = {
+  key: "/works/OL9156504M",
+  title: "Filhos de Duna, Os",
+};
+
+test("Portuguese title search keeps valid works alongside standalone editions and malformed hits", async () => {
+  const { books, calls } = adapter([
+    { docs: [standaloneEdition, childrenOfDune, {}], numFound: 3 },
+    { key: childrenOfDune.key, description: "Synopsis" },
+  ]);
+  const page = await books.search({ query: "filhos de duna" });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].searchParams.get("fields"), /editions\.title/);
+  assert.equal(page.results.length, 1);
+  const [result] = page.results;
+  assert.equal(result.id, "openlibrary:OL893516W");
+  assert.equal(result.sourceUrl, "https://openlibrary.org/works/OL893516W");
+  assert.equal(result.title, "Filhos de Duna");
+  assert.equal(result.bookWorkTitle, "Children of Dune");
+  assert.equal(result.creator, "Frank Herbert");
+  assert.equal(result.releaseYear, 1976);
+  assert.match(result.coverUri, /14545225-M\.jpg/);
+  assert.equal(result.bookEdition, undefined);
+  const preview = await books.details(result);
+  assert.equal(calls[1].pathname, `${childrenOfDune.key}.json`);
+  assert.equal(preview.title, result.title);
+  assert.equal(preview.summary, "Synopsis");
+});
+
+test("when only an edition ID matches, retry without the Portuguese article and paginate that search", async () => {
+  const { books, calls } = adapter([
+    { docs: [standaloneEdition], numFound: 1 },
+    { docs: [childrenOfDune], numFound: 11 },
+    { docs: [work], numFound: 11 },
+  ]);
+  const query = "Os Filhos de Duna";
+  const first = await books.search({ query });
+  assert.equal(first.results[0].title, "Filhos de Duna");
+  const second = await books.search({ query, cursor: first.nextCursor });
+  assert.deepEqual(
+    calls.map(({ searchParams }) => [
+      searchParams.get("q"),
+      searchParams.get("page"),
+    ]),
+    [
+      [query, "1"],
+      ["Filhos de Duna", "1"],
+      ["Filhos de Duna", "2"],
+    ],
+  );
+  assert.equal(second.nextCursor, undefined);
+});
+
+test("translated titles match without accents but unrelated editions never replace the work", async () => {
+  const doc = {
+    ...work,
+    title: "The Lord of the Rings",
+    editions: { docs: [{ title: "O Senhor dos Anéis" }] },
+  };
+  const response = { docs: [doc], numFound: 1 };
+  const { books, calls } = adapter([response, response, response]);
+  const translated = await books.search({ query: "O Senhor dos Aneis" });
+  assert.equal(translated.results[0].title, "O Senhor dos Anéis");
+  assert.match(translated.results[0].coverUri, /123-M\.jpg/);
+  for (const query of ["Author", "The Lord of the Rings"]) {
+    const { results } = await books.search({ query });
+    assert.equal(results[0].title, doc.title);
+  }
+  assert.equal(calls.length, 3);
+});
+
 test("Trending books preserve Open Library order and cache each page with its original retrieval time", async () => {
   const chart = Array.from({ length: 25 }, (_, index) => ({
     ...work,
@@ -302,6 +382,29 @@ test("ISBN lookup pins an edition outside the first page and keeps work identity
   const last = await books.editions("OL123W", page.nextOffset, isbn);
   assert.equal(calls[3].searchParams.get("offset"), "1");
   assert.equal(last.nextOffset, undefined);
+});
+
+test("manual ISBN lookup normalizes ISBN-10 and requires the current work", async () => {
+  const row = { key: "/books/OL101M", works: [{ key: work.key }] };
+  const { books, calls } = adapter([
+    row,
+    { ...row, works: [{ key: "/works/OL999W" }] },
+    { status: 404 },
+    { status: 503 },
+  ]);
+  await assert.rejects(books.editionByIsbn("OL123W", "123"), /Invalid/);
+  await assert.rejects(books.editionByIsbn("bad", "080442957X"), /Invalid/);
+  assert.equal(calls.length, 0);
+  const result = await books.editionByIsbn("OL123W", " ISBN: 0-8044-2957-x ");
+  assert.equal(calls[0].pathname, "/isbn/080442957X.json");
+  assert.equal(result.id, "OL101M");
+  assert.equal(result.isbns[0], "080442957X");
+  assert.equal(await books.editionByIsbn("OL123W", "080442957X"), undefined);
+  assert.equal(await books.editionByIsbn("OL123W", "080442957X"), undefined);
+  await assert.rejects(
+    books.editionByIsbn("OL123W", "080442957X"),
+    /unavailable/,
+  );
 });
 
 test("a failed, unrelated, or missing ISBN edition leaves the work editions available", async () => {

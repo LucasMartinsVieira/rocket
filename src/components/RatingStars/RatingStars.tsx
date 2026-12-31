@@ -9,10 +9,12 @@ export function RatingStars({
   value,
   onChange,
   disabled = false,
+  compact = false,
 }: {
   value: number | null;
   onChange: (rating: number | null) => void;
   disabled?: boolean;
+  compact?: boolean;
 }) {
   const palette = usePalette();
   const actionStyles = useActionStyles();
@@ -51,7 +53,7 @@ export function RatingStars({
         >
           <Text style={actionStyles.quietActionText}>Clear</Text>
         </Pressable>
-      ) : (
+      ) : compact ? null : (
         <Text style={formStyles.helperText}>Unrated</Text>
       )}
     </View>

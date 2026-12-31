@@ -67,6 +67,7 @@ import {
   type MediaStatus,
   type MediaType,
   openLibraryWorkId,
+  originalBookTitle,
   type PlanDraft,
 } from "./src/model";
 import { findSavedRelatedTitle } from "./src/relatedTitles";
@@ -436,11 +437,13 @@ export function AppBody() {
 
   const openCatalogDraft = (result: CatalogResult) => {
     openEditor();
+    const original = originalBookTitle(result);
     setDraft({
       ...emptyDraft(),
       type: result.type,
       creatorRole: CREATOR_ROLE[result.type],
       ...editionEntryFields(result, result.bookEdition),
+      alternateTitles: original ? [original] : [],
       creator: result.creator,
       releaseYear: result.releaseYear,
       duration: result.duration ?? null,
@@ -660,6 +663,7 @@ export function AppBody() {
     setFormError("");
     if (key === "status" && value !== draft.status) {
       activityPrepared.current = false;
+      if (!draft.id) editedDates.current = {};
     }
     if (key === "startDate" || key === "endDate") {
       editedDates.current = { ...editedDates.current, [key]: value };
@@ -669,9 +673,20 @@ export function AppBody() {
       const next = { ...current, [key]: value };
       if (key !== "status" || current.status === next.status) return next;
       const original = entries.find((entry) => entry.id === current.id);
-      return original
-        ? { ...next, ...datesForStatus(original, next.status), ...manualDates }
-        : next;
+      if (original)
+        return {
+          ...next,
+          ...datesForStatus(original, next.status),
+          ...manualDates,
+        };
+      if (current.status === "Completed" && next.status === "Revisiting") {
+        const { startDate, endDate } = current;
+        next.pastCompletions = [
+          ...(current.pastCompletions ?? []),
+          { startDate, endDate },
+        ];
+      }
+      return { ...next, ...datesForStatus(current, next.status) };
     });
   };
 
@@ -751,7 +766,7 @@ export function AppBody() {
         saved,
         canReopen && change.status === "In Progress",
       );
-      setDraft({ ...saved, id: entryId });
+      setDraft({ ...saved, id: entryId, pastCompletions: undefined });
       if (journalDraft.trim())
         await journalRepository.create(entryId, journalDraft);
       await refresh();

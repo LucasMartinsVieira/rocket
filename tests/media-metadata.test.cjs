@@ -371,6 +371,82 @@ test("pause, replay, completion, correction and manual history preserve independ
   }
 });
 
+test("a new book saves its latest read once alongside dated and undated history", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, activityRepository, backupRepository } =
+    openDatabase(db);
+  const id = await entryRepository.save({
+    ...model.emptyDraft(),
+    type: "Book",
+    title: "Three reads",
+    status: "Completed",
+    startDate: "2024-05-03",
+    endDate: "2024-05-10",
+    pastCompletions: [
+      { startDate: null, endDate: "2024-01-01" },
+      { startDate: null, endDate: null },
+    ],
+  });
+  const [entry] = await entryRepository.list();
+  assert.equal(entry.id, id);
+  assert.equal(entry.endDate, "2024-05-10");
+  const records = await activityRepository.list();
+  assert.equal(records.length, 3);
+  assert.equal(records.filter((item) => item.current).length, 1);
+  assert.equal(records.find((item) => item.current).endDate, entry.endDate);
+  assert.ok(
+    records.every((item) => item.mediaId === id && item.state === "Completed"),
+  );
+  assert.equal(records.filter((item) => !item.endDate).length, 1);
+  const goal = {
+    mediaType: "Book",
+    target: 3,
+    ...goals.periodRange("Year", "2024-01-01"),
+  };
+  for (const includeRepeats of [true, false]) {
+    const result = goals.goalProgress(
+      { ...goal, includeRepeats },
+      goals.completions([entry], records),
+      "2024-12-31",
+    );
+    assert.equal(result.count, includeRepeats ? 2 : 1);
+  }
+  const snapshot = await backupRepository.exportSnapshot();
+  await backupRepository.replaceLibrary(
+    backup.parseBackup(JSON.stringify(snapshot)),
+  );
+  await entryRepository.save({ ...entry, note: "Updated" });
+  assert.deepEqual(await activityRepository.list(), records);
+});
+
+test("an invalid or failed completion rolls back the title and the whole history", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { entryRepository, activityRepository } = openDatabase(db);
+  const draft = {
+    ...model.emptyDraft(),
+    title: "Past completions",
+    pastCompletions: [
+      { startDate: null, endDate: null },
+      { startDate: "2025-01-10", endDate: "2025-01-01" },
+    ],
+  };
+  await assert.rejects(entryRepository.save(draft), /date/);
+  assert.equal((await entryRepository.list()).length, 0);
+  draft.pastCompletions[1].endDate = "2025-01-11";
+  db.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON media_activities
+    WHEN NEW.end_date IS NOT NULL BEGIN SELECT RAISE(ABORT, 'write failed'); END`);
+  await assert.rejects(entryRepository.save(draft), /write failed/);
+  assert.equal((await entryRepository.list()).length, 0);
+  assert.equal((await activityRepository.list()).length, 0);
+  db.exec("DROP TRIGGER fail_second");
+  await entryRepository.save(draft);
+  const records = await activityRepository.list();
+  assert.equal(records.length, 2);
+  assert.ok(records.every((record) => !record.current));
+});
+
 test("resuming a dropped title asks for a new finish and credits only that period", async (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());

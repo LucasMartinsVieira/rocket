@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
-import { activityWords, recentFirst } from "../../activity";
+import { activityWords, initialActivity, recentFirst } from "../../activity";
 import { daysBetween } from "../../goals";
 import {
+  type EntryDraft,
   entryDateError,
   formatCalendarDate,
   type MediaActivity,
@@ -49,12 +50,60 @@ function dateSummary(record: MediaActivity) {
   return "Dates unknown";
 }
 
+export function DraftActivityHistory({
+  draft,
+  setValue,
+}: {
+  draft: EntryDraft;
+  setValue: <K extends keyof EntryDraft>(key: K, value: EntryDraft[K]) => void;
+}) {
+  const past = draft.pastCompletions ?? [];
+  // Keys are local to this editor. Only the date pairs go to the repository.
+  const entry = { ...draft, id: "current", updatedAt: todayCalendarDate() };
+  const records = past.map<MediaActivity>(({ startDate, endDate }, index) => ({
+    id: String(index),
+    mediaId: entry.id,
+    state: "Completed",
+    current: false,
+    createdAt: entry.updatedAt,
+    startDate,
+    endDate,
+  }));
+  return (
+    <ActivityHistory
+      pending
+      entry={entry}
+      activities={[...initialActivity(entry), ...records.sort(recentFirst)]}
+      onActivity={async ({ id, startDate, endDate }, remove) => {
+        if (id === entry.id) {
+          if (remove) setValue("status", "Planned");
+          else {
+            setValue("startDate", startDate);
+            setValue("endDate", endDate);
+          }
+          return;
+        }
+        const next = [...past];
+        if (remove) next.splice(Number(id), 1);
+        else if (id === undefined) next.push({ startDate, endDate });
+        else next[Number(id)] = { startDate, endDate };
+        setValue("pastCompletions", next);
+      }}
+    />
+  );
+}
+
 export function ActivityHistory({
   entry,
   activities,
   onActivity,
   onHistoryEditing,
-}: HistoryProps & { entry: MediaEntry }) {
+  pending = false,
+}: Pick<HistoryProps, "activities" | "onActivity"> & {
+  entry: MediaEntry;
+  onHistoryEditing?: HistoryProps["onHistoryEditing"];
+  pending?: boolean;
+}) {
   const s = useActivityStyles();
   const styles = useStyles();
   const detail = useDetailStyles();
@@ -69,23 +118,26 @@ export function ActivityHistory({
     | null
   >(null);
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || !onHistoryEditing) return;
     onHistoryEditing(true);
     return () => onHistoryEditing(false);
   }, [editing, onHistoryEditing]);
-  const records = [...activities].sort(recentFirst);
+  const records = pending ? activities : [...activities].sort(recentFirst);
   const visible = expanded ? records : records.slice(0, 3);
   const { past } = activityWords(entry.type);
   const count = records.filter((a) => a.state === "Completed").length;
   return (
-    <View style={detail.section}>
+    <View style={pending ? styles.draftSection : detail.section}>
       <View style={detail.sectionHeader}>
         <View>
-          <Text style={detail.heading} accessibilityRole="header">
+          <Text
+            style={pending ? styles.draftHeading : detail.heading}
+            accessibilityRole="header"
+          >
             Activity history
           </Text>
           {count ? (
-            <Text style={s.hint}>
+            <Text style={s.hint} accessibilityLiveRegion="polite">
               {past} {count === 1 ? "once" : `${count} times`}
             </Text>
           ) : null}
@@ -97,10 +149,12 @@ export function ActivityHistory({
           style={({ pressed }) => [detail.action, pressed && detail.dim]}
         >
           <Icon name="plus" color={palette.violetText} size={16} />
-          <Text style={detail.actionText}>Add completion</Text>
+          <Text style={detail.actionText}>
+            {pending ? "Add past completion" : "Add completion"}
+          </Text>
         </Pressable>
       </View>
-      {!records.length ? (
+      {!records.length && !pending ? (
         <Text style={s.hint}>
           Add a past completion or change the title’s status to record activity.
         </Text>
@@ -124,7 +178,8 @@ export function ActivityHistory({
               <View
                 style={[
                   styles.marker,
-                  record.state === "Ongoing" && styles.current,
+                  (pending ? record.current : record.state === "Ongoing") &&
+                    styles.current,
                 ]}
               />
             </View>
@@ -132,8 +187,20 @@ export function ActivityHistory({
               <Text style={s.body}>
                 {activityLabel(entry, records.length - index)} ·{" "}
                 {record.current ? entry.status : record.state}
+                {pending && record.current && record.state === "Completed"
+                  ? " · Latest"
+                  : ""}
               </Text>
-              <Text style={s.hint}>{dateSummary(record)}</Text>
+              <Text style={s.hint}>
+                {pending &&
+                record.current &&
+                !record.startDate &&
+                !record.endDate
+                  ? record.state === "Ongoing"
+                    ? "Add start date (optional)"
+                    : "Add dates (optional)"
+                  : dateSummary(record)}
+              </Text>
             </View>
             <Icon name="pencil" size={16} color={palette.muted} />
           </Pressable>
@@ -153,6 +220,7 @@ export function ActivityHistory({
       ) : null}
       {editing ? (
         <ActivityEditor
+          pending={pending}
           record={editing === "new" ? undefined : editing.record}
           entry={entry}
           label={editing === "new" ? undefined : editing.label}
@@ -260,6 +328,7 @@ export function ActivityEditor({
   entry,
   label,
   addingFinish = false,
+  pending = false,
   onActivity,
   close,
 }: Pick<HistoryProps, "onActivity"> & {
@@ -267,6 +336,7 @@ export function ActivityEditor({
   entry: MediaEntry;
   label?: string;
   addingFinish?: boolean;
+  pending?: boolean;
   close: () => void;
 }) {
   const s = useActivityStyles();
@@ -285,7 +355,12 @@ export function ActivityEditor({
       ? "Edit activity"
       : "Add past completion";
   const state = record?.current ? entry.status : record?.state;
-  const hint = editorHint(record, endDate);
+  const hint =
+    pending && !record
+      ? "Dates are optional. This adds one past completion and keeps the current status."
+      : pending && record?.state === "Completed"
+        ? "Dates are optional. Only completions with a finish date count toward goals."
+        : editorHint(record, endDate);
   const save = (remove = false) =>
     run(async () => {
       await onActivity(
@@ -299,7 +374,11 @@ export function ActivityEditor({
   const confirmRemoval = () =>
     Alert.alert(
       "Remove activity?",
-      "This removes its dates and any contribution to goals. The title stays in your library.",
+      pending
+        ? record?.current
+          ? "This resets the status to Planned. Past completions stay in the draft."
+          : "This completion won’t be saved with the title or count toward goals."
+        : "This removes its dates and any contribution to goals. The title stays in your library.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -334,7 +413,7 @@ export function ActivityEditor({
           <View style={s.fill}>
             <Action
               primary
-              label="Save"
+              label={pending ? (record ? "Done" : "Add completion") : "Save"}
               disabled={disabled}
               onPress={() => void save()}
             />
@@ -363,7 +442,7 @@ export function ActivityEditor({
             {[entry.type, entry.releaseYear].filter(Boolean).join(" · ")}
           </Text>
           <Text style={styles.title} numberOfLines={2}>
-            {entry.title}
+            {entry.title || "Untitled"}
           </Text>
           {label ? (
             <Text style={styles.meta}>

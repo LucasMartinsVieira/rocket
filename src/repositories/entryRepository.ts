@@ -11,7 +11,11 @@ import {
   type MediaEntry,
   type MediaStatus,
 } from "../model";
-import { readActivities, recordChange } from "./activityRepository";
+import {
+  insertActivity,
+  readActivities,
+  recordChange,
+} from "./activityRepository";
 import { type EntryRow, toEntry } from "./entryRow";
 import { makeId } from "./makeId";
 import {
@@ -46,6 +50,11 @@ const currentDates =
 async function saveEntry(draft: EntryDraft, reopen = false): Promise<string> {
   const dateError = entryDateError(draft.startDate, draft.endDate);
   if (dateError) throw new Error(dateError);
+  const past = draft.pastCompletions ?? [];
+  for (const { startDate, endDate } of past) {
+    const error = entryDateError(startDate, endDate);
+    if (error) throw new Error(error);
+  }
   if (
     draft.rating !== null &&
     (!Number.isInteger(draft.rating) || draft.rating < 1 || draft.rating > 5)
@@ -61,6 +70,10 @@ async function saveEntry(draft: EntryDraft, reopen = false): Promise<string> {
   const updatedAt = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     const previous = await db.getFirstAsync<StatusChange>(currentDates, id);
+    if (previous && past.length)
+      throw new Error(
+        "Past completions can only be imported with a new title.",
+      );
     for (const listId of draft.listIds) {
       await assertListType(db, listId, draft.type);
     }
@@ -106,6 +119,17 @@ async function saveEntry(draft: EntryDraft, reopen = false): Promise<string> {
         ? JSON.stringify(draft.bookEdition)
         : null,
     );
+    for (const { startDate, endDate } of past) {
+      await insertActivity(db, {
+        id: makeId(),
+        mediaId: id,
+        state: "Completed",
+        current: false,
+        startDate,
+        endDate,
+        createdAt: updatedAt,
+      });
+    }
     if (
       previous?.status !== draft.status ||
       previous.startDate !== draft.startDate ||

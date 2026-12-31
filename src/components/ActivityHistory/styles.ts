@@ -2,6 +2,16 @@ import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((p) => ({
+  draftSection: {
+    borderTopWidth: 1,
+    borderTopColor: p.line,
+    paddingVertical: SPACING.sm,
+  },
+  draftHeading: {
+    color: p.ink,
+    fontSize: FONT_SIZES.body,
+    fontWeight: FONT_WEIGHTS.medium,
+  },
   event: {
     flexDirection: "row",
     alignItems: "center",
