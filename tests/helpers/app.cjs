@@ -4,6 +4,7 @@ const { mount } = require("./native-ui.cjs");
 // Exercise AppBody's navigation callbacks with screen boundaries left visible.
 exports.mountApp = async function mountApp({
   entries,
+  setupRepository = { load: async () => null },
   related = {},
   BackHandler,
   activityPreferences = {
@@ -29,6 +30,8 @@ exports.mountApp = async function mountApp({
     {},
     {
       "./src/AppearanceProvider": {},
+      "./src/repositories/setupRepository": { setupRepository },
+      "./src/screens/SetupScreen": { SetupScreen: "SetupScreen" },
       "./src/activity": load("activity.ts", { "./model": load("model.ts") }),
       "./src/components/ActivityHistory": {
         DateQuestion: "DateQuestion",
@@ -56,7 +59,9 @@ exports.mountApp = async function mountApp({
       },
       "./src/screens/AppearanceScreen": {},
       "react-native-gesture-handler": {},
-      "./src/backup": {},
+      "./src/backup": {
+        restoredLibrary: (backup) => ({ ...backup, order: {} }),
+      },
       "./src/components/ContextActionSheet": {
         ContextActionSheet: "ContextActionSheet",
       },
@@ -75,13 +80,16 @@ exports.mountApp = async function mountApp({
       "./src/repositories/listRepository": {
         listRepository,
       },
-      "./src/screens/BackupRestoreScreen": {},
+      "./src/screens/BackupRestoreScreen": {
+        BackupRestoreScreen: "BackupRestoreScreen",
+      },
       "./src/screens/CalendarScreen": { CalendarScreen: "CalendarScreen" },
       "./src/screens/CreateListScreen": {
         CreateListScreen: "CreateListScreen",
       },
       "./src/screens/CreditsScreen": {},
       "./src/screens/DiscoveryScreen": {
+        DiscoveryScreen: "DiscoveryScreen",
         CatalogDetailsPreview: "CatalogDetailsPreview",
         CreatorGrid: "CreatorGrid",
       },

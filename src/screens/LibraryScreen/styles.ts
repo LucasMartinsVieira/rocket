@@ -2,6 +2,30 @@ import { BORDER_RADIUS, FONT_SIZES, FONT_WEIGHTS, SPACING } from "../../theme";
 import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
+  emptyCollection: { paddingBottom: SPACING.lg },
+  firstTitle: {
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: SPACING.xl,
+  },
+  illustration: { width: "100%", maxWidth: 310, height: 138 },
+  emptyHeading: {
+    fontSize: FONT_SIZES.heading,
+    fontWeight: FONT_WEIGHTS.semibold,
+    color: palette.ink,
+    textAlign: "center",
+    marginTop: SPACING.roomy,
+  },
+  emptyCopy: {
+    fontSize: FONT_SIZES.small,
+    color: palette.muted,
+    textAlign: "center",
+    lineHeight: 21,
+    maxWidth: 260,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.xl,
+  },
   dateRow: {
     flexDirection: "row",
     alignItems: "center",

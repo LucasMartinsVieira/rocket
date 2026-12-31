@@ -81,6 +81,7 @@ test("the registry clears its IGDB adapter after SecureStore updates, removal, a
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const controls = {
+  "../../components/SetupButton": { SetupButton: "SetupButton" },
   "../../components/Icon": { Icon: "Icon" },
   "../../components/ActivityControls": {
     Action: "Action",
@@ -108,11 +109,11 @@ function input(tree, label) {
       node.type === "TextInput" && node.props.accessibilityLabel === label,
   ).props;
 }
-async function settings(vault = {}, native = {}) {
+async function settings(vault = {}, native = {}, setup = false) {
   const ui = mount(
     "screens/ProviderIntegrationsScreen/ProviderIntegrationsScreen.tsx",
     "ProviderIntegrationsScreen",
-    {},
+    { setup },
     {
       ...controls,
       "./CredentialEditor": { CredentialEditor: "Editor" },
@@ -146,6 +147,29 @@ async function edit(ui, name, vault, native = {}) {
   await flush();
   return editor;
 }
+
+test("both setup sheets return to preferences and only a saved key changes its label", async () => {
+  const ui = await settings({}, {}, true);
+  assert.match(text(ui.render()), /Ready/);
+  for (const [name, title] of [
+    ["MDBList", "Movies & TV shows"],
+    ["IGDB", "Games"],
+  ]) {
+    const form = await edit(ui, name, {});
+    assert.equal(form.render().type, "Sheet");
+    assert.equal(form.render().props.title, title);
+    press(form.render(), "Set up later");
+    assert.match(text(find(ui.render(), name)), /Set up/);
+  }
+  const form = await edit(ui, "MDBList", {
+    saveProviderCredential: async () => {},
+  });
+  input(form.render(), "Personal API key").onChangeText("test");
+  press(form.render(), "Save");
+  await flush();
+  assert.match(text(find(ui.render(), "MDBList")), /Saved/);
+  assert.match(text(find(ui.render(), "IGDB")), /Set up/);
+});
 
 test("public catalogs have no credential controls even if secure storage fails", async () => {
   const reads = [];

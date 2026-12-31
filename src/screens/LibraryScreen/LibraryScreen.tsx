@@ -1,4 +1,4 @@
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Image, Pressable, Text, View } from "react-native";
 import { Icon } from "../../components/Icon";
 import {
   CollectionFilters,
@@ -8,6 +8,7 @@ import {
   type TitleFilters,
 } from "../../components/LibraryControls";
 import { MediaCard, MediaRow } from "../../components/MediaUI";
+import { SetupButton } from "../../components/SetupButton";
 import {
   getWideCoverGrid,
   useLayoutStyles,
@@ -27,6 +28,8 @@ type Props = SearchFilters &
     onDismissUpdate: () => void;
     entries: MediaEntry[];
     hasAnyEntries: boolean;
+    onAddFirst: () => void;
+    onDiscover: () => void;
     layout: CollectionLayout;
     setLayout: (layout: CollectionLayout) => void;
     onAddFinishDate: (entry: MediaEntry) => void;
@@ -47,6 +50,8 @@ export function LibraryScreen({
   onDismissUpdate,
   entries,
   hasAnyEntries,
+  onAddFirst,
+  onDiscover,
   layout,
   setLayout,
   librarySort,
@@ -105,7 +110,10 @@ export function LibraryScreen({
         maxToRenderPerBatch={covers ? 4 : 12}
         windowSize={7}
         style={layoutStyles.fill}
-        contentContainerStyle={layoutStyles.collectionBody}
+        contentContainerStyle={[
+          layoutStyles.collectionBody,
+          !hasAnyEntries && styles.emptyCollection,
+        ]}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
           const title = covers ? (
@@ -207,18 +215,14 @@ export function LibraryScreen({
           ) : undefined
         }
         ListEmptyComponent={
-          <View style={layoutStyles.emptyState}>
-            <Text style={layoutStyles.emptyTitle}>
-              {hasAnyEntries
-                ? "No titles in this view"
-                : "Your library starts here"}
-            </Text>
-            <Text style={layoutStyles.emptyBody}>
-              {hasAnyEntries
-                ? "Try another search or filter."
-                : "Add a title to start your personal shelf."}
-            </Text>
-            {hasAnyEntries ? (
+          hasAnyEntries ? (
+            <View style={layoutStyles.emptyState}>
+              <Text style={layoutStyles.emptyTitle}>
+                No titles in this view
+              </Text>
+              <Text style={layoutStyles.emptyBody}>
+                Try another search or filter.
+              </Text>
               <Pressable
                 style={styles.secondaryButton}
                 onPress={() => {
@@ -229,8 +233,34 @@ export function LibraryScreen({
               >
                 <Text style={styles.secondaryButtonText}>Clear filters</Text>
               </Pressable>
-            ) : null}
-          </View>
+            </View>
+          ) : (
+            <View style={styles.firstTitle}>
+              <Image
+                source={require("../../../assets/library-art.png")}
+                accessible={false}
+                style={styles.illustration}
+                resizeMode="contain"
+              />
+              <Text accessibilityRole="header" style={styles.emptyHeading}>
+                Your library starts here
+              </Text>
+              <Text style={styles.emptyCopy}>
+                Add something you want to watch, read or play.
+              </Text>
+              <SetupButton
+                label="Add your first title"
+                icon="plus"
+                onPress={onAddFirst}
+              />
+              <SetupButton
+                secondary
+                label="Explore Discovery"
+                icon="telescope"
+                onPress={onDiscover}
+              />
+            </View>
+          )
         }
       />
     </>

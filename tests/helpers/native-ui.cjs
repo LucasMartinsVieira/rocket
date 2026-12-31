@@ -46,7 +46,11 @@ exports.mount = function mount(
   const deps = {
     react: {
       createContext: () => ({ Provider: "ContextProvider" }),
-      useEffectEvent: (fn) => fn,
+      useEffectEvent: (fn) => {
+        const slot = index++;
+        slots[slot] = fn;
+        return (...args) => slots[slot](...args);
+      },
       useState: (initial) => {
         const slot = index++;
         if (!(slot in slots)) slots[slot] = initial;

@@ -841,8 +841,8 @@ test("a draft can add, correct and remove past reads and keep them through a rev
   t.after(() => app.unmount());
   const add = () =>
     nodes(app.render())
-      .find((item) => item.props.accessibilityLabel === "Add title")
-      .props.onPress();
+      .find((item) => item.type === "LibraryScreen")
+      .props.onAddFirst();
   const form = () =>
     nodes(app.render()).find((item) => item.type === "EntryFormModal").props;
   const history = mount(

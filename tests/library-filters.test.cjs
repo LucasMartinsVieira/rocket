@@ -20,6 +20,7 @@ const modules = {
   "./LibraryControls": { LibrarySearch: "LibrarySearch" },
 };
 const screenModules = {
+  "../../components/SetupButton": { SetupButton: "SetupButton" },
   "../../library": modules["../../library"],
   "../../components/Icon": icons,
   "../../components/MediaUI": { Cover: "Cover" },

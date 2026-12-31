@@ -231,6 +231,7 @@ export function BackupRestoreScreen({
   listCount,
   goalCount = 0,
   onBack,
+  backLabel = "Back to settings",
   onLibrary,
   onRestored,
 }: {
@@ -238,6 +239,7 @@ export function BackupRestoreScreen({
   listCount: number;
   goalCount?: number;
   onBack: () => void;
+  backLabel?: string;
   onLibrary: () => void;
   onRestored: (backup: LibraryBackup) => void;
 }) {
@@ -464,9 +466,7 @@ export function BackupRestoreScreen({
             ]}
             accessibilityRole="button"
             accessibilityLabel={
-              state.kind === "home"
-                ? "Back to settings"
-                : "Back to Backup & Restore"
+              state.kind === "home" ? backLabel : "Back to Backup & Restore"
             }
             accessibilityState={{ disabled: busy }}
           >

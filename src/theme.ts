@@ -51,6 +51,9 @@ export const BORDER_RADIUS = {
 } as const;
 
 export const darkPalette = {
+  setupFill: "#FFFFFF",
+  setupBorder: "#FFFFFF",
+  setupInk: "#131313",
   background: "#131313",
   surface: "#1C1B1B",
   surfaceRaised: "#201F1F",
@@ -113,6 +116,9 @@ export const darkPalette = {
 export type Palette = typeof darkPalette;
 
 export const lightPalette: Palette = {
+  setupFill: "#FFFFFF",
+  setupBorder: "#655C6E",
+  setupInk: "#211E24",
   background: "#F7F5F0",
   surface: "#FFFDFA",
   surfaceRaised: "#EFEBE5",

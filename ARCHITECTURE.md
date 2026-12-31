@@ -42,6 +42,10 @@ The [goal repository](src/repositories/goalRepository.ts) stores targets. [Goal 
 
 The app root loads the device’s appearance preference from the SQLite key-value store before rendering the library. It provides the resolved palette to screens and modals without changing their component identity. The Follow device option resolves against the OS color scheme. Library JSON backups contain library data and leave the device’s appearance preference in place.
 
+## First launch
+
+Database initialization seeds `pending_setup` only before the library table first exists. The [setup repository](src/repositories/setupRepository.ts) records the current step and deletes the row on completion. The row is outside JSON snapshots. Restore clears it in the replacement transaction, so a failed restore preserves the pending step. Replaying setup from Settings does not create a pending step.
+
 ## Android release checks
 
 [`useAppUpdates`](src/useAppUpdates.ts) reads the installed Rocket package, version and build from `expo-application`. After the library opens, [`appUpdates.ts`](src/appUpdates.ts) checks public GitHub releases and compares stable tags with the installed version on-device. The [update repository](src/repositories/updateRepository.ts) stores the last check and dismissed version in the SQLite key-value store outside library backups. Only the official GitHub release page opens externally. See the [release checklist](docs/development.md#publish-an-android-update).
