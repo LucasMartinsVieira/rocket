@@ -9,11 +9,17 @@ import { useStyles } from "./styles";
 
 const choices: readonly AppearancePreference[] = ["dark", "light", "device"];
 
-function ThemeSwatch({ colors }: { colors: readonly Palette[] }) {
+function ThemeSwatch({
+  colors,
+  preview,
+}: {
+  colors: readonly Palette[];
+  preview: boolean;
+}) {
   const styles = useStyles();
   return (
     <View
-      style={styles.swatch}
+      style={[styles.swatch, preview && styles.largeSwatch]}
       accessibilityElementsHidden
       importantForAccessibility="no"
     >
@@ -45,18 +51,18 @@ function ThemeSwatch({ colors }: { colors: readonly Palette[] }) {
   );
 }
 
-export function AppearanceScreen() {
+export function AppearanceScreen({ setup = false }: { setup?: boolean }) {
   const { preference, failedChoice, select } = useAppearanceSettings();
   const palette = usePalette();
   const styles = useStyles();
   const options = usePreferenceOptions();
 
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
+  const content = (
+    <>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel="Theme"
-        style={options.options}
+        style={[options.options, setup && styles.previews]}
       >
         {choices.map((choice) => {
           const selected = choice === preference;
@@ -76,20 +82,38 @@ export function AppearanceScreen() {
               }
               onPress={() => select(choice)}
               style={({ pressed }) => [
-                options.option,
-                selected && options.selectedOption,
+                setup ? styles.choice : options.option,
+                !setup && selected && options.selectedOption,
                 pressed && options.pressed,
               ]}
             >
-              <ThemeSwatch colors={colors} />
-              <Text style={styles.optionLabel}>
+              <View
+                style={setup && [styles.frame, selected && styles.selected]}
+              >
+                <ThemeSwatch colors={colors} preview={setup} />
+              </View>
+              <Text
+                style={
+                  setup
+                    ? [styles.caption, selected && styles.active]
+                    : styles.optionLabel
+                }
+              >
                 {APPEARANCE_LABELS[choice]}
               </Text>
-              <View style={[options.mark, selected && options.selectedMark]}>
-                {selected ? (
-                  <Icon name="check" size={14} color={palette.onViolet} />
-                ) : null}
-              </View>
+              {(!setup || selected) && (
+                <View
+                  style={[
+                    options.mark,
+                    selected && options.selectedMark,
+                    setup && styles.tick,
+                  ]}
+                >
+                  {selected ? (
+                    <Icon name="check" size={14} color={palette.onViolet} />
+                  ) : null}
+                </View>
+              )}
             </Pressable>
           );
         })}
@@ -108,6 +132,11 @@ export function AppearanceScreen() {
           </Pressable>
         </View>
       ) : null}
-    </ScrollView>
+    </>
+  );
+  return setup ? (
+    content
+  ) : (
+    <ScrollView contentContainerStyle={styles.content}>{content}</ScrollView>
   );
 }

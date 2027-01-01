@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatCalendarDate, todayCalendarDate } from "../../model";
 import { usePalette } from "../../themeContext";
-import { Icon } from "../Icon";
+import { Icon, type IconName } from "../Icon";
 import { useActivityStyles } from "./styles";
 
 export function Action({
@@ -61,6 +61,7 @@ export function ActivitySheet({
   onClose,
   busy,
   title,
+  titleIcon,
   subtitle,
   headerAction,
   closeLabel = "Close activity editor",
@@ -70,6 +71,7 @@ export function ActivitySheet({
   onClose: () => void;
   busy?: boolean;
   title?: string;
+  titleIcon?: IconName;
   subtitle?: string;
   headerAction?: ReactNode;
   closeLabel?: string;
@@ -104,6 +106,9 @@ export function ActivitySheet({
           >
             {title ? (
               <View style={s.row}>
+                {titleIcon && (
+                  <Icon name={titleIcon} size={24} color={palette.violetText} />
+                )}
                 <View style={s.fill}>
                   <Text style={s.heading} accessibilityRole="header">
                     {title}

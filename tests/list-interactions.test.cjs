@@ -35,6 +35,8 @@ function load(file, reducedMotion = false) {
     "../../model": { LIST_ACCENT_COLOR: { Dusk: "#7C3AED" }, STATUSES: [] },
     "../Icon": { Icon: "Icon" },
     "../../components/Icon": { Icon: "Icon" },
+    "../../components/SetupButton": { SetupButton: "SetupButton" },
+    "../../../assets/library-art.png": 1,
     "../../components/LibraryControls": {
       CollectionFilters: "CollectionFilters",
       CollectionToolbar: "CollectionToolbar",

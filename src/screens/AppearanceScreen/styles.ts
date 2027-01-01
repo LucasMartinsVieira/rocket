@@ -3,6 +3,23 @@ import { createThemedStyles } from "../../themeContext";
 
 export const useStyles = createThemedStyles((palette) => ({
   content: { padding: SPACING.lg, gap: SPACING.md },
+  previews: { flexDirection: "row", flexWrap: "wrap", marginTop: SPACING.md },
+  choice: { flexGrow: 1, flexBasis: 84, gap: SPACING.sm },
+  frame: {
+    borderRadius: BORDER_RADIUS.md,
+    padding: SPACING.xxs,
+    borderWidth: 2,
+    borderColor: palette.line,
+  },
+  selected: { borderColor: palette.violetText },
+  largeSwatch: { width: "100%", height: 68, borderWidth: 0 },
+  tick: { position: "absolute", top: SPACING.sm, right: SPACING.sm },
+  caption: {
+    color: palette.muted,
+    fontSize: FONT_SIZES.small,
+    textAlign: "center",
+  },
+  active: { color: palette.violetText, fontWeight: FONT_WEIGHTS.medium },
   optionLabel: {
     flex: 1,
     color: palette.ink,

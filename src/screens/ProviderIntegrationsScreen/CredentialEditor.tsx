@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Action, ActivitySheet } from "../../components/ActivityControls";
 import { Icon } from "../../components/Icon";
+import { SetupButton } from "../../components/SetupButton";
 import { useFormStyles } from "../../components/shared/form.styles";
 import {
   deleteProviderCredential,
@@ -24,11 +25,13 @@ import type { Provider } from "./ProviderIntegrationsScreen";
 import { useStyles } from "./styles";
 
 export function CredentialEditor({
+  setup,
   provider,
   saved,
   onClose,
   onChanged,
 }: {
+  setup?: boolean;
   provider: Provider;
   saved: boolean;
   onClose: () => void;
@@ -39,6 +42,17 @@ export function CredentialEditor({
   const styles = useStyles();
   const form = useFormStyles();
   const twitch = provider.id === "igdb";
+  const steps = twitch
+    ? [
+        "Sign in to Twitch and enable two-factor authentication.",
+        "Register an application. Choose Confidential as the client type.",
+        "Copy the Client ID and generate a Client Secret.",
+      ]
+    : [
+        "Sign in to MDBList or create an account.",
+        "Go to Preferences → API.",
+        "Copy your personal API key.",
+      ];
   const [read, setRead] = useState<"loading" | "failed" | "ready">(
     saved ? "loading" : "ready",
   );
@@ -171,24 +185,37 @@ export function CredentialEditor({
 
   return (
     <ActivitySheet
-      title={provider.name}
-      subtitle={provider.description}
+      title={setup ? provider.media : provider.name}
+      subtitle={setup ? undefined : provider.description}
+      titleIcon={setup ? provider.icon : undefined}
       closeLabel={`Close ${provider.name} settings`}
       onClose={close}
       busy={busy}
     >
-      <View>
+      <View style={styles.instructions}>
         <Text style={rows.prose}>
           {twitch
-            ? "Enable two-factor authentication on Twitch, then register an app with the client type set to Confidential."
-            : "Copy your key from Preferences → API. The same key works for movies and TV shows."}
+            ? "Rocket uses IGDB for game details. You’ll need a Twitch developer application."
+            : "One MDBList API key lets you look up both movies and TV shows."}
         </Text>
+        {steps.map((step, index) => (
+          <View key={step} style={styles.step}>
+            <View style={styles.number}>
+              <Text style={rows.linkText}>{index + 1}</Text>
+            </View>
+            <Text style={[styles.fill, rows.prose]}>{step}</Text>
+          </View>
+        ))}
         <Pressable
           accessibilityRole="link"
           accessibilityState={{ disabled: busy }}
           disabled={busy}
           onPress={() => void openSetup()}
-          style={({ pressed }) => [rows.link, pressed && rows.pressed]}
+          style={({ pressed }) => [
+            rows.link,
+            styles.outlined,
+            pressed && rows.pressed,
+          ]}
         >
           <Text style={rows.linkText}>{provider.link}</Text>
           <Icon name="externalLink" size={16} color={palette.violetText} />
@@ -286,11 +313,15 @@ export function CredentialEditor({
               </Pressable>
             </View>
           </View>
-          <Text style={rows.description}>
-            {twitch
-              ? "Only Twitch receives your secret. Rocket keeps the access token in memory and sends it with your Client ID to IGDB."
-              : "For lookup and Discovery, Rocket sends your key directly to MDBList over HTTPS."}
-          </Text>
+          <View style={styles.privacy}>
+            <Icon name="lock" size={15} color={palette.muted} />
+            <Text style={[rows.description, styles.fill]}>
+              Stored securely on this device.{" "}
+              {twitch
+                ? "Only Twitch receives your secret. Rocket keeps the access token in memory and sends it with your Client ID to IGDB."
+                : "For lookup and Discovery, Rocket sends your key directly to MDBList over HTTPS."}
+            </Text>
+          </View>
         </>
       )}
       {error ? (
@@ -299,13 +330,20 @@ export function CredentialEditor({
         </Text>
       ) : null}
       {read === "ready" ? (
-        <Action
+        <SetupButton
           label={operation === "save" ? "Saving…" : "Save"}
-          primary
           disabled={!canSave}
           onPress={() => void write("save")}
         />
       ) : null}
+      {setup && !saved && (
+        <SetupButton
+          secondary
+          label="Set up later"
+          disabled={busy}
+          onPress={close}
+        />
+      )}
       {saved && read !== "loading" ? (
         <Pressable
           accessibilityRole="button"

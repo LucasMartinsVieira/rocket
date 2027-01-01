@@ -38,6 +38,16 @@ async function migrateDatabase(db: SQLite.SQLiteDatabase) {
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
+    -- Only a new installation has no library table. An empty existing
+    -- library (including one emptied by its owner) must skip first launch.
+    CREATE TABLE IF NOT EXISTS pending_setup (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      step TEXT NOT NULL CHECK (step IN ('welcome', 'preferences', 'title'))
+    );
+    INSERT OR IGNORE INTO pending_setup (id, step)
+      SELECT 1, 'welcome' WHERE NOT EXISTS (
+        SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_entries'
+      );
     CREATE TABLE IF NOT EXISTS media_entries (
       id TEXT PRIMARY KEY NOT NULL,
       type TEXT NOT NULL,

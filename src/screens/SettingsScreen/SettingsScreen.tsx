@@ -15,6 +15,7 @@ type Props = {
   onOpenProviderIntegrations: () => void;
   onOpenCredits: () => void;
   onOpenBackup: () => void;
+  onOpenSetup: () => void;
 };
 
 export function SettingsScreen({
@@ -27,6 +28,7 @@ export function SettingsScreen({
   onOpenProviderIntegrations,
   onOpenCredits,
   onOpenBackup,
+  onOpenSetup,
 }: Props) {
   const palette = usePalette();
   const styles = useStyles();
@@ -111,6 +113,26 @@ export function SettingsScreen({
           <Text style={styles.settingsLinkTitle}>Backup & Restore</Text>
           <Text style={styles.settingsLinkSubtitle}>
             Export or restore a local library snapshot
+          </Text>
+        </View>
+        <Icon name="chevronRight" size={20} color={palette.faint} />
+      </Pressable>
+      <Pressable
+        onPress={onOpenSetup}
+        style={({ pressed }) => [
+          styles.settingsLink,
+          pressed && styles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Getting started"
+      >
+        <View style={styles.settingsLinkIcon}>
+          <Icon name="sparkles" size={21} color={palette.violetText} />
+        </View>
+        <View style={styles.settingsLinkCopy}>
+          <Text style={styles.settingsLinkTitle}>Getting started</Text>
+          <Text style={styles.settingsLinkSubtitle}>
+            Revisit Rocket’s setup
           </Text>
         </View>
         <Icon name="chevronRight" size={20} color={palette.faint} />

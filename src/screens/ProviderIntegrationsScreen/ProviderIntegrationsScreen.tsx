@@ -23,6 +23,7 @@ const providers = [
   {
     id: "mdblist",
     name: "MDBList",
+    media: "Movies & TV shows",
     icon: "clapperboard",
     description: "Movies and TV shows",
     field: "Personal API key",
@@ -32,6 +33,7 @@ const providers = [
   {
     id: "igdb",
     name: "IGDB",
+    media: "Games",
     icon: "gamepad",
     description: "Games via Twitch",
     field: "Twitch Client Secret",
@@ -43,11 +45,13 @@ const providers = [
 const publicProviders = [
   {
     name: "Tenrai",
+    media: "Anime & manga",
     icon: "sparkles",
     description: "Anime and manga from MyAnimeList",
   },
   {
     name: "Open Library",
+    media: "Books",
     icon: "book",
     description: "Books by title, author or ISBN",
   },
@@ -58,7 +62,11 @@ type Vault =
   | { status: "loading" | "unavailable" | "failed" }
   | { status: "ready"; saved: Provider["id"][] };
 
-export function ProviderIntegrationsScreen() {
+export function ProviderIntegrationsScreen({
+  setup = false,
+}: {
+  setup?: boolean;
+}) {
   const palette = usePalette();
   const rows = useProviderRows();
   const styles = useStyles();
@@ -133,152 +141,196 @@ export function ProviderIntegrationsScreen() {
       ],
     );
 
-  return (
+  const publicRows = publicProviders.map((provider) => (
+    <View key={provider.name} style={rows.row}>
+      <View style={!setup && rows.mediaIcon}>
+        <Icon
+          name={provider.icon}
+          size={21}
+          color={setup ? palette.muted : palette.violetText}
+        />
+      </View>
+      <View
+        style={[
+          rows.label,
+          rows.seam,
+          styles.flexible,
+          setup && styles.compact,
+        ]}
+      >
+        <View style={[rows.copy, styles.identity]}>
+          <Text style={rows.name}>
+            {setup ? provider.media : provider.name}
+          </Text>
+          <Text style={rows.description}>
+            {setup ? provider.name : provider.description}
+          </Text>
+        </View>
+        {setup && (
+          <View style={styles.status}>
+            <Icon name="check" size={16} color={palette.backupSuccess} />
+            <Text style={rows.description}>Ready</Text>
+          </View>
+        )}
+      </View>
+    </View>
+  ));
+  const content = (
     <>
-      <ScrollView contentContainerStyle={rows.body}>
-        <View>
-          <Text style={rows.heading} accessibilityRole="header">
-            Personal credentials
-          </Text>
-          <Text style={rows.prose}>
-            Use your own credentials for catalog lookup and Discovery.
-          </Text>
-          <View style={styles.providers}>
-            {vault.status === "loading" ? (
-              <Text style={rows.description} accessibilityLiveRegion="polite">
-                Checking saved credentials…
-              </Text>
-            ) : vault.status === "ready" ? (
-              providers.map((provider) => {
-                const saved = vault.saved.includes(provider.id);
-                const label = saved ? "Saved" : "Set up";
-                return (
-                  <Pressable
-                    key={provider.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${provider.name}, ${provider.description}, ${label}`}
-                    accessibilityHint={
-                      saved
-                        ? "Edit or remove saved credentials"
-                        : "Add credentials"
-                    }
-                    accessibilityState={{ disabled: removing }}
-                    disabled={removing}
-                    onPress={() => {
-                      setError("");
-                      setEditor(provider);
-                    }}
-                    style={({ pressed }) => [
-                      rows.row,
-                      pressed && rows.pressed,
-                      removing && styles.dim,
+      <View>
+        <Text style={rows.heading} accessibilityRole="header">
+          {setup ? "Catalog integrations" : "Personal credentials"}
+        </Text>
+        <Text style={rows.prose}>
+          {setup
+            ? "Find covers and details online. You can also add titles manually."
+            : "Use your own credentials for catalog lookup and Discovery."}
+        </Text>
+        <View style={styles.providers}>
+          {setup && publicRows}
+          {vault.status === "loading" ? (
+            <Text style={rows.description} accessibilityLiveRegion="polite">
+              Checking saved credentials…
+            </Text>
+          ) : vault.status === "ready" ? (
+            providers.map((provider) => {
+              const saved = vault.saved.includes(provider.id);
+              const label = saved ? "Saved" : "Set up";
+              return (
+                <Pressable
+                  key={provider.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${provider.name}, ${provider.description}, ${label}`}
+                  accessibilityHint={
+                    saved
+                      ? "Edit or remove saved credentials"
+                      : "Add credentials"
+                  }
+                  accessibilityState={{ disabled: removing }}
+                  disabled={removing}
+                  onPress={() => {
+                    setError("");
+                    setEditor(provider);
+                  }}
+                  style={({ pressed }) => [
+                    rows.row,
+                    pressed && rows.pressed,
+                    removing && styles.dim,
+                  ]}
+                >
+                  <View style={!setup && rows.mediaIcon}>
+                    <Icon
+                      name={provider.icon}
+                      size={21}
+                      color={setup ? palette.muted : palette.violetText}
+                    />
+                  </View>
+                  <View
+                    style={[
+                      rows.label,
+                      rows.seam,
+                      styles.flexible,
+                      setup && styles.compact,
                     ]}
                   >
-                    <View style={rows.mediaIcon}>
+                    <View style={[rows.copy, styles.identity]}>
+                      <Text style={rows.name}>
+                        {setup ? provider.media : provider.name}
+                      </Text>
+                      <Text style={rows.description}>
+                        {setup
+                          ? provider.id === "igdb"
+                            ? "IGDB via Twitch"
+                            : provider.name
+                          : provider.description}
+                      </Text>
+                    </View>
+                    <View
+                      style={[styles.status, !setup && !saved && styles.setup]}
+                    >
+                      <Text
+                        accessibilityLiveRegion="polite"
+                        style={[rows.linkText, saved && styles.saved]}
+                      >
+                        {label}
+                      </Text>
                       <Icon
-                        name={provider.icon}
-                        size={21}
-                        color={palette.violetText}
+                        name={saved || setup ? "chevronRight" : "plus"}
+                        size={16}
+                        color={saved ? palette.muted : palette.violetText}
                       />
                     </View>
-                    <View style={[rows.label, rows.seam, styles.flexible]}>
-                      <View style={[rows.copy, styles.identity]}>
-                        <Text style={rows.name}>{provider.name}</Text>
-                        <Text style={rows.description}>
-                          {provider.description}
-                        </Text>
-                      </View>
-                      <View style={[styles.status, !saved && styles.setup]}>
-                        <Text
-                          accessibilityLiveRegion="polite"
-                          style={[rows.linkText, saved && styles.saved]}
-                        >
-                          {label}
-                        </Text>
-                        <Icon
-                          name={saved ? "chevronRight" : "plus"}
-                          size={16}
-                          color={saved ? palette.muted : palette.violetText}
-                        />
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })
-            ) : (
-              <View style={styles.notice}>
-                <Text accessibilityRole="alert" style={rows.errorText}>
-                  {vault.status === "failed"
-                    ? "Couldn’t read saved credentials. Check your device’s secure storage."
-                    : "Secure storage is unavailable. Set up MDBList and IGDB on an Android or iOS device with secure storage."}
-                </Text>
-                {Platform.OS !== "web" ? (
-                  <Action label="Try again" onPress={reload} />
-                ) : null}
-              </View>
-            )}
-          </View>
+                  </View>
+                </Pressable>
+              );
+            })
+          ) : (
+            <View style={styles.notice}>
+              <Text accessibilityRole="alert" style={rows.errorText}>
+                {vault.status === "failed"
+                  ? "Couldn’t read saved credentials. Check your device’s secure storage."
+                  : "Secure storage is unavailable. Set up MDBList and IGDB on an Android or iOS device with secure storage."}
+              </Text>
+              {Platform.OS !== "web" ? (
+                <Action label="Try again" onPress={reload} />
+              ) : null}
+            </View>
+          )}
         </View>
+      </View>
+      {!setup && (
         <View>
           <Text style={rows.heading} accessibilityRole="header">
             No key needed
           </Text>
-          {publicProviders.map((provider) => (
-            <View key={provider.name} style={rows.row}>
-              <View style={rows.mediaIcon}>
-                <Icon
-                  name={provider.icon}
-                  size={21}
-                  color={palette.violetText}
-                />
-              </View>
-              <View style={[rows.label, rows.seam]}>
-                <View style={rows.copy}>
-                  <Text style={rows.name}>{provider.name}</Text>
-                  <Text style={rows.description}>{provider.description}</Text>
-                </View>
-              </View>
-            </View>
-          ))}
+          {publicRows}
         </View>
-        {vault.status === "ready" ? (
-          <View style={styles.storage}>
-            <View style={styles.privacy}>
-              <Icon name="lock" size={18} color={palette.muted} />
-              <Text style={[rows.description, styles.fill]}>
-                Credentials stay in secure storage on this device, outside
-                Rocket backups. Saving doesn’t verify them.
-              </Text>
-            </View>
-            {error ? (
-              <Text accessibilityRole="alert" style={rows.errorText}>
-                {error}
-              </Text>
-            ) : null}
-            {vault.saved.length || error ? (
-              <Pressable
-                onPress={confirmRemoval}
-                disabled={removing}
-                accessibilityRole="button"
-                accessibilityState={{ busy: removing, disabled: removing }}
-                style={({ pressed }) => [
-                  styles.remove,
-                  (pressed || removing) && styles.dim,
-                ]}
-              >
-                <Icon name="trash" size={18} color={palette.error} />
-                <Text style={styles.removeLabel}>
-                  {removing
-                    ? "Removing credentials…"
-                    : "Remove all credentials"}
-                </Text>
-              </Pressable>
-            ) : null}
+      )}
+      {!setup && vault.status === "ready" ? (
+        <View style={styles.storage}>
+          <View style={styles.privacy}>
+            <Icon name="lock" size={18} color={palette.muted} />
+            <Text style={[rows.description, styles.fill]}>
+              Credentials stay in secure storage on this device, outside Rocket
+              backups. Saving doesn’t verify them.
+            </Text>
           </View>
-        ) : null}
-      </ScrollView>
+          {error ? (
+            <Text accessibilityRole="alert" style={rows.errorText}>
+              {error}
+            </Text>
+          ) : null}
+          {vault.saved.length || error ? (
+            <Pressable
+              onPress={confirmRemoval}
+              disabled={removing}
+              accessibilityRole="button"
+              accessibilityState={{ busy: removing, disabled: removing }}
+              style={({ pressed }) => [
+                styles.remove,
+                (pressed || removing) && styles.dim,
+              ]}
+            >
+              <Icon name="trash" size={18} color={palette.error} />
+              <Text style={styles.removeLabel}>
+                {removing ? "Removing credentials…" : "Remove all credentials"}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+    </>
+  );
+  return (
+    <>
+      {setup ? (
+        content
+      ) : (
+        <ScrollView contentContainerStyle={rows.body}>{content}</ScrollView>
+      )}
       {editor && vault.status === "ready" ? (
         <CredentialEditor
+          setup={setup}
           provider={editor}
           saved={vault.saved.includes(editor.id)}
           onClose={() => setEditor(null)}

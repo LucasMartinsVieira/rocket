@@ -80,8 +80,48 @@ function openDatabase(native, onOpen = () => {}) {
     ...loadRepository("repositories/calendarPlanRepository.ts"),
     ...loadRepository("repositories/activityRepository.ts"),
     ...loadRepository("repositories/goalRepository.ts"),
+    ...loadRepository("repositories/setupRepository.ts"),
   };
 }
+
+test("setup resumes on fresh installs and never repeats after completion or an upgrade", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const setup = () => openDatabase(db).setupRepository;
+  assert.equal(await setup().load(), "welcome");
+  for (const step of ["preferences", "title", "preferences"]) {
+    await setup().save(step);
+    assert.equal(await setup().load(), step);
+  }
+  await setup().save(null);
+  assert.equal(await setup().load(), null);
+  // Simulate the schema immediately before this release, with an empty shelf.
+  db.exec("DROP TABLE pending_setup");
+  assert.equal(await setup().load(), null);
+  const { entryRepository } = openDatabase(db);
+  await entryRepository.save({ ...model.emptyDraft(), title: "Saved" });
+  db.exec("DROP TABLE pending_setup");
+  assert.equal(await setup().load(), null);
+  assert.equal((await entryRepository.list())[0].title, "Saved");
+  db.exec("DELETE FROM media_entries");
+  assert.equal(await setup().load(), null);
+});
+
+test("restoring even an empty snapshot completes setup only on commit", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { setupRepository, backupRepository } = openDatabase(db);
+  const snapshot = await backupRepository.exportSnapshot();
+  assert.equal(await setupRepository.load(), "welcome");
+  db.exec(
+    "CREATE TRIGGER fail_restore BEFORE DELETE ON pending_setup BEGIN SELECT RAISE(ABORT,'failed'); END",
+  );
+  await assert.rejects(backupRepository.replaceLibrary(snapshot));
+  assert.equal(await setupRepository.load(), "welcome");
+  db.exec("DROP TRIGGER fail_restore");
+  await backupRepository.replaceLibrary(snapshot);
+  assert.equal(await openDatabase(db).setupRepository.load(), null);
+});
 
 test("a new list appears with its saved order even when created from a different filtered view", async (t) => {
   const db = new DatabaseSync(":memory:");

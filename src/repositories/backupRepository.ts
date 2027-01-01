@@ -56,6 +56,7 @@ async function replaceLibraryFromBackup(input: LibraryBackup) {
     // The exclusive connection has its own foreign_keys setting. Delete children
     // explicitly and check integrity before committing instead of relying on cascades.
     await txn.execAsync(`
+      DELETE FROM pending_setup;
       DELETE FROM entry_lists;
       DELETE FROM journal_entries;
       DELETE FROM calendar_plans;

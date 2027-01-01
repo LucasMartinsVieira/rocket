@@ -88,6 +88,10 @@ import {
   listPreferences,
 } from "./src/repositories/libraryPreferences";
 import { listRepository } from "./src/repositories/listRepository";
+import {
+  type SetupStep,
+  setupRepository,
+} from "./src/repositories/setupRepository";
 import { AboutScreen } from "./src/screens/AboutScreen";
 import {
   ActivityDates,
@@ -111,6 +115,7 @@ import { ListViewScreen } from "./src/screens/ListViewScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { ProviderIntegrationsScreen } from "./src/screens/ProviderIntegrationsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { SetupScreen } from "./src/screens/SetupScreen";
 import { usePalette } from "./src/themeContext";
 import { useAppUpdates } from "./src/useAppUpdates";
 import { useCalendarNotifications } from "./src/useCalendarNotifications";
@@ -151,6 +156,10 @@ export function AppBody() {
   const styles = useStyles();
   const actionStyles = useActionStyles();
   const [ready, setReady] = useState(false);
+  const [setup, setSetup] = useState<{
+    step: SetupStep;
+    replay: boolean;
+  } | null>(null);
   const [activities, setActivities] = useState<MediaActivity[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [period, setPeriod] = useState<GoalPeriod>("Quarter");
@@ -228,7 +237,9 @@ export function AppBody() {
   const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [journalDraft, setJournalDraft] = useState("");
   const [databaseError, setDatabaseError] = useState("");
-  const updates = useAppUpdates({ libraryReady: ready && !databaseError });
+  const updates = useAppUpdates({
+    libraryReady: ready && !databaseError && (!setup || setup.replay),
+  });
   const [formError, setFormError] = useState("");
   const { width } = useWindowDimensions();
   const wide = width >= 720;
@@ -255,20 +266,28 @@ export function AppBody() {
     setReady(false);
     setDatabaseError("");
     try {
-      const [nextPlans, nextGoals, preferences, savedSort, savedListSort] =
-        await Promise.all([
-          calendarPlanRepository.list(),
-          goalRepository.list(),
-          activityPreferences.load().catch(() => null),
-          libraryPreferences.loadSort().catch(() => DEFAULT_LIBRARY_SORT),
-          listPreferences.loadSort().catch(() => DEFAULT_LIST_SORT),
-          refresh(),
-          __DEV__
-            ? new Promise<void>((resolve) =>
-                setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
-              )
-            : undefined,
-        ]);
+      const [
+        nextPlans,
+        nextGoals,
+        preferences,
+        savedSort,
+        savedListSort,
+        step,
+      ] = await Promise.all([
+        calendarPlanRepository.list(),
+        goalRepository.list(),
+        activityPreferences.load().catch(() => null),
+        libraryPreferences.loadSort().catch(() => DEFAULT_LIBRARY_SORT),
+        listPreferences.loadSort().catch(() => DEFAULT_LIST_SORT),
+        setupRepository.load(),
+        refresh(),
+        __DEV__
+          ? new Promise<void>((resolve) =>
+              setTimeout(resolve, DEV_LIBRARY_SKELETON_MIN_MS),
+            )
+          : undefined,
+      ]);
+      setSetup(step ? { step, replay: false } : null);
       setPlans(nextPlans);
       setGoals(nextGoals);
       setLibrarySort(savedSort);
@@ -551,6 +570,7 @@ export function AppBody() {
     plans,
     entries,
     canNavigate:
+      !setup &&
       !editorVisible &&
       !creatingList &&
       !planning &&
@@ -690,6 +710,13 @@ export function AppBody() {
     });
   };
 
+  const resetLibraryFilters = () => {
+    setSearch("");
+    setTypeFilter("All");
+    setStatusFilter("All");
+    setFinishFilter("Any");
+  };
+
   const saveCurrentEntry = async () => {
     if (savingEntry.current || changingStatus.current) return;
     if (!draft.title.trim()) {
@@ -770,6 +797,7 @@ export function AppBody() {
       if (journalDraft.trim())
         await journalRepository.create(entryId, journalDraft);
       await refresh();
+      if (entries.length === 0) resetLibraryFilters();
       setEditorVisible(false);
     } catch {
       setFormError(
@@ -853,21 +881,20 @@ export function AppBody() {
       </SafeAreaView>
     );
 
+  const openLibrary = () => {
+    setTab("library");
+    setSettingsPage(null);
+  };
+
   if (settingsPage === "backup") {
     return (
       <BackupRestoreScreen
         goalCount={goals.length}
         entries={entries}
         listCount={lists.length}
-        onBack={() => setSettingsPage("settings")}
-        onLibrary={() => {
-          setTab("library");
-          setSearch("");
-          setTypeFilter("All");
-          setStatusFilter("All");
-          setFinishFilter("Any");
-          setSettingsPage(null);
-        }}
+        backLabel={setup ? "Back to setup" : "Back to settings"}
+        onBack={() => setSettingsPage(setup ? null : "settings")}
+        onLibrary={openLibrary}
         onRestored={(backup) => {
           const library = restoredLibrary(backup);
           setEntries(library.entries);
@@ -890,6 +917,38 @@ export function AppBody() {
           setJournal([]);
           setJournalDraft("");
           setFormError("");
+          resetLibraryFilters();
+          setSetup(null);
+        }}
+      />
+    );
+  }
+
+  if (setup) {
+    return (
+      <SetupScreen
+        step={setup.step}
+        onRestore={() => setSettingsPage("backup")}
+        onExit={
+          setup.replay
+            ? () => {
+                setSetup(null);
+                setSettingsPage("settings");
+              }
+            : undefined
+        }
+        onNavigate={async (step, type) => {
+          if (!setup.replay) await setupRepository.save(step);
+          if (step) {
+            setSetup({ ...setup, step });
+            return;
+          }
+          setSetup(null);
+          openLibrary();
+          if (type) {
+            openEditor();
+            setDraft(changeDraftType(emptyDraft(), type, lists));
+          }
         }}
       />
     );
@@ -1042,6 +1101,8 @@ export function AppBody() {
               onDismissUpdate={updates.dismiss}
               entries={shownEntries}
               hasAnyEntries={entries.length > 0}
+              onAddFirst={() => openEditor()}
+              onDiscover={() => setTab("discovery")}
               layout={layout}
               setLayout={setLayout}
               search={search}
@@ -1175,6 +1236,10 @@ export function AppBody() {
           installedVersion={updates.installedVersion}
           onOpenAbout={() => setSettingsPage("about")}
           onOpenAppearance={() => setSettingsPage("appearance")}
+          onOpenSetup={() => {
+            setSettingsPage(null);
+            setSetup({ step: "welcome", replay: true });
+          }}
           onOpenNotifications={() => setSettingsPage("notifications")}
           onOpenProviderIntegrations={() => setSettingsPage("providers")}
           onOpenCredits={() => setSettingsPage("credits")}
@@ -1239,7 +1304,7 @@ export function AppBody() {
         </View>
       ) : null}
 
-      {(tab === "library" || tab === "lists") &&
+      {((tab === "library" && entries.length > 0) || tab === "lists") &&
       !creatingList &&
       !viewingList &&
       !calendarOpen &&

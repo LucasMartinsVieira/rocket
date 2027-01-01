@@ -67,6 +67,12 @@ On wider devices, retain the same navigation vocabulary and use the extra space 
 
 ## Screen layouts
 
+### First launch
+
+Use one scrollable step at a time, with three progress dots, white primary buttons with dark text, and purple secondary actions. Give white buttons a contrasting outline in light mode. Welcome uses Rocket’s launch artwork, introduces the offline library and offers **Restore from backup**. **Make Rocket yours** previews all three appearances and shows the optional catalog integrations. Both MDBList and IGDB open a bottom sheet with numbered instructions, an external link, credential fields and **Set up later**. Show **Saved** only after writing credentials; it does not imply verification.
+
+Offer all six media types on the last step. Selecting one changes the Add button and prefills the normal title editor. Only **Save** in the editor creates a title. **Open library**, **Skip**, starting the editor or a successful restore completes setup. Resume interrupted setup on the last step. Upgrades skip it even for empty libraries; **Settings → Getting started** reopens it on demand.
+
 ### Library: cover view
 
 The Library opens directly to the collection. Show the Library heading once. Place **Filters** at the end of the search field. Search matches title, alternate titles, and creator. Below search, align the matching title count on the left and a compact grid/list switch for Covers and Table on the right. Keep both layouts one tap away. Show only applied filters in a single horizontally scrollable row of removable labels, with a count on the Filters button.
@@ -188,7 +194,7 @@ Hold and drag anywhere on a row. Highlight the lifted title, preview its new pos
 
 **Backup & Restore:** Settings opens the local JSON backup flow. Use backup cards, an export sheet, a snapshot preview, and a centered replacement dialog. Warn that JSON is unencrypted, includes notes and journals, and excludes provider credentials and image files. Show real validation and counts, not sample values or a checksum claim. Restore replaces rather than merges; offer a recovery backup first when there is existing data. Show only the actual operation state: indeterminate progress, success after commit, or a failure with a way to retry or select another file.
 
-- **Empty library:** Explain that the personal archive starts by adding a title. Show one direct “Add your first title” action. Avoid fake sample titles that could be mistaken for saved data.
+- **Empty library:** Show the media illustration, a direct “Add your first title” action in place of the floating add button and a secondary “Explore Discovery” action. Avoid fake sample titles that could be mistaken for saved data.
 - **No filter results:** Say “No titles in this view” and offer a clear way to reset filters/search.
 - **Empty list:** Explain how to add a list and then include titles from their details.
 - **Loading:** While opening or retrying the local library, show a static skeleton matching the Library layout, with a screen-reader loading label and no interactive placeholders. Use restrained progress indicators and concise text elsewhere.

@@ -172,6 +172,8 @@ test("key text and controls keep readable contrast in both palettes", () => {
   for (const palette of [palettes.darkPalette, palettes.lightPalette]) {
     const pairs = [
       ["Body text", palette.ink, palette.background],
+      ["Setup primary", palette.setupInk, palette.setupFill],
+      ["Setup secondary", palette.violetText, palette.background],
       ["Placeholder", palette.faint, palette.surface],
       ["Selected control", palette.onViolet, palette.violet],
       ["Settings action", palette.headerActionInk, palette.accentSurface],
